@@ -27,6 +27,24 @@ class NashiPropertiesTest {
     }
 
     @Test
+    void adminApiIsOffAndEnrichmentLimitsFollowD72AndD74ByDefault() {
+        NashiProperties props = bind(Map.of());
+
+        assertNull(props.admin().apiToken());
+        assertEquals(List.of("upload.wikimedia.org"), props.enrichment().storeImageHosts());
+        assertEquals(15_728_640L, props.enrichment().maxImageBytes());
+        assertEquals(524_288L, props.enrichment().maxBodyBytes());
+
+        NashiProperties set = bind(Map.of(
+                "nashi.admin.api-token", "t",
+                "nashi.enrichment.store-image-hosts", "upload.wikimedia.org,localhost",
+                "nashi.enrichment.max-body-bytes", "1024"));
+        assertEquals("t", set.admin().apiToken());
+        assertEquals(List.of("upload.wikimedia.org", "localhost"), set.enrichment().storeImageHosts());
+        assertEquals(1024L, set.enrichment().maxBodyBytes());
+    }
+
+    @Test
     void audioProvidersAreOffUnlessSwitchedOn() {
         assertEquals(new NashiProperties.ProvidersProps(new NashiProperties.ProviderProps(false),
                 new NashiProperties.ProviderProps(false), new NashiProperties.ProviderProps(false)),

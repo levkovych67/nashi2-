@@ -50,11 +50,13 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailsAdvice.class);
 
     private static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+    private static final String UNAUTHORIZED = "UNAUTHORIZED";
     private static final String INTERNAL = "INTERNAL";
     private static final String UNAVAILABLE = "UNAVAILABLE";
 
     private static final Map<String, String> TITLES = Map.of(
             VALIDATION_FAILED, "Некоректні дані",
+            UNAUTHORIZED, "Потрібна авторизація",
             "NOT_FOUND", "Не знайдено",
             "PAYLOAD_TOO_LARGE", "Завеликий запит",
             "UNSUPPORTED_MEDIA_TYPE", "Непідтримуваний формат",
@@ -65,6 +67,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     /** Details for errors that carry none of their own (Spring MVC exceptions, unexpected failures). */
     private static final Map<String, String> DEFAULT_DETAILS = Map.of(
             VALIDATION_FAILED, "Некоректний запит",
+            UNAUTHORIZED, "Потрібен правильний токен доступу",
             "NOT_FOUND", "Нічого не знайдено за цим запитом",
             "PAYLOAD_TOO_LARGE", PayloadTooLargeException.DETAIL,
             "UNSUPPORTED_MEDIA_TYPE", "Тип вмісту запиту не підтримується",
@@ -85,6 +88,9 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         HttpHeaders headers = new HttpHeaders();
         if (ex instanceof RateLimitedException limited) {
             headers.set(HttpHeaders.RETRY_AFTER, Long.toString(limited.retryAfterSeconds()));
+        }
+        if (ex instanceof UnauthorizedException) {
+            headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
         ProblemDetail body = problem(ex.status(), ex.code(), ex.getMessage(), ex.errors());
         return handleExceptionInternal(ex, body, headers, ex.status(), request);
@@ -206,6 +212,7 @@ public class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
     static String codeFor(HttpStatusCode status) {
         return switch (status.value()) {
+            case 401 -> UNAUTHORIZED;
             case 404 -> "NOT_FOUND";
             case 413 -> "PAYLOAD_TOO_LARGE";
             case 415 -> "UNSUPPORTED_MEDIA_TYPE";

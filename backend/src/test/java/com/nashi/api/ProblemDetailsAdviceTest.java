@@ -101,6 +101,14 @@ class ProblemDetailsAdviceTest {
     }
 
     @Test
+    void unauthorizedIs401WithBearerChallenge() throws Exception {
+        problem(mvc.perform(get("/test/unauthorized")), 401, "UNAUTHORIZED")
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.title").value("Потрібна авторизація"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
+    @Test
     void unsupportedMediaIs415WithField() throws Exception {
         problem(mvc.perform(get("/test/unsupported-media")), 415, "UNSUPPORTED_MEDIA_TYPE")
                 .andExpect(jsonPath("$.errors[0].field").value("images[2]"));
@@ -219,6 +227,11 @@ class ProblemDetailsAdviceTest {
         @GetMapping("/not-found")
         void notFound() {
             throw new NotFoundException("musician");
+        }
+
+        @GetMapping("/unauthorized")
+        void unauthorized() {
+            throw new UnauthorizedException();
         }
 
         @GetMapping("/unsupported-media")

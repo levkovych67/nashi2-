@@ -39,7 +39,9 @@ test('all agreed schemas and enums exist', () => {
     'LikeResponse', 'PlaceSuggestion', 'SubmissionRequest', 'SubmissionAccepted', 'PublicConfig', 'Health',
     'Problem', 'FieldError', 'Region', 'MusicianKind', 'OriginBasis', 'PinPrecision', 'AudioSource',
     'LinkPlatform', 'LinkGroup', 'PlaceType', 'WorkType', 'Biography', 'BiographySource', 'MusicProvider',
-    'MusicEmbedKind', 'MusicEmbed', 'Project', 'ProductKind', 'Product'];
+    'MusicEmbedKind', 'MusicEmbed', 'Project', 'ProductKind', 'Product', 'ArtistStatus', 'ArtistSource',
+    'EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput', 'ImageInput',
+    'LinkInput', 'EnrichmentResult', 'SkippedImage'];
   for (const n of names) assert.ok(S[n], `missing schema ${n}`);
 });
 
@@ -59,9 +61,10 @@ test('enums match 02-contracts section 2', () => {
     'BANDCAMP', 'YOUTUBE', 'WIKIPEDIA', 'WEBSITE', 'INSTAGRAM', 'FACEBOOK', 'TIKTOK', 'TELEGRAM', 'X', 'OTHER']);
 });
 
-test('every operation has an operationId from the agreed list (12, no more, no less)', () => {
+test('every operation has an operationId from the agreed list (15, no more, no less)', () => {
   const expected = ['getMapPins', 'getMapRegions', 'getMapPlaces', 'getFilters', 'listMusicians', 'getMusician',
-    'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig', 'getHealth'];
+    'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig', 'getHealth',
+    'listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment'];
   const ids = operations().map((o) => o.op.operationId);
   assert.deepEqual([...ids].sort(), [...expected].sort());
   assert.equal(new Set(ids).size, ids.length);
@@ -73,6 +76,7 @@ test('paths and methods match section 2', () => {
     'GET /config/public', 'GET /filters', 'GET /health', 'GET /map/pins', 'GET /map/places', 'GET /map/regions',
     'GET /musicians', 'GET /musicians/{id}/fragment', 'GET /musicians/{slug}', 'GET /places/search',
     'POST /musicians/{id}/likes', 'POST /submissions',
+    'GET /admin/enrichment/artists', 'PUT /admin/enrichment/artists/{id}', 'DELETE /admin/enrichment/artists/{id}',
   ].sort());
 });
 
@@ -318,7 +322,7 @@ test('Problem schema has RFC 9457 fields, code enum and errors[]', () => {
   const p = S.Problem.properties;
   for (const f of ['type', 'title', 'status', 'detail', 'instance', 'code', 'errors']) assert.ok(p[f], f);
   assert.deepEqual([...p.code.enum].sort(), ['INTERNAL', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'RATE_LIMITED',
-    'UNAVAILABLE', 'UNSUPPORTED_MEDIA_TYPE', 'VALIDATION_FAILED']);
+    'UNAUTHORIZED', 'UNAVAILABLE', 'UNSUPPORTED_MEDIA_TYPE', 'VALIDATION_FAILED']);
   assert.equal(p.errors.items.$ref, '#/components/schemas/FieldError');
   assert.deepEqual(Object.keys(S.FieldError.properties).sort(), ['field', 'message']);
 });
@@ -332,6 +336,10 @@ test('PublicConfig and Health shapes', () => {
 test('every response with a JSON example has examples; successful 200s carry examples', () => {
   for (const { path, method, op } of operations()) {
     const r = op.responses['200'] ?? op.responses['202'];
+    if (!r) {
+      assert.deepEqual(Object.keys(op.responses).filter((c) => /^2/.test(c)), ['204'], `${method} ${path} success`);
+      continue;
+    }
     const mt = r.content?.['application/json'];
     assert.ok(mt.example !== undefined || mt.examples, `${method} ${path} has no example`);
   }
@@ -372,4 +380,100 @@ test('origin, placeName and region are required but nullable (musician outside U
   assert.ok(S.MusicianListItem.required.includes('region'));
   assert.ok(anyNull(S.MusicianListItem.properties.region), 'region nullable');
   assert.ok(S.MusicianListItem.properties.region.anyOf.some((y) => y.$ref === '#/components/schemas/Region'));
+});
+
+const ADMIN_OPS = ['listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment'];
+
+test('admin operations need the adminToken bearer scheme; public ones stay open', () => {
+  const scheme = spec.components.securitySchemes.adminToken;
+  assert.deepEqual({ type: scheme.type, scheme: scheme.scheme }, { type: 'http', scheme: 'bearer' });
+  assert.deepEqual(spec.security, []);
+  assert.ok(spec.tags.some((t) => t.name === 'admin' && t.description), 'admin tag');
+  for (const { path, method, op } of operations()) {
+    if (ADMIN_OPS.includes(op.operationId)) {
+      assert.ok(path.startsWith('/admin/'), `${op.operationId} under /admin`);
+      assert.deepEqual(op.security, [{ adminToken: [] }], `${op.operationId} security`);
+      assert.deepEqual(op.tags, ['admin']);
+      for (const c of ['401', '404']) assert.ok(op.responses[c], `${op.operationId} ${c}`);
+    } else {
+      assert.equal(op.security, undefined, `${method} ${path} must not need a token`);
+    }
+  }
+  const unauthorized = spec.components.responses.Unauthorized;
+  assert.ok(unauthorized.headers['WWW-Authenticate']);
+  assert.equal(unauthorized.content['application/problem+json'].schema.$ref, '#/components/schemas/Problem');
+});
+
+test('admin operations: paging, bodies and responses', () => {
+  const list = spec.paths['/admin/enrichment/artists'].get;
+  const ps = Object.fromEntries(list.parameters.map((p) => [p.name, p]));
+  assert.deepEqual(Object.keys(ps).sort(), ['page', 'size']);
+  assert.equal(ps.page.schema.minimum, 0);
+  assert.equal(ps.page.schema.default, 0);
+  assert.equal(ps.size.schema.minimum, 1);
+  assert.equal(ps.size.schema.maximum, 1000);
+  assert.equal(ps.size.schema.default, 500);
+  assert.equal(list.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/EnrichmentTargetsPage');
+  const put = spec.paths['/admin/enrichment/artists/{id}'].put;
+  assert.equal(put.requestBody.required, true);
+  assert.equal(put.requestBody.content['application/json'].schema.$ref, '#/components/schemas/EnrichmentInput');
+  assert.equal(put.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/EnrichmentResult');
+  assert.ok(put.responses['400']);
+  const del = spec.paths['/admin/enrichment/artists/{id}'].delete;
+  assert.ok(del.responses['204']);
+  assert.equal(del.responses['204'].content, undefined);
+  for (const op of [put, del]) assert.equal(deref(op.parameters[0]).name, 'id');
+});
+
+test('admin schemas: fields, required lists, nullability and limits', () => {
+  const all = (n) => assert.deepEqual([...S[n].required].sort(), Object.keys(S[n].properties).sort(), `${n} required = all`);
+  const keys = (n) => Object.keys(S[n].properties).sort();
+  for (const n of ['EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput',
+    'ImageInput', 'LinkInput', 'EnrichmentResult', 'SkippedImage']) all(n);
+  assert.deepEqual(keys('EnrichmentTargetsPage'), ['items', 'page', 'size', 'total']);
+  assert.deepEqual(keys('EnrichmentTarget'), ['dates', 'enrichment', 'id', 'kind', 'links', 'name', 'placeName',
+    'slug', 'source', 'status', 'wikiTitle', 'wikidataId', 'youtubeChannelUrl']);
+  assert.deepEqual(keys('EnrichmentStamp'), ['contentHash', 'updatedAt']);
+  assert.deepEqual(keys('EnrichmentInput'), ['aiModel', 'biography', 'contentHash', 'images', 'links', 'music',
+    'products', 'projects', 'videos', 'works']);
+  assert.deepEqual(keys('BiographyInput'), ['license', 'paragraphs', 'sources']);
+  assert.deepEqual(keys('ImageInput'), ['alt', 'credit', 'store', 'thumbUrl', 'url']);
+  assert.deepEqual(keys('LinkInput'), ['platform', 'url']);
+  assert.deepEqual(keys('EnrichmentResult'), ['artistId', 'linkedImages', 'skippedImages', 'slug', 'storedImages',
+    'updatedAt']);
+  assert.deepEqual(keys('SkippedImage'), ['reason', 'url']);
+  assert.deepEqual(S.ArtistStatus.enum, ['PUBLISHED', 'HIDDEN']);
+  assert.deepEqual(S.ArtistSource.enum, ['WIKIPEDIA', 'SUBMISSION', 'V1_MIGRATION']);
+  assert.deepEqual(S.SkippedImage.properties.reason.enum, ['NOT_FREE_LICENSE', 'HOST_NOT_ALLOWED', 'TOO_LARGE',
+    'NOT_AN_IMAGE', 'DOWNLOAD_FAILED']);
+
+  const t = S.EnrichmentTarget.properties;
+  for (const f of ['wikidataId', 'wikiTitle', 'placeName', 'youtubeChannelUrl']) assert.ok(nullable(t[f]), `EnrichmentTarget.${f} nullable`);
+  assert.ok(t.enrichment.anyOf.some((x) => x.type === 'null'), 'EnrichmentTarget.enrichment nullable');
+  assert.ok(t.enrichment.anyOf.some((x) => x.$ref === '#/components/schemas/EnrichmentStamp'));
+  assert.equal(t.links.items.$ref, '#/components/schemas/Link');
+
+  const i = S.EnrichmentInput.properties;
+  assert.equal(i.contentHash.pattern, '^[0-9a-f]{64}$');
+  assert.ok(nullable(i.aiModel), 'aiModel nullable');
+  assert.ok(i.biography.anyOf.some((x) => x.type === 'null'), 'biography nullable');
+  const items = { images: 'ImageInput', works: 'Work', videos: 'Video', music: 'MusicEmbed', projects: 'Project',
+    products: 'Product', links: 'LinkInput' };
+  for (const [f, ref] of Object.entries(items)) {
+    assert.equal(i[f].maxItems, 20, `${f} maxItems`);
+    assert.equal(i[f].items.$ref, `#/components/schemas/${ref}`, `${f} items`);
+  }
+  const b = S.BiographyInput.properties;
+  assert.equal(b.paragraphs.minItems, 1);
+  assert.equal(b.paragraphs.maxItems, 30);
+  assert.equal(b.paragraphs.items.maxLength, 2000);
+  assert.equal(b.sources.maxItems, 20);
+  assert.ok(nullable(b.license));
+  const img = S.ImageInput.properties;
+  assert.equal(img.url.pattern, '^https://');
+  assert.ok(nullable(img.thumbUrl));
+  assert.equal(img.alt.maxLength, 200);
+  assert.equal(img.credit.$ref, '#/components/schemas/ImageCredit');
+  assert.equal(img.store.type, 'boolean');
+  assert.equal(S.LinkInput.properties.platform.$ref, '#/components/schemas/LinkPlatform');
 });

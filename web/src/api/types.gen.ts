@@ -239,6 +239,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/enrichment/artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Митці для збагачення
+         * @description Усі митці (`PUBLISHED` і `HIDDEN`) за зростанням `id`: те, з чого скрейпер шукає джерела, і штамп
+         *     наявного збагачення (`null`, якщо його немає).
+         */
+        get: operations["listEnrichmentTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/enrichment/artists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Записати збагачення митця
+         * @description Замінює збагачення митця цілком (D-70); поля Вікіпедії, аудіо й лайки не змінюються. Митець `HIDDEN`
+         *     теж приймається (збагачення зберігається, але публічно не показується). Тіло — не більше 512 КБ, з
+         *     заголовком `Content-Length` (без нього або більше — `400`, поле `body`). Фото з `store: true`, вільною
+         *     ліцензією (CC0, суспільне надбання, CC BY, CC BY-SA) і з дозволеного хоста сервер зберігає в себе,
+         *     решту — як посилання на оригінал; пропущені фото — у `skippedImages`.
+         */
+        put: operations["putArtistEnrichment"];
+        post?: never;
+        /**
+         * Прибрати збагачення митця
+         * @description Митець лишається як був до збагачення. Повторне видалення теж дає `204`.
+         */
+        delete: operations["deleteArtistEnrichment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -273,6 +322,16 @@ export interface components {
         WorkType: "ALBUM" | "SINGLE" | "SONG" | "COMPOSITION" | "OTHER";
         /** @enum {string} */
         FilterType: "MULTI_SELECT" | "SINGLE_SELECT" | "RANGE" | "BOOLEAN";
+        /**
+         * @description PUBLISHED — показується на сайті; HIDDEN — прихований модераторами.
+         * @enum {string}
+         */
+        ArtistStatus: "PUBLISHED" | "HIDDEN";
+        /**
+         * @description Звідки запис про митця.
+         * @enum {string}
+         */
+        ArtistSource: "WIKIPEDIA" | "SUBMISSION" | "V1_MIGRATION";
         MapPin: {
             id: string;
             slug: string;
@@ -618,6 +677,103 @@ export interface components {
             /** @enum {string} */
             status: "UP" | "DOWN";
         };
+        EnrichmentTargetsPage: {
+            items: components["schemas"]["EnrichmentTarget"][];
+            page: number;
+            size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /** @description Митець для скрейпера; `links` — власні посилання митця, без посилань зі збагачення. */
+        EnrichmentTarget: {
+            id: string;
+            slug: string;
+            name: string;
+            kind: components["schemas"]["MusicianKind"];
+            status: components["schemas"]["ArtistStatus"];
+            source: components["schemas"]["ArtistSource"];
+            wikidataId: string | null;
+            wikiTitle: string | null;
+            dates: components["schemas"]["LifeDates"];
+            placeName: string | null;
+            links: components["schemas"]["Link"][];
+            /** Format: uri */
+            youtubeChannelUrl: string | null;
+            /** @description `null`, якщо митця ще не збагачено. */
+            enrichment: components["schemas"]["EnrichmentStamp"] | null;
+        };
+        EnrichmentStamp: {
+            contentHash: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description Збагачення митця, яке замінює попереднє цілком. Кожного виду матеріалів — не більше 20 (D-75).
+         *     Посилання — абсолютні `http(s)` URL до 2048 символів; `videos[].youtubeId` — `^[A-Za-z0-9_-]{11}$`;
+         *     `music[].externalId` — за правилами `MusicEmbed`; назви (`works[].title`, `videos[].title`,
+         *     `projects[].name`, `products[].title`) непорожні. Помилки — `400` з `errors[].field` на кшталт
+         *     `images[2].credit.sourceUrl`.
+         */
+        EnrichmentInput: {
+            /** @description SHA-256 (hex) вмісту, яким скрейпер визначає, чи профіль змінився. */
+            contentHash: string;
+            /** @description Модель, що склала біографію. */
+            aiModel: string | null;
+            biography: components["schemas"]["BiographyInput"] | null;
+            images: components["schemas"]["ImageInput"][];
+            works: components["schemas"]["Work"][];
+            videos: components["schemas"]["Video"][];
+            music: components["schemas"]["MusicEmbed"][];
+            projects: components["schemas"]["Project"][];
+            products: components["schemas"]["Product"][];
+            links: components["schemas"]["LinkInput"][];
+        };
+        /** @description Абзаци непорожні, кожен ≤ 2000 символів, разом ≤ 20 000 (D-75). */
+        BiographyInput: {
+            paragraphs: string[];
+            sources: components["schemas"]["BiographySource"][];
+            license: string | null;
+        };
+        /**
+         * @description `store: true` просить зберегти фото на сервері; це можливо лише для вільної ліцензії
+         *     (`credit.license`) і дозволеного хоста, інакше фото лишається посиланням.
+         */
+        ImageInput: {
+            /** Format: uri */
+            url: string;
+            /** Format: uri */
+            thumbUrl: string | null;
+            alt: string;
+            credit: components["schemas"]["ImageCredit"];
+            store: boolean;
+        };
+        LinkInput: {
+            platform: components["schemas"]["LinkPlatform"];
+            /** Format: uri */
+            url: string;
+        };
+        EnrichmentResult: {
+            artistId: string;
+            slug: string;
+            /** @description Скільки фото збережено на сервері. */
+            storedImages: number;
+            /** @description Скільки фото показуються за посиланням на оригінал. */
+            linkedImages: number;
+            /** @description Фото, які не вдалося зберегти (зі `store: true`), з причиною. */
+            skippedImages: components["schemas"]["SkippedImage"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description NOT_FREE_LICENSE, HOST_NOT_ALLOWED — фото лишилося посиланням; TOO_LARGE, NOT_AN_IMAGE,
+         *     DOWNLOAD_FAILED — фото пропущено.
+         */
+        SkippedImage: {
+            /** Format: uri */
+            url: string;
+            /** @enum {string} */
+            reason: "NOT_FREE_LICENSE" | "HOST_NOT_ALLOWED" | "TOO_LARGE" | "NOT_AN_IMAGE" | "DOWNLOAD_FAILED";
+        };
         FieldError: {
             /** @description Назва поля; для файлів — `images[2]`. */
             field: string;
@@ -632,7 +788,7 @@ export interface components {
             detail?: string;
             instance?: string;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "NOT_FOUND" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RATE_LIMITED" | "INTERNAL" | "UNAVAILABLE";
+            code: "VALIDATION_FAILED" | "UNAUTHORIZED" | "NOT_FOUND" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RATE_LIMITED" | "INTERNAL" | "UNAVAILABLE";
             errors?: components["schemas"]["FieldError"][];
         };
     };
@@ -666,6 +822,25 @@ export interface components {
                  *           "message": "Мінімум 30 символів"
                  *         }
                  *       ]
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Немає токена або він неправильний (`UNAUTHORIZED`). */
+        Unauthorized: {
+            headers: {
+                "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Потрібна авторизація",
+                 *       "status": 401,
+                 *       "detail": "Потрібен правильний токен доступу",
+                 *       "code": "UNAUTHORIZED"
                  *     }
                  */
                 "application/problem+json": components["schemas"]["Problem"];
@@ -790,6 +965,8 @@ export interface components {
         CacheControl: string;
         /** @description Скільки секунд зачекати до повторного запиту. */
         RetryAfter: number;
+        /** @description Схема автентифікації, `Bearer`. */
+        WwwAuthenticate: string;
     };
     pathItems: never;
 }
@@ -1773,6 +1950,183 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+        };
+    };
+    listEnrichmentTargets: {
+        parameters: {
+            query?: {
+                /** @description Номер сторінки, з 0. */
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сторінка митців */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "6650f0c2a1b2c3d4e5f60719",
+                     *           "slug": "solomiia-krushelnytska",
+                     *           "name": "Соломія Крушельницька",
+                     *           "kind": "PERSON",
+                     *           "status": "PUBLISHED",
+                     *           "source": "WIKIPEDIA",
+                     *           "wikidataId": "Q235213",
+                     *           "wikiTitle": "Крушельницька Соломія Амвросіївна",
+                     *           "dates": {
+                     *             "birth": "1872-09-23",
+                     *             "death": "1952-11-16",
+                     *             "activeFrom": null,
+                     *             "activeTo": null
+                     *           },
+                     *           "placeName": "Білявинці",
+                     *           "links": [
+                     *             {
+                     *               "platform": "WIKIPEDIA",
+                     *               "group": "REFERENCE",
+                     *               "url": "https://uk.wikipedia.org/wiki/Q235213"
+                     *             }
+                     *           ],
+                     *           "youtubeChannelUrl": null,
+                     *           "enrichment": {
+                     *             "contentHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                     *             "updatedAt": "2026-11-28T10:15:00Z"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": 0,
+                     *       "size": 500,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EnrichmentTargetsPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    putArtistEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ідентифікатор музиканта (hex ObjectId). */
+                id: components["parameters"]["MusicianId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "contentHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                 *       "aiModel": "claude-opus-5-5",
+                 *       "biography": {
+                 *         "paragraphs": [
+                 *           "Соломія Крушельницька — українська оперна співачка (сопрано)",
+                 *           "педагогиня."
+                 *         ],
+                 *         "sources": [
+                 *           {
+                 *             "title": "Вікіпедія",
+                 *             "url": "https://uk.wikipedia.org/wiki/Q235213"
+                 *           }
+                 *         ],
+                 *         "license": "CC BY-SA 4.0"
+                 *       },
+                 *       "images": [
+                 *         {
+                 *           "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Krushelnytska.jpg",
+                 *           "thumbUrl": null,
+                 *           "alt": "Соломія Крушельницька",
+                 *           "credit": {
+                 *             "author": "Невідомий автор",
+                 *             "license": "Public domain",
+                 *             "licenseUrl": null,
+                 *             "sourceUrl": "https://commons.wikimedia.org/wiki/File:Krushelnytska.jpg"
+                 *           },
+                 *           "store": true
+                 *         }
+                 *       ],
+                 *       "works": [],
+                 *       "videos": [],
+                 *       "music": [],
+                 *       "projects": [],
+                 *       "products": [],
+                 *       "links": [
+                 *         {
+                 *           "platform": "WIKIPEDIA",
+                 *           "url": "https://uk.wikipedia.org/wiki/Q235213"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["EnrichmentInput"];
+            };
+        };
+        responses: {
+            /** @description Збагачення записано */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "artistId": "6650f0c2a1b2c3d4e5f60719",
+                     *       "slug": "solomiia-krushelnytska",
+                     *       "storedImages": 1,
+                     *       "linkedImages": 0,
+                     *       "skippedImages": [],
+                     *       "updatedAt": "2026-11-28T10:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EnrichmentResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteArtistEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ідентифікатор музиканта (hex ObjectId). */
+                id: components["parameters"]["MusicianId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Збагачення прибрано (або його не було) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

@@ -133,7 +133,7 @@ class WikipediaEnrichmentServiceTest {
 
     private WikipediaEnrichmentService service(boolean enabled) {
         return new WikipediaEnrichmentService(artists, mongo, () -> source, http, gateway, events,
-                new NashiProperties(null, null, null, null, null, null, "https://nashi.example"),
+                new NashiProperties(null, null, null, null, null, null, null, null, "https://nashi.example"),
                 Clock.fixed(NOW, ZoneOffset.UTC), enabled);
     }
 

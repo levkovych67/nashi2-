@@ -45,4 +45,12 @@ class SecretMaskingTest {
 
         assertThat(props.toString()).doesNotContain("ip-hash-secret-value").contains("ipHashSecret=***");
     }
+
+    @Test
+    void adminPropsHideTheApiToken() {
+        var props = new NashiProperties.AdminProps("admin-api-token-value");
+
+        assertThat(props.toString()).doesNotContain("admin-api-token-value").contains("apiToken=***");
+        assertThat(new NashiProperties.AdminProps(null).toString()).contains("apiToken=null");
+    }
 }

@@ -22,6 +22,8 @@ public record NashiProperties(
         @DefaultValue LikesProps likes,
         @DefaultValue SubmissionProps submission,
         @DefaultValue SecurityProps security,
+        @DefaultValue AdminProps admin,
+        @DefaultValue EnrichmentProps enrichment,
         String siteBaseUrl) {
 
     /** @param allowedOrigins origins or origin patterns ({@code https://*.example}) allowed to call the API */
@@ -70,5 +72,31 @@ public record NashiProperties(
         public String toString() {
             return "SecurityProps[ipHashSecret=" + Secrets.mask(ipHashSecret) + "]";
         }
+    }
+
+    /**
+     * @param apiToken bearer token of the admin API ({@code /api/v2/admin/**}, D-74), at least 32 characters;
+     *                 empty turns the admin API off (its operations answer 404)
+     */
+    public record AdminProps(String apiToken) {
+
+        /** The token is masked: this record can end up in logs. */
+        @Override
+        public String toString() {
+            return "AdminProps[apiToken=" + Secrets.mask(apiToken) + "]";
+        }
+    }
+
+    /**
+     * Profile enrichment from the scraper (D-72, D-74).
+     *
+     * @param storeImageHosts hosts whose freely licensed photos are stored in S3; photos from others stay links
+     * @param maxImageBytes   largest photo that is downloaded for storing
+     * @param maxBodyBytes    largest {@code PUT} body of the admin API
+     */
+    public record EnrichmentProps(
+            @DefaultValue("upload.wikimedia.org") List<String> storeImageHosts,
+            @DefaultValue("15728640") long maxImageBytes,
+            @DefaultValue("524288") long maxBodyBytes) {
     }
 }
