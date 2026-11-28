@@ -1,0 +1,231 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { describe, expect, it } from "vitest";
+import { createClaudeClient, hasCredentials } from "../src/claude/client.ts";
+import { estimateCost, OUTPUT_TOKENS_PER_ARTIST, usageCost } from "../src/claude/cost.ts";
+import { FALLBACK_BETA, interpretMessage, synthesizeDirect } from "../src/claude/direct.ts";
+import { PROMPT_VERSION, requestParams, systemPrompt, userMessage } from "../src/claude/prompt.ts";
+import { ProfileDraft, profileDraftFormat } from "../src/claude/schema.ts";
+import type { Config } from "../src/config.ts";
+import { FakeClaude, fakeMessage, makeBundle, okMessage, validDraft } from "./helpers/claude.ts";
+
+const cfg = { model: "claude-opus-5-5", effort: "high", dataDir: "/nonexistent" } as const satisfies Pick<Config, "model" | "effort" | "dataDir">;
+
+describe("ProfileDraft schema", () => {
+  it("accepts a valid draft and a null biography", () => {
+    expect(ProfileDraft.safeParse(validDraft()).success).toBe(true);
+    expect(ProfileDraft.safeParse({ ...validDraft(), biography: null }).success).toBe(true);
+  });
+
+  it("rejects unknown verdicts and product kinds", () => {
+    expect(ProfileDraft.safeParse({ ...validDraft(), sourceChecks: [{ documentId: "wp-uk", verdict: "MAYBE" }] }).success).toBe(false);
+    expect(ProfileDraft.safeParse({ ...validDraft(), products: [{ title: "x", kind: "CAR", year: null, url: null, documentIds: [] }] }).success).toBe(false);
+  });
+
+  it("does not reject long lists: the caps are applied after Claude (assemble), not by the schema", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ candidateId: `c${i}`, alt: "a" }));
+    expect(ProfileDraft.safeParse({ ...validDraft(), photos: many }).success).toBe(true);
+  });
+
+  it("gives a plain JSON schema for output_config.format that only uses supported keywords", () => {
+    const f = profileDraftFormat();
+    expect(f.type).toBe("json_schema");
+    expect(JSON.parse(JSON.stringify(f))).toEqual(f); // no functions: fit for batch params
+    const text = JSON.stringify(f.schema);
+    for (const k of ["maxItems", "minLength", "maxLength", "\"minimum\"", "\"maximum\"", "multipleOf", "\"format\"", "9007199254740991"]) expect(text).not.toContain(k);
+    expect(f.schema).toMatchObject({ type: "object", additionalProperties: false });
+    expect((f.schema as { required: string[] }).required).toEqual(
+      expect.arrayContaining(["sourceChecks", "biography", "photos", "works", "music", "videos", "projects", "products", "links", "needsReview", "reviewNotes"]),
+    );
+  });
+});
+
+describe("prompt", () => {
+  it("has a fixed version and a byte-stable system prompt with no per-artist content", () => {
+    expect(PROMPT_VERSION).toBe("2026-11-28.1");
+    expect(systemPrompt()).toBe(systemPrompt());
+    expect(systemPrompt()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(systemPrompt()).toMatch(/українською/);
+    for (const field of ["sourceChecks", "DIFFERENT", "documentIds", "needsReview", "usesWikipediaText", "candidateId"]) expect(systemPrompt()).toContain(field);
+  });
+
+  it("userMessage shows the artist, every document and every candidate with its id and source", () => {
+    const b = makeBundle("a1");
+    const m = userMessage(b);
+    expect(m).toContain("Гурт a1");
+    expect(m).toContain("BAND");
+    for (const d of b.documents) {
+      expect(m).toContain(`<document id="${d.id}"`);
+      expect(m).toContain(d.text);
+    }
+    const all = Object.values(b.candidates).flat();
+    expect(all.length).toBeGreaterThan(8);
+    for (const c of all) expect(m).toContain(c.id);
+    for (const source of ["commons", "deezer", "mb", "wikidata", "youtube", "spotify"]) expect(m).toContain(source);
+    // table cells are escaped: a pipe or a newline inside a title does not break the row
+    expect(m).toContain("Там, \\| де нас нема");
+    expect(m).toContain("Пісня (official video)");
+    // sources of candidates that have no document are named for Claude
+    expect(m).toMatch(/без документа[^\n]*commons/);
+  });
+
+  it("escapes a closing document tag inside the text", () => {
+    const b = makeBundle("a1");
+    b.documents[1]!.text = "до </document> після";
+    const m = userMessage(b);
+    expect(m.match(/<\/document>/g)).toHaveLength(b.documents.length);
+  });
+
+  it("requestParams: model, max_tokens, cached system, effort from config, structured output, no forbidden params", () => {
+    const b = makeBundle("a1");
+    const p = requestParams(b, cfg);
+    expect(p.model).toBe("claude-opus-5-5");
+    expect(p.max_tokens).toBe(16000);
+    expect(p.system).toEqual([{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }]);
+    expect(p.messages).toEqual([{ role: "user", content: userMessage(b) }]);
+    expect(p.output_config).toEqual({ effort: "high", format: profileDraftFormat() });
+    expect(Object.keys(p).sort()).toEqual(["max_tokens", "messages", "model", "output_config", "system"]);
+    const json = JSON.stringify(p);
+    for (const k of ["budget_tokens", "temperature", "top_p", "top_k", "thinking", "stream", "fallbacks"]) expect(json).not.toContain(`"${k}"`);
+    expect(requestParams(b, { ...cfg, effort: "low" }).output_config?.effort).toBe("low");
+  });
+});
+
+describe("synthesizeDirect", () => {
+  it("OK: sends the request with server-side fallbacks and returns the validated draft", async () => {
+    const client = new FakeClaude();
+    client.directReply = () => okMessage(validDraft("direct"), "claude-opus-5-5");
+    const b = makeBundle("a1");
+    const r = await synthesizeDirect(b, cfg, client);
+    expect(r.status).toBe("OK");
+    expect(r.draft).toEqual(validDraft("direct"));
+    expect(r.model).toBe("claude-opus-5-5");
+    expect(r.usage).toEqual({ mode: "direct", model: "claude-opus-5-5", inputTokens: 1200, outputTokens: 3400, cacheCreationInputTokens: 0, cacheReadInputTokens: 2500 });
+    expect(client.direct).toHaveLength(1);
+    const sent = client.direct[0]!.params;
+    expect(sent).toEqual({ ...requestParams(b, cfg), betas: [FALLBACK_BETA], fallbacks: "default" });
+    expect(FALLBACK_BETA).toBe("server-side-fallback-2026-07-01");
+  });
+
+  it("records the model that actually answered after a fallback and reads the text after the fallback block", async () => {
+    const client = new FakeClaude();
+    client.directReply = () =>
+      fakeMessage({
+        model: "claude-opus-4-8",
+        content: [
+          { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-opus-4-8" } },
+          { type: "text", text: JSON.stringify(validDraft("fb")), citations: null },
+        ],
+      });
+    const r = await synthesizeDirect(makeBundle("a1"), cfg, client);
+    expect(r.status).toBe("OK");
+    expect(r.model).toBe("claude-opus-4-8");
+    expect(r.draft?.reviewNotes).toEqual(["fb"]);
+  });
+
+  it("refusal → REFUSED with the stop details, without reading content", async () => {
+    const client = new FakeClaude();
+    client.directReply = () => fakeMessage({ stop_reason: "refusal", text: "{\"partial\":", stop_details: { type: "refusal", category: "cyber", explanation: "declined" } });
+    const r = await synthesizeDirect(makeBundle("a1"), cfg, client);
+    expect(r.status).toBe("REFUSED");
+    expect(r.draft).toBeUndefined();
+    expect(r.detail).toContain("cyber");
+    expect(r.usage?.outputTokens).toBe(3400);
+  });
+
+  it("max_tokens → TRUNCATED", async () => {
+    const client = new FakeClaude();
+    client.directReply = () => fakeMessage({ stop_reason: "max_tokens", text: "{\"sourceChecks\": [" });
+    const r = await synthesizeDirect(makeBundle("a1"), cfg, client);
+    expect(r.status).toBe("TRUNCATED");
+    expect(r.draft).toBeUndefined();
+  });
+
+  it("invalid JSON or a draft that fails the schema → INVALID", async () => {
+    const client = new FakeClaude();
+    client.directReply = () => fakeMessage({ text: "not json" });
+    expect((await synthesizeDirect(makeBundle("a1"), cfg, client)).status).toBe("INVALID");
+    client.directReply = () => fakeMessage({ text: JSON.stringify({ ...validDraft(), needsReview: "yes" }) });
+    const r = await synthesizeDirect(makeBundle("a1"), cfg, client);
+    expect(r.status).toBe("INVALID");
+    expect(r.detail).toContain("needsReview");
+    client.directReply = () => fakeMessage({ content: [] });
+    expect((await synthesizeDirect(makeBundle("a1"), cfg, client)).status).toBe("INVALID");
+  });
+
+  it("lets SDK errors through to the caller", async () => {
+    const client = new FakeClaude();
+    client.directReply = () => {
+      throw new Anthropic.AuthenticationError(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, "invalid x-api-key", new Headers());
+    };
+    await expect(synthesizeDirect(makeBundle("a1"), cfg, client)).rejects.toBeInstanceOf(Anthropic.AuthenticationError);
+  });
+
+  it("interpretMessage tags batch usage", () => {
+    const r = interpretMessage(okMessage(), "batch");
+    expect(r.status).toBe("OK");
+    expect(r.usage?.mode).toBe("batch");
+  });
+});
+
+describe("estimateCost", () => {
+  it("counts characters / 3.5 as input tokens, 6000 output tokens per artist and Opus 5.5 prices", () => {
+    const small = makeBundle("a1");
+    const big = makeBundle("a1");
+    big.documents[0]!.text += "ж".repeat(35_000);
+    const s = estimateCost([small], cfg, "direct");
+    const g = estimateCost([big], cfg, "direct");
+    expect(g.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(9_999);
+    expect(g.inputTokens - s.inputTokens).toBeLessThanOrEqual(10_001);
+    expect(s.artists).toBe(1);
+    expect(s.outputTokens).toBe(OUTPUT_TOKENS_PER_ARTIST);
+    expect(OUTPUT_TOKENS_PER_ARTIST).toBe(6000);
+    expect(s.usd).toBeCloseTo((s.inputTokens * 4 + 6000 * 20) / 1e6, 6);
+    // the system prompt and the schema count too
+    expect(s.inputTokens).toBeGreaterThan(Math.floor((systemPrompt().length + userMessage(small).length) / 3.5) - 1);
+  });
+
+  it("halves the price for batches and adds up artists", () => {
+    const bundles = [makeBundle("a1"), makeBundle("a2"), makeBundle("a3")];
+    const direct = estimateCost(bundles, cfg, "direct");
+    const batch = estimateCost(bundles, cfg, "batch");
+    expect(batch.artists).toBe(3);
+    expect(batch.outputTokens).toBe(18_000);
+    expect(batch.inputTokens).toBe(direct.inputTokens);
+    expect(batch.usd).toBeCloseTo(direct.usd / 2, 9);
+    expect(estimateCost([], cfg, "batch")).toEqual({ artists: 0, inputTokens: 0, outputTokens: 0, usd: 0 });
+  });
+
+  it("usageCost prices recorded usage, with cache reads and writes and the batch discount", () => {
+    const u = { model: "claude-opus-5-5", inputTokens: 1_000_000, outputTokens: 1_000_000, cacheCreationInputTokens: 1_000_000, cacheReadInputTokens: 1_000_000 };
+    expect(usageCost([{ ...u, mode: "direct" }])).toBeCloseTo(4 + 20 + 5 + 0.2, 9);
+    expect(usageCost([{ ...u, mode: "batch" }])).toBeCloseTo((4 + 20 + 5 + 0.2) / 2, 9);
+    expect(usageCost([])).toBe(0);
+  });
+});
+
+describe("credentials", () => {
+  const noProfile = async () => null;
+  const base = { model: "claude-opus-5-5", effort: "medium", anthropicApiKey: null } as Pick<Config, "model" | "effort" | "anthropicApiKey">;
+
+  it("accepts an API key, an auth token or an `ant auth` profile the SDK can load", async () => {
+    expect(await hasCredentials({ ...base, anthropicApiKey: "sk-ant-x" }, {}, noProfile)).toBe(true);
+    expect(await hasCredentials(base, { ANTHROPIC_AUTH_TOKEN: "t" }, noProfile)).toBe(true);
+    expect(await hasCredentials(base, {}, async () => ({ authentication: { type: "user_oauth" } }))).toBe(true);
+    expect(await hasCredentials(base, {}, noProfile)).toBe(false);
+    expect(
+      await hasCredentials(base, {}, async () => {
+        throw new Error("profile missing");
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses with a clear Ukrainian message when there are none, without leaking anything", async () => {
+    await expect(createClaudeClient(base, {}, noProfile)).rejects.toThrow(/ANTHROPIC_API_KEY.*scraper\/\.env.*ant auth login/s);
+  });
+
+  it("builds a client when a key is configured, without logging it", async () => {
+    const client = await createClaudeClient({ ...base, anthropicApiKey: "sk-ant-secret" }, {}, noProfile);
+    expect(typeof client.beta.messages.create).toBe("function");
+    expect(typeof client.messages.batches.create).toBe("function");
+  });
+});

@@ -4,6 +4,8 @@ import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
 import type { EnrichmentTarget } from "./backend/types.ts";
 import { runCollect } from "./collect/collect.ts";
+import { createClaudeClient, describeClaudeError } from "./claude/client.ts";
+import { runSynthesize } from "./claude/synthesize.ts";
 import { runSync, targetsPath } from "./sync.ts";
 import { countStates } from "./store/state.ts";
 
@@ -16,13 +18,15 @@ export interface CliOptions {
   force: boolean;
   dryRun: boolean;
   yes: boolean;
+  mode: "batch" | "direct";
+  wait: boolean;
 }
 
-const USAGE = `Використання: node src/cli.ts <команда> [--limit N] [--ids a,b] [--force] [--dry-run] [--yes]
+const USAGE = `Використання: node src/cli.ts <команда> [--limit N] [--ids a,b] [--force] [--dry-run] [--yes] [--mode batch|direct] [--wait]
 Команди: ${COMMANDS.join(", ")}`;
 
 export function parseArgs(argv: string[]): { command: string | undefined; options: CliOptions } {
-  const options: CliOptions = { limit: null, ids: null, force: false, dryRun: false, yes: false };
+  const options: CliOptions = { limit: null, ids: null, force: false, dryRun: false, yes: false, mode: "batch", wait: false };
   let command: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -35,6 +39,12 @@ export function parseArgs(argv: string[]): { command: string | undefined; option
     } else if (arg === "--force") options.force = true;
     else if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--yes") options.yes = true;
+    else if (arg === "--wait") options.wait = true;
+    else if (arg === "--mode") {
+      const mode = argv[++i];
+      if (mode !== "batch" && mode !== "direct") throw new Error("--mode має бути batch або direct");
+      options.mode = mode;
+    }
     else if (arg.startsWith("--")) throw new Error(`Невідомий параметр ${arg}`);
     else if (!command) command = arg;
     else throw new Error(`Зайвий аргумент ${arg}`);
@@ -83,6 +93,24 @@ async function collectCommand(options: CliOptions): Promise<void> {
   info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
 }
 
+async function synthesizeCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  try {
+    const s = await runSynthesize(
+      config,
+      { mode: options.mode, limit: options.limit, ids: options.ids, force: options.force, dryRun: options.dryRun, yes: options.yes, wait: options.wait, log: info },
+      { client: () => createClaudeClient(config) },
+    );
+    if (s.dryRun) return;
+    if (s.submitted.length > 0) info(`Подано batch: ${s.submitted.join(", ")}`);
+    info(`Чернеток складено: ${s.done}`);
+    info(`Невдалих (потребують перевірки): ${s.failed}${s.retried > 0 ? `; повторів прямим запитом: ${s.retried}` : ""}`);
+    if (s.pendingBatches > 0) info(`Незібраних batch: ${s.pendingBatches} — запустіть \`synthesize\` пізніше або з --wait`);
+  } catch (e) {
+    throw new Error(describeClaudeError(e));
+  }
+}
+
 async function main(): Promise<void> {
   const { command, options } = parseArgs(process.argv.slice(2));
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
@@ -93,6 +121,7 @@ async function main(): Promise<void> {
   if ((command as Command) === "status") return status();
   if ((command as Command) === "sync") return sync();
   if ((command as Command) === "collect") return collectCommand(options);
+  if ((command as Command) === "synthesize") return synthesizeCommand(options);
   info(`Команда «${command}» ще не реалізовано.`);
 }
 

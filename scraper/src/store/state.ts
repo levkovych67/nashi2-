@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { CallUsage } from "../claude/cost.ts";
 import { getConfig } from "../config.ts";
 import { writeJsonAtomic } from "./files.ts";
 
@@ -9,12 +10,18 @@ export interface ArtistState {
   collect?: { at: string; bundleHash: string; errors: string[] };
   synthesize?: {
     at: string;
+    /** Hash of the bundle Claude was given. */
     bundleHash: string;
     promptVersion: string;
+    /** The requested model (`CLAUDE_MODEL`); `servedBy` is the one that answered. */
     model: string;
     batchId?: string;
+    /** `PENDING` (in a batch), `done` (draft written), or the failure: REFUSED, TRUNCATED, INVALID, ERRORED, EXPIRED, CANCELED, MISSING. */
     status: string;
-    usage?: unknown;
+    usage?: CallUsage[];
+    servedBy?: string;
+    needsReview?: boolean;
+    error?: string;
   };
   export?: { at: string; contentHash: string; status: string; errors: string[] };
 }
