@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminApiError, LIST_TIMEOUT_MS, MAX_BODY_BYTES, NashiAdminClient, PUT_TIMEOUT_MS } from "../src/backend/client.ts";
+import { AdminApiError, DELETE_TIMEOUT_MS, LIST_TIMEOUT_MS, MAX_BODY_BYTES, NashiAdminClient, dispatcherFor, PUT_TIMEOUT_MS } from "../src/backend/client.ts";
 import type { EnrichmentInput, EnrichmentTarget } from "../src/backend/types.ts";
 import { runSync } from "../src/sync.ts";
 
@@ -174,5 +174,60 @@ describe("runSync", () => {
     expect(summary).toEqual({ total: 3, withoutEnrichment: 1, stale: 1 });
     const saved = JSON.parse(await readFile(join(dir, "targets.json"), "utf8")) as EnrichmentTarget[];
     expect(saved.map((t) => t.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("client robustness", () => {
+  const put = (fetchImpl: typeof fetch, sleep: (ms: number) => Promise<void> = noSleep) => new NashiAdminClient("https://api.test", "t", fetchImpl, sleep).putEnrichment("a1", input());
+
+  it("passes a dispatcher with headers/body timeouts above the PUT timeout", async () => {
+    let init: (RequestInit & { dispatcher?: unknown }) | undefined;
+    const fetchImpl = (async (_u: unknown, i?: RequestInit) => {
+      init = i;
+      return json({ artistId: "a1" });
+    }) as typeof fetch;
+    await put(fetchImpl);
+    const opts = (init?.dispatcher as { [k: symbol]: { headersTimeout?: number; bodyTimeout?: number } } | undefined) ?? {};
+    const sym = Object.getOwnPropertySymbols(opts).find((s) => s.toString().includes("options"));
+    const o = sym ? opts[sym] : undefined;
+    expect(init?.dispatcher).toBeDefined();
+    expect(o?.headersTimeout).toBeGreaterThanOrEqual(PUT_TIMEOUT_MS);
+    expect(o?.bodyTimeout).toBeGreaterThanOrEqual(PUT_TIMEOUT_MS);
+  });
+
+  it("dispatcher for list/delete is sized to 60 s", async () => {
+    expect(dispatcherFor(DELETE_TIMEOUT_MS)).not.toBe(dispatcherFor(PUT_TIMEOUT_MS));
+    expect(dispatcherFor(PUT_TIMEOUT_MS)).toBe(dispatcherFor(PUT_TIMEOUT_MS));
+  });
+
+  it.each([400, 401, 500])("does not retry PUT on %i", async (status) => {
+    let calls = 0;
+    const fetchImpl = (async () => (calls++, json({ code: "X" }, status))) as typeof fetch;
+    await expect(put(fetchImpl)).rejects.toMatchObject({ status });
+    expect(calls).toBe(1);
+  });
+
+  it("retries PUT on 503 and honours Retry-After capped at 60 s", async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    const fetchImpl = (async () => {
+      calls++;
+      if (calls === 1) return new Response("", { status: 503, headers: { "retry-after": "7" } });
+      if (calls === 2) return new Response("", { status: 503, headers: { "retry-after": "3600" } });
+      return json({ artistId: "a1" });
+    }) as typeof fetch;
+    await put(fetchImpl, async (ms) => void sleeps.push(ms));
+    expect(calls).toBe(3);
+    expect(sleeps).toEqual([7000, 60_000]);
+  });
+
+  it("wraps a malformed 200 body", async () => {
+    const fetchImpl = (async () => new Response("<html>", { status: 200 })) as typeof fetch;
+    await expect(put(fetchImpl)).rejects.toMatchObject({ code: "BAD_RESPONSE", message: expect.stringContaining("не JSON") });
+  });
+
+  it("404 on PUT names the artist", async () => {
+    const fetchImpl = (async () => json({ code: "NOT_FOUND" }, 404)) as typeof fetch;
+    await expect(put(fetchImpl)).rejects.toMatchObject({ message: "Митця не знайдено на сервері (або адмін-API вимкнене): a1" });
   });
 });
