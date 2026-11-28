@@ -66,3 +66,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     discogsToken: v.DISCOGS_TOKEN,
   };
 }
+
+let memo: Config | undefined;
+
+/** Config from the real environment, computed once per process. Use `loadConfig(env)` when you need a fresh one. */
+export function getConfig(): Config {
+  return (memo ??= loadConfig());
+}
+
+/** For tests: drop the memoised config. */
+export function resetConfig(): void {
+  memo = undefined;
+}

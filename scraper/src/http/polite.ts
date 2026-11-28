@@ -2,6 +2,7 @@ export const USER_AGENT = "NashiScraper/1.0 (+https://nashi.now)";
 export const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 3;
+export const MAX_RETRY_AFTER_MS = 60_000;
 
 export type PoliteErrorCode = "TOO_LARGE" | "RETRIES_EXHAUSTED" | "HTTP_ERROR" | "BAD_JSON";
 
@@ -48,14 +49,18 @@ export function resetPoliteState(): void {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-function retryAfterMs(header: string | null, attempt: number, now: number): number {
-  if (header) {
-    const secs = Number(header);
-    if (Number.isFinite(secs) && secs >= 0) return Math.round(secs * 1000);
+/** Wait requested by the server: a number of ms, `null` when absent (use backoff) or `"refuse"` when invalid or longer than the cap. */
+function retryAfterMs(header: string | null, now: number): number | null | "refuse" {
+  if (header === null || header.trim() === "") return null;
+  let ms: number;
+  const secs = Number(header);
+  if (header.trim() !== "" && Number.isFinite(secs)) ms = Math.round(secs * 1000);
+  else {
     const date = Date.parse(header);
-    if (!Number.isNaN(date)) return Math.max(0, date - now);
+    if (Number.isNaN(date)) return "refuse";
+    ms = Math.max(0, date - now);
   }
-  return 1000 * 2 ** attempt;
+  return ms < 0 || ms > MAX_RETRY_AFTER_MS ? "refuse" : ms;
 }
 
 async function readBody(res: Response, maxBytes: number): Promise<string> {
@@ -87,12 +92,14 @@ async function run(url: string, opts: PoliteOptions, slot: HostSlot, interval: n
   const sleep = opts.sleep ?? defaultSleep;
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   let lastProblem = "";
+  let paced = false; // the previous wait was a Retry-After sleep, which already satisfies the host interval
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    if (slot.lastAt !== null) {
+    if (slot.lastAt !== null && !paced) {
       const wait = slot.lastAt + interval - now();
       if (wait > 0) await sleep(wait);
     }
+    paced = false;
     slot.lastAt = now();
 
     let res: Response;
@@ -111,9 +118,15 @@ async function run(url: string, opts: PoliteOptions, slot: HostSlot, interval: n
 
     if (res.status === 429 || res.status === 503) {
       lastProblem = `HTTP ${res.status}`;
-      const delay = retryAfterMs(res.headers.get("retry-after"), attempt, now());
+      const requested = retryAfterMs(res.headers.get("retry-after"), now());
       await res.body?.cancel();
-      if (attempt < MAX_RETRIES) await sleep(delay);
+      if (requested === "refuse") {
+        throw new PoliteError("RETRIES_EXHAUSTED", `${url}: сервер просить чекати довше за ${MAX_RETRY_AFTER_MS / 1000} с або вказав некоректний Retry-After (${lastProblem})`);
+      }
+      if (attempt < MAX_RETRIES) {
+        await sleep(requested ?? 1000 * 2 ** attempt);
+        paced = requested !== null;
+      }
       slot.lastAt = now();
       continue;
     }

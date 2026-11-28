@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig } from "../config.ts";
+import { getConfig } from "../config.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { PoliteError, politeFetch, type PoliteOptions } from "./polite.ts";
 
@@ -34,7 +34,7 @@ async function readEntry<T>(path: string): Promise<CacheEntry<T> | null> {
 
 /** GET url as JSON with an on-disk cache. 404 is cached too (data: null); other non-2xx statuses throw and are not cached. */
 export async function cachedJson<T>(url: string, ttlDays: number, opts: CacheOptions = {}): Promise<{ status: number; data: T | null }> {
-  const dataDir = opts.dataDir ?? loadConfig().dataDir;
+  const dataDir = opts.dataDir ?? getConfig().dataDir;
   const now = opts.now ?? Date.now;
   const path = cachePath(dataDir, url);
 

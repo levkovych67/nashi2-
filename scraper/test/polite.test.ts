@@ -138,4 +138,55 @@ describe("politeFetch", () => {
     await politeFetch("https://example.com/a", { ...clock, fetchImpl });
     expect(signal).toBeInstanceOf(AbortSignal);
   });
+
+  it("stops at once when Retry-After exceeds 60 s", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response("", { status: 429, headers: { "retry-after": "3600" } });
+    }) as typeof fetch;
+    await expect(politeFetch("https://example.com/a", { ...clock, fetchImpl })).rejects.toMatchObject({ code: "RETRIES_EXHAUSTED" });
+    expect(calls).toBe(1);
+    expect(clock.sleeps.every((s) => s <= 60_000)).toBe(true);
+  });
+
+  it.each(["-5", "soon-ish"])("stops at once on invalid Retry-After %s", async (value) => {
+    const clock = fakeClock();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response("", { status: 503, headers: { "retry-after": value } });
+    }) as typeof fetch;
+    await expect(politeFetch("https://example.com/a", { ...clock, fetchImpl })).rejects.toMatchObject({ code: "RETRIES_EXHAUSTED" });
+    expect(calls).toBe(1);
+  });
+
+  it("accepts the HTTP-date form within the cap and refuses a far-future date", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    const soon = new Date(1_000_000 + 5000).toUTCString();
+    const fetchImpl = (async () => {
+      calls++;
+      return calls === 1 ? new Response("", { status: 429, headers: { "retry-after": soon } }) : textResponse("ok");
+    }) as typeof fetch;
+    const res = await politeFetch("https://example.com/a", { ...clock, fetchImpl });
+    expect(res.body).toBe("ok");
+    expect(clock.sleeps.some((s) => s >= 4000 && s <= 5000)).toBe(true);
+
+    const far = new Date(1_000_000 + 3_600_000).toUTCString();
+    const farFetch = (async () => new Response("", { status: 429, headers: { "retry-after": far } })) as typeof fetch;
+    await expect(politeFetch("https://example.com/b", { ...clock, fetchImpl: farFetch })).rejects.toMatchObject({ code: "RETRIES_EXHAUSTED" });
+  });
+
+  it("does not add the host interval after a Retry-After sleep", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return calls === 1 ? new Response("", { status: 429, headers: { "retry-after": "2" } }) : textResponse("ok");
+    }) as typeof fetch;
+    await politeFetch("https://musicbrainz.org/a", { ...clock, fetchImpl });
+    expect(clock.sleeps).toEqual([2000]);
+  });
 });

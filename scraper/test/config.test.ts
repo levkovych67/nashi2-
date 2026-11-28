@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config.ts";
+import { getConfig, loadConfig, resetConfig } from "../src/config.ts";
 
 describe("loadConfig", () => {
   it("applies defaults", () => {
@@ -45,5 +45,15 @@ describe("loadConfig", () => {
 
   it("explains an invalid SCRAPER_CONFIRM_USD", () => {
     expect(() => loadConfig({ SCRAPER_CONFIRM_USD: "abc" })).toThrow(/SCRAPER_CONFIRM_USD/);
+  });
+});
+
+describe("getConfig", () => {
+  it("computes once and reuses the result until reset", () => {
+    resetConfig();
+    const a = getConfig();
+    expect(getConfig()).toBe(a);
+    resetConfig();
+    expect(getConfig()).not.toBe(a);
   });
 });

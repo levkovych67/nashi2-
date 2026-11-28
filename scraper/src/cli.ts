@@ -1,4 +1,4 @@
-import { loadConfig } from "./config.ts";
+import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
 import { countStates } from "./store/state.ts";
 
@@ -38,7 +38,7 @@ export function parseArgs(argv: string[]): { command: string | undefined; option
 }
 
 async function status(): Promise<void> {
-  const config = loadConfig();
+  const config = getConfig();
   const c = await countStates(config.dataDir);
   info(`Дані: ${config.dataDir}`);
   info(`Митців зі станом: ${c.total}`);

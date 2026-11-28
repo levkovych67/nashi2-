@@ -45,18 +45,39 @@ function matches(pattern: string, path: string): boolean {
   return re.test(path);
 }
 
-/** Whether robots.txt of the site allows `path` for NashiScraper (own group first, else `*`). Longest matching rule wins. */
-export async function robotsAllows(siteUrl: string, path = "/", opts: PoliteOptions = {}): Promise<boolean> {
-  const origin = new URL(siteUrl).origin;
+type Parsed = ReturnType<typeof parse>;
+/** Parsed robots.txt per origin for the life of the process. */
+const cache = new Map<string, Promise<Parsed | "denied" | "open">>();
+
+/** For tests: forget memoised robots.txt files. */
+export function resetRobotsCache(): void {
+  cache.clear();
+}
+
+async function load(origin: string, opts: PoliteOptions): Promise<Parsed | "denied" | "open"> {
   let res;
   try {
     res = await politeFetch(`${origin}/robots.txt`, { ...opts, accept: "text/plain" });
   } catch {
-    return false;
+    return "denied";
   }
-  if (res.status >= 500) return false;
-  if (res.status >= 400) return true;
-  const { specific, wildcard, hasSpecific } = parse(res.body);
+  if (res.status >= 500) return "denied";
+  if (res.status >= 400) return "open";
+  return parse(res.body);
+}
+
+/** Whether robots.txt of the site allows `path` for NashiScraper (own group first, else `*`). Longest matching rule wins. */
+export async function robotsAllows(siteUrl: string, path = "/", opts: PoliteOptions = {}): Promise<boolean> {
+  const origin = new URL(siteUrl).origin;
+  let entry = cache.get(origin);
+  if (!entry) {
+    entry = load(origin, opts);
+    cache.set(origin, entry);
+  }
+  const parsed = await entry;
+  if (parsed === "denied") return false;
+  if (parsed === "open") return true;
+  const { specific, wildcard, hasSpecific } = parsed;
   const rules = hasSpecific ? specific : wildcard;
   let best: Rule | null = null;
   for (const rule of rules) {
