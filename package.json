@@ -2,7 +2,7 @@
   "name": "nashi-v2",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["contracts", "web", "studio"],
+  "workspaces": ["contracts", "web", "studio", "scraper"],
   "engines": {"node": ">=24"},
   "scripts": {
     "test": "npm test --workspaces --if-present",

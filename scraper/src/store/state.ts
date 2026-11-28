@@ -1,0 +1,69 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { loadConfig } from "../config.ts";
+import { writeJsonAtomic } from "./files.ts";
+
+export interface ArtistState {
+  id: string;
+  slug: string;
+  collect?: { at: string; bundleHash: string; errors: string[] };
+  synthesize?: {
+    at: string;
+    bundleHash: string;
+    promptVersion: string;
+    model: string;
+    batchId?: string;
+    status: string;
+    usage?: unknown;
+  };
+  export?: { at: string; contentHash: string; status: string; errors: string[] };
+}
+
+export function emptyState(id: string, slug: string): ArtistState {
+  return { id, slug };
+}
+
+function stateDir(dataDir: string): string {
+  return join(dataDir, "state");
+}
+
+export async function readState(id: string, dataDir: string = loadConfig().dataDir): Promise<ArtistState | null> {
+  try {
+    return JSON.parse(await readFile(join(stateDir(dataDir), `${id}.json`), "utf8")) as ArtistState;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+export async function writeState(state: ArtistState, dataDir: string = loadConfig().dataDir): Promise<void> {
+  await writeJsonAtomic(join(stateDir(dataDir), `${state.id}.json`), state);
+}
+
+export interface StateCounts {
+  total: number;
+  collected: number;
+  synthesized: number;
+  exported: number;
+  failed: number;
+}
+
+export async function countStates(dataDir: string = loadConfig().dataDir): Promise<StateCounts> {
+  const counts: StateCounts = { total: 0, collected: 0, synthesized: 0, exported: 0, failed: 0 };
+  let files: string[];
+  try {
+    files = await readdir(stateDir(dataDir));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return counts;
+    throw e;
+  }
+  for (const f of files.filter((n) => n.endsWith(".json"))) {
+    const state = JSON.parse(await readFile(join(stateDir(dataDir), f), "utf8")) as ArtistState;
+    counts.total++;
+    if (state.collect) counts.collected++;
+    if (state.synthesize?.status === "done") counts.synthesized++;
+    if (state.export?.status === "done") counts.exported++;
+    if (state.export?.status === "failed") counts.failed++;
+  }
+  return counts;
+}
