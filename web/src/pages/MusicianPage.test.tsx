@@ -253,6 +253,29 @@ describe('MusicianPage', () => {
     expect(block.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
   })
 
+  it('loads no music iframe before a click, then exactly the Spotify player', async () => {
+    serve(DEMO)
+    renderPage(DEMO.slug)
+    const section = await screen.findByRole('region', { name: t('musician.music.title') })
+    expect(document.querySelector('iframe')).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: t('musician.music.load', { provider: t('musician.music.provider.SPOTIFY') }) }))
+    const frames = section.querySelectorAll('iframe')
+    expect(frames).toHaveLength(1)
+    expect(frames[0].getAttribute('src')).toBe('https://open.spotify.com/embed/artist/6NTzEgUmN1PIBIYEHhf1kS')
+    expect(frames[0].getAttribute('title')).toBeTruthy()
+    expect(frames[0].getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin')
+  })
+
+  it('shows only the link for an embed with an invalid id', async () => {
+    const bad = { provider: 'SPOTIFY', kind: 'TRACK', externalId: 'javascript:alert(1)', title: 'Погане', url: 'https://open.spotify.com/track/x' } as const
+    serve({ ...DEMO, materials: { ...DEMO.materials, music: [bad] } })
+    renderPage(DEMO.slug)
+    const section = await screen.findByRole('region', { name: t('musician.music.title') })
+    expect(within(section).queryByRole('button')).toBeNull()
+    expect(section.querySelector('iframe')).toBeNull()
+    expect(within(section).getByRole('link', { name: t('musician.music.open', { provider: t('musician.music.provider.SPOTIFY') }) }).getAttribute('href')).toBe(bad.url)
+  })
+
   it('links to the map with the musician slug', async () => {
     serve(FULL)
     renderPage(FULL.slug)

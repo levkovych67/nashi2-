@@ -4,6 +4,7 @@ import { ImageGallery } from '../ImageGallery'
 import { LikeButton } from '../LikeButton'
 import { LinksSection } from '../LinksSection'
 import { MaterialsSection } from '../MaterialsSection'
+import { MusicSection } from '../MusicSection'
 import { MusicianHeader } from '../MusicianHeader'
 import { OriginSection } from '../OriginSection'
 import { ProductsSection } from '../ProductsSection'
@@ -41,7 +42,7 @@ export function EditorialPage({ musician }: MusicianPageSkinProps) {
       <LikeButton musicianId={musician.id} serverCount={musician.likesCount} />
       <div className="n-musician__columns">
         {musician.origin && <OriginSection origin={musician.origin} />}
-        {/* the Music section (official players) is inserted here before Materials */}
+        <MusicSection music={musician.materials.music} />
         <MaterialsSection musician={musician} />
         <ProjectsSection projects={musician.projects} />
         <ProductsSection products={musician.products} />

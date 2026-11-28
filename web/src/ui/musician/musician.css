@@ -501,3 +501,33 @@
 .n-musician__meta {
   color: var(--n-color-text-muted);
 }
+
+.n-musician__music {
+  display: grid;
+  gap: var(--n-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.n-musician__music-item {
+  display: grid;
+  gap: var(--n-space-2);
+}
+
+.n-musician__music-title {
+  margin: 0;
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-musician__music-item iframe {
+  width: 100%;
+  border: 1px solid var(--n-color-border);
+  border-radius: var(--n-radius-sm);
+}
+
+.n-musician__music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--n-space-2);
+}
