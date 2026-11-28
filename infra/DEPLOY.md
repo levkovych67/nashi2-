@@ -98,6 +98,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 120s;
     }
+
+    # Адмін-API скрейпера: PUT із багатьма фото триває хвилини (див. «Збагачення профілів»)
+    location /api/v2/admin/ {
+        proxy_pass http://127.0.0.1:4174;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 900s;
+    }
 }
 ```
 
@@ -145,6 +154,48 @@ docker compose -f infra/docker-compose.prod.yml ps  # усі healthy
 ```
 
 У групі модерації: `/ping` → «alive». Відкрити сайт на телефоні й комп'ютері.
+
+## 5a. Збагачення профілів (адмін-API для скрейпера)
+
+Скрейпер працює лише локально (на машині оператора, `scraper/`, див.
+[план 1](../docs/plans/2026-11-28-01-enrichment-scraper-plan.md)) і записує збагачення профілів через адмін-API
+`/api/v2/admin/enrichment/artists` (D-74, контракт — `docs/02-contracts.md`, розділ 2.13).
+
+**Як увімкнути.** За замовчуванням API вимкнене: `NASHI_ADMIN_API_TOKEN` порожній, а операції `/api/v2/admin/**`
+відповідають `404`, ніби їх немає.
+```bash
+openssl rand -hex 32                      # 64 символи; мінімум — 32, коротший токен не дасть backend запуститися
+# вписати в infra/.env: NASHI_ADMIN_API_TOKEN=<токен>
+docker compose -f infra/docker-compose.prod.yml up -d --wait     # перезапуск backend з новим .env
+```
+Той самий токен скрейпер надсилає як `Authorization: Bearer <токен>`. Хибний токен — `401`. Токен ніде не
+зберігати в репозиторії. Щоб вимкнути API, очистити `NASHI_ADMIN_API_TOKEN` і знову `up -d --wait`.
+
+**Доступність ззовні.** Скрейпер ходить на публічний домен, тож адмін-API доступне з інтернету, але лише з токеном.
+Додатково nginx нічого не обмежує; захист — довгий випадковий токен (порівнюється за постійний час) і те, що без
+токена API не видає себе. Відомий недолік: коли API вимкнене, неправильний HTTP-метод на адмін-шляху дає `405`,
+а не `404`.
+
+**nginx.**
+- `client_max_body_size`: типових 1 МБ достатньо, бо тіло `PUT` ≤ 512 КБ (D-74). Тіло без `Content-Length`
+  (chunked) backend відхиляє.
+- `proxy_read_timeout`: `PUT` завантажує й обробляє фото (пауза ≥ 1 с між завантаженнями, до 30 с на фото,
+  до 15 МБ), тож із багатьма фото триває хвилини. Типові 60 с nginx обриває з `504`, тому для `/api/v2/admin/`
+  потрібен більший (наприклад 900 с) — блок `location /api/v2/admin/` у розділі 4. Скрейпер теж має ставити
+  довгий таймаут запиту.
+
+**Налаштування** (`infra/.env`, усі необов'язкові, значення за замовчуванням у `infra/.env.example`):
+`NASHI_ENRICHMENT_STORE_IMAGE_HOSTS` (за замовчуванням `upload.wikimedia.org`), `NASHI_ENRICHMENT_MAX_IMAGE_BYTES`
+(15728640). Збережені фото лежать у S3 за ключами `artists/{id}/e-<16 hex>.jpg` (поруч мініатюра), тож
+бекапляться разом з рештою фото (розділ 8).
+
+**Як прибрати збагачення.**
+```bash
+curl -fsS -X DELETE -H "Authorization: Bearer $NASHI_ADMIN_API_TOKEN" \
+  https://<домен>/api/v2/admin/enrichment/artists/<id>          # 204; разом зі збереженими фото збагачення
+```
+Або команда `remove` скрейпера (вона викликає той самий `DELETE`). Щоб лише сховати митця з сайту, у групі
+модерації `/hide <slug>` (повернути — `/show <slug>`). Поля Вікіпедії `DELETE` не чіпає.
 
 ## 6. Дані при першому запуску продакшену
 

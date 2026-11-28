@@ -21,7 +21,7 @@
 - База: `/api/v2`. JSON, `camelCase`, UTF-8. Часткові дати — рядок `YYYY`, `YYYY-MM` або `YYYY-MM-DD` (як у V1).
   Мітки часу — ISO 8601 UTC (`2026-11-17T10:15:00Z`). Координати в тілах — `lat`, `lon` (числа);
   у масивах `center`/`bbox` — порядок GeoJSON: `[lon, lat]`, `[west, south, east, north]`.
-- Публічні ендпойнти без автентифікації. CORS — лише origin-и з `nashi.cors.allowed-origins`, без credentials.
+- Публічні ендпойнти без автентифікації. Виняток — адмін-API скрейпера `/api/v2/admin/**` (розділ 2.13): Bearer-токен (його викликає лише локальний скрейпер, не браузер). CORS — лише origin-и з `nashi.cors.allowed-origins`, без credentials.
 - Помилки — RFC 9457, `Content-Type: application/problem+json`:
   ```json
   {
@@ -56,6 +56,10 @@
 | `LinkGroup` | `MUSIC` (Spotify, Apple Music, Deezer, YouTube Music, SoundCloud, Bandcamp), `VIDEO` (YouTube), `REFERENCE` (Wikipedia, Website), `SOCIAL` (решта) |
 | `PlaceType` | `CITY`, `TOWN` (селище, смт), `VILLAGE`, `OTHER` |
 | `WorkType` | `ALBUM`, `SINGLE`, `SONG`, `COMPOSITION`, `OTHER` |
+| `MusicProvider` | `SPOTIFY`, `APPLE_MUSIC`, `DEEZER`, `SOUNDCLOUD`, `BANDCAMP` |
+| `MusicEmbedKind` | `ARTIST`, `ALBUM`, `TRACK`, `PLAYLIST` |
+| `ProductKind` | `RELEASE`, `BOOK`, `MERCH`, `TICKETS`, `OTHER` |
+| `SkipReason` | `NOT_FREE_LICENSE`, `HOST_NOT_ALLOWED` (фото лишається посиланням), `TOO_LARGE`, `NOT_AN_IMAGE`, `DOWNLOAD_FAILED` (фото відкинуто) |
 
 Назви регіонів (`name` у відповідях): «Автономна Республіка Крим», «Вінницька область», …, «Київ», «Севастополь»
 (для областей — «<прикметник> область», як у V1 `Region.uaName`).
@@ -178,6 +182,9 @@
   },
   "links": [{ "platform": "SPOTIFY", "group": "MUSIC", "url": "https://open.spotify.com/artist/…" }],
   "youtubeChannelUrl": "https://www.youtube.com/channel/…",
+  "biography": null,
+  "projects": [],
+  "products": [],
   "likesCount": 1234,
   "hasAudio": true,
   "updatedAt": "2026-11-17T10:15:00Z"
@@ -189,6 +196,18 @@
 - `origin` = `null`, якщо музикант не на карті (місце поза Україною) — сторінка все одно відкривається.
 - `origin.lat/lon` — координати **піна** (те, що на карті). `images` може бути порожнім.
 - `videos` може бути порожнім (у фазі 1 заповнюється лише якщо налаштовано ключ YouTube Data API).
+- Поля збагачення (D-70…D-75): `biography` (`{paragraphs, sources[{title,url}], license, aiModel, updatedAt}` або `null`,
+  якщо профіль не збагачено), `projects` (`{name, role?, years?, url?, musicianSlug?}`), `products`
+  (`{title, kind, year?, url?}`), `materials.music` (`{provider, kind, externalId, title?, url}` — офіційні плеєри,
+  файлів не зберігаємо). Кожен список ≤ 20 (D-75); абзаців біографії ≤ 30, кожен ≤ 2000 символів, разом ≤ 20 000.
+- Правила об'єднання збагачення з даними Вікіпедії (D-71):
+  - `biography` — лише зі збагачення; `music`, `projects`, `products` — теж;
+  - `images` — спочатку фото Вікіпедії (перше лишається портретом піна), далі фото збагачення без дублів за
+    `credit.sourceUrl`/`url`, разом ≤ 20;
+  - `works`, `videos` — зі збагачення, якщо воно непорожнє, інакше з даних Вікіпедії;
+  - `links` — об'єднання без дублів за нормалізованим URL, ≤ 20.
+- Фото збагачення з вільною ліцензією (D-72) мають `key`/`thumbKey` у нашому S3 (URL з `NASHI_S3_PUBLIC_BASE_URL`);
+  решта — посилання на оригінал із обов'язковим `credit.sourceUrl`.
 
 ### 2.7 `GET /api/v2/musicians/{id}/fragment` — випадковий фрагмент
 
@@ -277,6 +296,30 @@
 
 `200 {"status":"UP"}` або `503 {"status":"DOWN"}` (MongoDB недоступна; без тексту винятку).
 
+### 2.13 Адмін-API збагачення (`/api/v2/admin/enrichment/artists`)
+
+Для локального скрейпера (план 1), не для браузера; у публічному контракті сайту не використовується, але описаний
+в `contracts/openapi.yaml`. Автентифікація (D-74): `Authorization: Bearer <NASHI_ADMIN_API_TOKEN>`.
+- Токен порожній — API вимкнене, усі його операції відповідають `404` (відомий недолік: хибний HTTP-метод на
+  адмін-шляху тоді дає `405`).
+- Токен налаштовано, але коротший за 32 символи — backend не запускається.
+- Токен у запиті відсутній чи хибний — `401`.
+
+| Операція | Опис |
+|---|---|
+| `GET …/artists?page=0&size=500` | Сторінка митців для збагачення `{items, page, size, total}`; `size` 1…1000 (інакше `400 VALIDATION_FAILED`). Елемент: `id`, `slug`, `name`, `kind`, `status`, `source`, `wikidataId`, `wikiTitle`, `dates`, `placeName`, `links`, `youtubeChannelUrl` і `enrichment` (`{contentHash, updatedAt}` або `null`) |
+| `PUT …/artists/{id}` | Тіло `EnrichmentInput`: `contentHash`, `aiModel`, `biography{paragraphs,sources,license}`, `images[{url,thumbUrl,alt,credit,store}]`, `works`, `videos`, `music`, `projects`, `products`, `links[{platform,url}]`. Замінює збагачення цілком. `200 EnrichmentResult` `{artistId, slug, storedImages, linkedImages, skippedImages[{url,reason}], updatedAt}` |
+| `DELETE …/artists/{id}` | `204`; прибирає збагачення і збережені фото збагачення. Поля Вікіпедії не чіпає |
+
+- Тіло `PUT` ≤ 512 КБ і обов'язково з `Content-Length`: без нього (chunked) або з більшим тілом — `400 VALIDATION_FAILED` (поле `body`).
+  Помилки перевірки — `400 VALIDATION_FAILED` з `errors[]` (ліміти 20 / 30 / 2000 / 20 000, D-75).
+- Фото (D-72): `store: true` зберігається в S3, лише якщо ліцензія вільна (CC0, Public domain, CC BY, CC BY-SA) і
+  хост у `nashi.enrichment.store-image-hosts` (за замовчуванням `upload.wikimedia.org`). Завантаження: пауза ≥ 1 с між
+  запитами до хоста, `Retry-After` на `429`/`503`, до 30 с і ≤ 15 МБ (`nashi.enrichment.max-image-bytes`) на фото;
+  результат — JPEG до 1600 px і мініатюра 400 px, ключі `artists/{id}/e-<16 hex>.jpg`. Фото, що не збереглося, — у
+  `skippedImages` із причиною (`SkipReason`). `PUT` із багатьма фото триває хвилини, тож клієнту потрібен довгий таймаут,
+  а host nginx — `proxy_read_timeout` для `/api/v2/admin/` (див. `infra/DEPLOY.md`).
+
 ---
 
 ## 3. Модель даних (MongoDB, база `nashi_v2`)
@@ -307,6 +350,7 @@
 | `videos` | `{youtubeId, title}[]` | |
 | `audio` | `{clipId, source, externalId?, key?, url?, title, durationSec, attribution, externalUrl?}[]` | |
 | `audioCheckedAt` | Instant? | коли востаннє шукали аудіо |
+| `enrichment` | object? | збагачення від скрейпера (D-70): `{contentHash, aiModel, biography?, images, works, videos, music, projects, products, links, updatedAt}`; замінюється цілком через адмін-API (2.13), поля Вікіпедії вище не змінює; `images` тут — `{key?, thumbKey?, url?, thumbUrl?, alt, credit?}` як у `images` артиста |
 | `likesCount` | long | лише `$inc` |
 | `submissionId` | string? | |
 | `createdAt`, `updatedAt`, `publishedAt` | Instant | |

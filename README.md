@@ -18,6 +18,8 @@ V2 будується на основі аналізу V1. Знімок коду
 | 4b | `docs/tasks/02-tech-team-task.md` | технічна команда | ТЗ: програмна частина V2 |
 | 5a | `docs/plans/2026-11-17-design-studio-plan.md` | дизайн-команда | Покроковий план імплементації студії |
 | 5b | `docs/plans/2026-11-17-tech-implementation-plan.md` | технічна команда | Покроковий план імплементації backend, web та інфраструктури |
+| 6a | `docs/plans/2026-11-28-01-enrichment-scraper-plan.md` | технічна команда | План локального скрейпера профілів (`scraper/`, працює лише локально, на сервер не деплоїться) |
+| 6b | `docs/plans/2026-11-28-02-enrichment-system-plan.md` | технічна команда | План серверної частини збагачення: адмін-API, фото, сторінка музиканта (D-70…D-75) |
 
 ## Структура репозиторію (цільова)
 
@@ -69,7 +71,8 @@ infra/scripts/local-up.sh --with-web   # backend і web (nginx) у Docker, web �
 ## Деплой
 
 [infra/DEPLOY.md](infra/DEPLOY.md): сервер, `infra/.env` (шаблон `infra/.env.example`), nginx і HTTPS, перший запуск
-продакшену, оновлення й відкат (`infra/scripts/deploy.sh`), бекапи, пайплайн `.github/workflows/deploy.yml`.
+продакшену, оновлення й відкат (`infra/scripts/deploy.sh`), бекапи, пайплайн `.github/workflows/deploy.yml`, адмін-API
+збагачення профілів (розділ «Збагачення профілів»).
 
 
 Контракт API — `contracts/openapi.yaml` (опис і тест-вектори: `contracts/README.md`). Рішення щодо версій і
