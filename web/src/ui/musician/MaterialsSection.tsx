@@ -40,7 +40,7 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
             {works.map((w, i) => (
               <li key={`${w.title}-${i}`}>
                 {isSafeHttpUrl(w.url) ? <ExternalLink href={w.url}>{w.title}</ExternalLink> : w.title}
-                {` · ${t(`musician.work.type.${w.type}`)}`}
+                {w.type !== 'OTHER' && ` · ${t(`musician.work.type.${w.type}`)}`}
                 {w.year ? ` · ${w.year}` : ''}
               </li>
             ))}

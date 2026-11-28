@@ -227,6 +227,7 @@
   list-style: none;
 }
 
+.n-musician__list a,
 .n-musician__links a {
   display: inline-flex;
   align-items: center;
@@ -468,7 +469,6 @@
   outline: 3px solid var(--n-color-focus);
   outline-offset: 2px;
 }
-
 
 /* biography, project and product lines */
 .n-musician__biography {
