@@ -24,6 +24,28 @@
         "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
         "sourceUrl": "https://commons.wikimedia.org/wiki/File:OkeanElzi25.jpg"
       }
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/56/OkeanElzi25.jpg",
+      "thumbUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/OkeanElzi25.jpg/500px-OkeanElzi25.jpg",
+      "alt": "Океан Ельзи на концерті",
+      "credit": {
+        "author": "Alexander Khanin",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:OkeanElzi25.jpg"
+      }
+    },
+    {
+      "url": "https://okeanelzy.com/media/press/band-2024.jpg",
+      "thumbUrl": "https://okeanelzy.com/media/press/band-2024-thumb.jpg",
+      "alt": "Океан Ельзи, пресфото",
+      "credit": {
+        "author": "Прес-служба гурту",
+        "license": "Усі права застережено",
+        "licenseUrl": null,
+        "sourceUrl": "https://okeanelzy.com/press"
+      }
     }
   ],
   "origin": {
@@ -59,7 +81,57 @@
       }
     ],
     "works": [],
-    "videos": []
+    "videos": [
+      {
+        "youtubeId": "dQw4w9WgXcQ",
+        "title": "Без бою (офіційне відео)"
+      },
+      {
+        "youtubeId": "9bZkp7q19f0",
+        "title": "Обіцянка (концертний запис)"
+      },
+      {
+        "youtubeId": "kJQP7kiw5Fk",
+        "title": "Стіна (офіційне відео)"
+      }
+    ],
+    "music": [
+      {
+        "provider": "SPOTIFY",
+        "kind": "ARTIST",
+        "externalId": "6NTzEgUmN1PIBIYEHhf1kS",
+        "title": "Океан Ельзи",
+        "url": "https://open.spotify.com/artist/6NTzEgUmN1PIBIYEHhf1kS"
+      },
+      {
+        "provider": "DEEZER",
+        "kind": "ARTIST",
+        "externalId": "796042",
+        "title": "Океан Ельзи",
+        "url": "https://www.deezer.com/artist/796042"
+      },
+      {
+        "provider": "APPLE_MUSIC",
+        "kind": "TRACK",
+        "externalId": "1033595614:1033596607",
+        "title": "Без бою",
+        "url": "https://music.apple.com/album/1033595614?i=1033596607"
+      },
+      {
+        "provider": "SOUNDCLOUD",
+        "kind": "ARTIST",
+        "externalId": "okean-elzy",
+        "title": null,
+        "url": "https://soundcloud.com/okean-elzy"
+      },
+      {
+        "provider": "BANDCAMP",
+        "kind": "ALBUM",
+        "externalId": "1234567890",
+        "title": "Демо-альбом",
+        "url": "https://okeanelzy.bandcamp.com/album/demo"
+      }
+    ]
   },
   "links": [
     {
@@ -126,5 +198,62 @@
   "youtubeChannelUrl": "https://www.youtube.com/channel/UCjJ-oj2aJTINILYLDv2MFEQ",
   "likesCount": 5313,
   "hasAudio": true,
-  "updatedAt": "2026-11-08T18:35:57Z"
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": {
+    "paragraphs": [
+      "Океан Ельзи — український рок-гурт, який заснували у Львові 1994 року. Лідером і вокалістом гурту є Святослав Вакарчук, а від початку діяльності склад не раз змінювався.",
+      "Перші успіхи прийшли наприкінці 1990-х, коли вийшли альбоми «Там, де нас нема» та «Янанебібув». Відтоді гурт регулярно збирає великі зали й стадіони в Україні та за її межами.",
+      "Музика гурту поєднує рок, поп-рок і ліричну пісенну традицію. Гурт відомий як концертними турами, так і благодійними виступами на підтримку українців."
+    ],
+    "sources": [
+      {
+        "title": "Океан Ельзи — Вікіпедія",
+        "url": "https://uk.wikipedia.org/wiki/%D0%9E%D0%BA%D0%B5%D0%B0%D0%BD_%D0%95%D0%BB%D1%8C%D0%B7%D0%B8"
+      },
+      {
+        "title": "Офіційний сайт гурту",
+        "url": "https://okeanelzy.com/"
+      }
+    ],
+    "license": "CC BY-SA 4.0",
+    "aiModel": "claude-opus-5-5",
+    "updatedAt": "2026-11-28T10:00:00Z"
+  },
+  "projects": [
+    {
+      "name": "Вакарчук",
+      "role": "вокаліст",
+      "years": "2007–2009",
+      "url": null,
+      "musicianSlug": "sviatoslav-vakarchuk"
+    },
+    {
+      "name": "Скрябін",
+      "role": "запрошений гість",
+      "years": "2008",
+      "url": "https://uk.wikipedia.org/wiki/%D0%A1%D0%BA%D1%80%D1%8F%D0%B1%D1%96%D0%BD_(%D0%B3%D1%83%D1%80%D1%82)",
+      "musicianSlug": null
+    },
+    {
+      "name": "Благодійний тур «Рок для України»",
+      "role": null,
+      "years": null,
+      "url": null,
+      "musicianSlug": null
+    }
+  ],
+  "products": [
+    {
+      "title": "Земля",
+      "kind": "RELEASE",
+      "year": 2013,
+      "url": "https://okeanelzy.com/music/zemlia"
+    },
+    {
+      "title": "Квитки на концерти",
+      "kind": "TICKETS",
+      "year": null,
+      "url": "https://okeanelzy.com/tour"
+    }
+  ]
 }

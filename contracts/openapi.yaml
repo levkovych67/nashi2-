@@ -293,12 +293,16 @@ paths:
                     - { title: Збірка записів, year: 1995, type: ALBUM, url: 'https://example.org/album' }
                   videos:
                     - { youtubeId: dQw4w9WgXcQ, title: Запис виступу }
+                  music: []
                 links:
                   - { platform: SPOTIFY, group: MUSIC, url: 'https://open.spotify.com/artist/abc' }
                 youtubeChannelUrl: https://www.youtube.com/channel/UCabc
                 likesCount: 1234
                 hasAudio: true
                 updatedAt: '2026-11-17T10:15:00Z'
+                biography: null
+                projects: []
+                products: []
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -825,20 +829,93 @@ components:
       properties:
         youtubeId: { type: string }
         title: { type: string }
+    BiographySource:
+      type: object
+      required: [title, url]
+      properties:
+        title: { type: string }
+        url: { type: string, format: uri }
+    Biography:
+      type: object
+      description: |
+        Біографія, яку склав штучний інтелект лише з фактів у джерелах. `license` — ліцензія тексту
+        (напр. `CC BY-SA 4.0`, якщо текст спирається на Вікіпедію), `aiModel` — модель, що склала текст.
+      required: [paragraphs, sources, license, aiModel, updatedAt]
+      properties:
+        paragraphs:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { type: string, minLength: 1, maxLength: 2000 }
+        sources:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/BiographySource' }
+        license: { type: [string, 'null'] }
+        aiModel: { type: [string, 'null'] }
+        updatedAt: { type: string, format: date-time }
+    MusicProvider:
+      type: string
+      enum: [SPOTIFY, APPLE_MUSIC, DEEZER, SOUNDCLOUD, BANDCAMP]
+    MusicEmbedKind:
+      type: string
+      enum: [ARTIST, ALBUM, TRACK, PLAYLIST]
+    MusicEmbed:
+      type: object
+      description: |
+        Офіційний плеєр музичного сервісу. `externalId` перевіряється за провайдером і видом
+        (Spotify — 22 символи `[A-Za-z0-9]`, Deezer — число, Apple Music — альбом `число`, трек `альбом:трек`,
+        плейлист `pl.…`, SoundCloud — `артист`, `артист/трек`, `артист/sets/плейлист`, Bandcamp — число).
+        Файлів музики ми не зберігаємо.
+      required: [provider, kind, externalId, title, url]
+      properties:
+        provider: { $ref: '#/components/schemas/MusicProvider' }
+        kind: { $ref: '#/components/schemas/MusicEmbedKind' }
+        externalId: { type: string, minLength: 1, maxLength: 200 }
+        title: { type: [string, 'null'] }
+        url: { type: string, format: uri }
+    Project:
+      type: object
+      description: Гурт або проєкт, у якому брав участь музикант. `musicianSlug` — якщо проєкт є на сайті.
+      required: [name, role, years, url, musicianSlug]
+      properties:
+        name: { type: string }
+        role: { type: [string, 'null'] }
+        years: { type: [string, 'null'] }
+        url: { type: [string, 'null'], format: uri }
+        musicianSlug: { type: [string, 'null'] }
+    ProductKind:
+      type: string
+      enum: [RELEASE, BOOK, MERCH, TICKETS, OTHER]
+    Product:
+      type: object
+      description: 'Те, що можна придбати чи послухати: реліз, книга, мерч, квитки.'
+      required: [title, kind, year, url]
+      properties:
+        title: { type: string }
+        kind: { $ref: '#/components/schemas/ProductKind' }
+        year: { type: [integer, 'null'] }
+        url: { type: [string, 'null'], format: uri }
     Materials:
       type: object
       description: '`videos` у фазі 1 заповнюється лише якщо налаштовано ключ YouTube Data API.'
-      required: [clips, works, videos]
+      required: [clips, works, videos, music]
       properties:
         clips:
           type: array
           items: { $ref: '#/components/schemas/ClipSummary' }
         works:
           type: array
+          maxItems: 20
           items: { $ref: '#/components/schemas/Work' }
         videos:
           type: array
+          maxItems: 20
           items: { $ref: '#/components/schemas/Video' }
+        music:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MusicEmbed' }
     Link:
       type: object
       required: [platform, group, url]
@@ -849,7 +926,7 @@ components:
     MusicianDetails:
       type: object
       required: [id, slug, name, kind, summary, textSource, images, origin, dates, genres, materials, links,
-        likesCount, hasAudio, updatedAt]
+        likesCount, hasAudio, updatedAt, biography, projects, products]
       properties:
         id: { type: string }
         slug: { type: string }
@@ -869,6 +946,7 @@ components:
             - type: 'null'
         images:
           type: array
+          maxItems: 20
           description: Може бути порожнім.
           items: { $ref: '#/components/schemas/Image' }
         origin:
@@ -883,11 +961,25 @@ components:
         materials: { $ref: '#/components/schemas/Materials' }
         links:
           type: array
+          maxItems: 20
           items: { $ref: '#/components/schemas/Link' }
         youtubeChannelUrl: { type: [string, 'null'], format: uri }
         likesCount: { type: integer, format: int64, minimum: 0 }
         hasAudio: { type: boolean }
         updatedAt: { type: string, format: date-time }
+        biography:
+          description: '`null`, якщо профіль не збагачено.'
+          anyOf:
+            - $ref: '#/components/schemas/Biography'
+            - type: 'null'
+        projects:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Project' }
+        products:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Product' }
 
     Fragment:
       type: object

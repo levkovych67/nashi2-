@@ -38,7 +38,8 @@ test('all agreed schemas and enums exist', () => {
     'Origin', 'LifeDates', 'Materials', 'ClipSummary', 'Work', 'Video', 'Link', 'Fragment', 'LikeRequest',
     'LikeResponse', 'PlaceSuggestion', 'SubmissionRequest', 'SubmissionAccepted', 'PublicConfig', 'Health',
     'Problem', 'FieldError', 'Region', 'MusicianKind', 'OriginBasis', 'PinPrecision', 'AudioSource',
-    'LinkPlatform', 'LinkGroup', 'PlaceType', 'WorkType'];
+    'LinkPlatform', 'LinkGroup', 'PlaceType', 'WorkType', 'Biography', 'BiographySource', 'MusicProvider',
+    'MusicEmbedKind', 'MusicEmbed', 'Project', 'ProductKind', 'Product'];
   for (const n of names) assert.ok(S[n], `missing schema ${n}`);
 });
 
@@ -47,6 +48,9 @@ test('enums match 02-contracts section 2', () => {
   assert.deepEqual(S.OriginBasis.enum, ['BIRTH', 'FORMATION', 'ORIGIN']);
   assert.deepEqual(S.PinPrecision.enum, ['EXACT', 'SETTLEMENT', 'CITY']);
   assert.deepEqual(S.AudioSource.enum, ['UPLOAD', 'DEEZER', 'ITUNES', 'COMMONS']);
+  assert.deepEqual(S.MusicProvider.enum, ['SPOTIFY', 'APPLE_MUSIC', 'DEEZER', 'SOUNDCLOUD', 'BANDCAMP']);
+  assert.deepEqual(S.MusicEmbedKind.enum, ['ARTIST', 'ALBUM', 'TRACK', 'PLAYLIST']);
+  assert.deepEqual(S.ProductKind.enum, ['RELEASE', 'BOOK', 'MERCH', 'TICKETS', 'OTHER']);
   assert.deepEqual(S.LinkGroup.enum, ['MUSIC', 'VIDEO', 'REFERENCE', 'SOCIAL']);
   assert.deepEqual(S.PlaceType.enum, ['CITY', 'TOWN', 'VILLAGE', 'OTHER']);
   assert.deepEqual(S.WorkType.enum, ['ALBUM', 'SINGLE', 'SONG', 'COMPOSITION', 'OTHER']);
@@ -180,15 +184,47 @@ test('MusicianPage and MusicianListItem fields', () => {
 test('MusicianDetails has all fields of 2.6 and getMusician is by slug', () => {
   assert.deepEqual(Object.keys(S.MusicianDetails.properties).sort(), [
     'dates', 'description', 'genres', 'hasAudio', 'id', 'images', 'kind', 'likesCount', 'links', 'materials',
-    'name', 'origin', 'slug', 'summary', 'tagline', 'textSource', 'updatedAt', 'youtubeChannelUrl'].sort());
+    'name', 'origin', 'slug', 'summary', 'tagline', 'textSource', 'updatedAt', 'youtubeChannelUrl',
+    'biography', 'projects', 'products'].sort());
   const p = spec.paths['/musicians/{slug}'].get.parameters[0];
   assert.equal(p.name, 'slug');
   assert.equal(p.in, 'path');
-  assert.deepEqual(Object.keys(S.Materials.properties).sort(), ['clips', 'videos', 'works']);
+  assert.deepEqual(Object.keys(S.Materials.properties).sort(), ['clips', 'music', 'videos', 'works']);
   assert.deepEqual(Object.keys(S.ClipSummary.properties).sort(),
     ['clipId', 'durationSec', 'externalUrl', 'source', 'title']);
   assert.deepEqual(Object.keys(S.Origin.properties).sort(),
     ['basis', 'lat', 'lon', 'placeId', 'placeName', 'precision', 'region', 'regionName']);
+});
+
+test('enrichment schemas: fields, required lists, nullability and limits', () => {
+  const all = (n) => assert.deepEqual([...S[n].required].sort(), Object.keys(S[n].properties).sort(), `${n} required = all`);
+  for (const n of ['Biography', 'BiographySource', 'MusicEmbed', 'Project', 'Product']) all(n);
+  assert.deepEqual(Object.keys(S.Biography.properties).sort(), ['aiModel', 'license', 'paragraphs', 'sources', 'updatedAt']);
+  assert.deepEqual(Object.keys(S.BiographySource.properties).sort(), ['title', 'url']);
+  assert.deepEqual(Object.keys(S.MusicEmbed.properties).sort(), ['externalId', 'kind', 'provider', 'title', 'url']);
+  assert.deepEqual(Object.keys(S.Project.properties).sort(), ['musicianSlug', 'name', 'role', 'url', 'years']);
+  assert.deepEqual(Object.keys(S.Product.properties).sort(), ['kind', 'title', 'url', 'year']);
+  const bio = S.Biography.properties;
+  assert.equal(bio.paragraphs.minItems, 1);
+  assert.equal(bio.paragraphs.maxItems, 30);
+  assert.equal(bio.paragraphs.items.minLength, 1);
+  assert.equal(bio.paragraphs.items.maxLength, 2000);
+  assert.equal(bio.sources.maxItems, 20);
+  assert.equal(S.MusicEmbed.properties.externalId.minLength, 1);
+  assert.equal(S.MusicEmbed.properties.externalId.maxLength, 200);
+  assert.ok(nullable(S.MusicianDetails.properties.biography) || S.MusicianDetails.properties.biography.anyOf?.some((x) => x.type === 'null'),
+    'biography nullable');
+  assert.ok(S.MusicianDetails.required.includes('biography'));
+  for (const f of ['license', 'aiModel']) assert.ok(nullable(bio[f]), `Biography.${f} nullable`);
+  for (const f of ['role', 'years', 'url', 'musicianSlug']) assert.ok(nullable(S.Project.properties[f]), `Project.${f} nullable`);
+  for (const f of ['year', 'url']) assert.ok(nullable(S.Product.properties[f]), `Product.${f} nullable`);
+  assert.ok(nullable(S.MusicEmbed.properties.title), 'MusicEmbed.title nullable');
+  const d = S.MusicianDetails.properties;
+  for (const [n, p] of [['images', d.images], ['links', d.links], ['projects', d.projects], ['products', d.products],
+    ['works', S.Materials.properties.works], ['videos', S.Materials.properties.videos], ['music', S.Materials.properties.music]]) {
+    assert.equal(p.maxItems, 20, `${n} maxItems`);
+  }
+  assert.equal(S.Materials.properties.music.items.$ref, '#/components/schemas/MusicEmbed');
 });
 
 test('Fragment fields', () => {

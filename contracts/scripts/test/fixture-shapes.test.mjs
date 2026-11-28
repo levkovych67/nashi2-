@@ -91,10 +91,35 @@ test('regeneration from an available V1 snapshot reproduces the published pins a
   const jsonFile = path => JSON.parse(readFileSync(path,'utf8'));
   const extras = jsonFile(new URL('../fixture-extras.json',import.meta.url));
   const meta = jsonFile(new URL('../../geo/regions-meta.json',import.meta.url));
-  const generated = buildFixtures(jsonFile(source),meta,extras);
+  const generated = buildFixtures(jsonFile(source),meta,extras,read('enrichment-demo.json'));
   assert.deepEqual(generated.pins,{version,pins});
   assert.deepEqual(generated.regions,regions);
   assert.deepEqual(generated.places,places);
   assert.deepEqual(generated.index,index);
   for (const detail of details) assert.deepEqual(generated.details[detail.slug],detail);
+});
+test('demo enrichment is applied to one musician and its music embeds have valid external ids', () => {
+  const demo = read('enrichment-demo.json');
+  const rules = {
+    SPOTIFY:{ARTIST:/^[A-Za-z0-9]{22}$/,ALBUM:/^[A-Za-z0-9]{22}$/,TRACK:/^[A-Za-z0-9]{22}$/,PLAYLIST:/^[A-Za-z0-9]{22}$/},
+    DEEZER:{ARTIST:/^\d{1,12}$/,ALBUM:/^\d{1,12}$/,TRACK:/^\d{1,12}$/,PLAYLIST:/^\d{1,12}$/},
+    APPLE_MUSIC:{ALBUM:/^\d{1,12}$/,TRACK:/^\d{1,12}:\d{1,12}$/,PLAYLIST:/^pl\.[A-Za-z0-9-]{1,64}$/},
+    SOUNDCLOUD:{ARTIST:/^[a-z0-9_-]{1,64}$/,TRACK:/^[a-z0-9_-]{1,64}\/[a-z0-9_-]{1,128}$/,PLAYLIST:/^[a-z0-9_-]{1,64}\/sets\/[a-z0-9_-]{1,128}$/},
+    BANDCAMP:{ALBUM:/^\d{1,12}$/,TRACK:/^\d{1,12}$/}
+  };
+  const enriched = details.filter(d=>d.biography);
+  assert.deepEqual(enriched.map(d=>d.slug),[demo.slug]);
+  const d = enriched[0];
+  assert.equal(d.biography.paragraphs.length,3);
+  assert.equal(d.biography.sources.length,2);
+  assert.equal(d.materials.music.length,5);
+  assert.deepEqual(d.materials.music.map(m=>m.provider).sort(),['APPLE_MUSIC','BANDCAMP','DEEZER','SOUNDCLOUD','SPOTIFY']);
+  for (const m of d.materials.music) assert.match(m.externalId,rules[m.provider][m.kind],m.provider+' '+m.kind);
+  assert.equal(d.projects.length,3);
+  assert.ok(d.projects.some(p=>p.musicianSlug && slugs.includes(p.musicianSlug) && p.musicianSlug !== d.slug));
+  assert.equal(d.products.length,2);
+  assert.equal(d.materials.videos.length,3);
+  for (const x of details.filter(x=>!x.biography)) {
+    assert.deepEqual([x.projects,x.products,x.materials.music],[[],[],[]]);
+  }
 });

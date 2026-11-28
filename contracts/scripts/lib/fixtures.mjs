@@ -5,6 +5,7 @@ import { cleanBiography, firstSentence, summarize, taglineFrom } from './text.mj
 import { mapLinks, safeUrl } from './links.mjs';
 import { clipsFor, fragmentFor } from './audio.mjs';
 import { pickDetailSamples } from './select.mjs';
+import { withEnrichment } from './enrichment.mjs';
 
 const textLicense = 'https://creativecommons.org/licenses/by-sa/4.0/deed.uk';
 const labels = new Map(REGIONS.map(row => [row.code,row.name]));
@@ -74,7 +75,7 @@ function entry(artist) {
   const thumb = artist.images[0]?.thumbUrl;
   return {id,slug,name,kind,...(thumb && {thumbUrl:thumb}),hasAudio};
 }
-export function buildFixtures(records, regionsMeta, extras = []) {
+export function buildFixtures(records, regionsMeta, extras = [], demo = null) {
   const meta = new Map(regionsMeta.map(region => [region.code,region]));
   if (meta.size !== REGIONS.length || REGIONS.some(region => !meta.has(region.code))) {
     throw new Error('Required geographic metadata for all 27 regions is missing.');
@@ -119,7 +120,7 @@ export function buildFixtures(records, regionsMeta, extras = []) {
     ...entry(artist),placeName:artist.origin.placeName,region:artist.origin.region,likesCount:artist.likesCount
   }));
   const index = {items,page:0,size:20,totalItems:artists.length,totalPages:Math.ceil(artists.length / 20)};
-  const details = Object.fromEntries(pickDetailSamples(artists,items).map(artist => [artist.slug,artist]));
+  const details = Object.fromEntries(pickDetailSamples(artists,items).map(artist => [artist.slug,withEnrichment(artist,demo)]));
   const fragments = Object.fromEntries(artists.filter(artist => artist.hasAudio).map(
     artist => [artist.id,fragmentFor(clipsFor(artist.id)[0])]
   ));

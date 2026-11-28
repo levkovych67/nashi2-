@@ -423,11 +423,66 @@ export interface components {
             youtubeId: string;
             title: string;
         };
+        BiographySource: {
+            title: string;
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description Біографія, яку склав штучний інтелект лише з фактів у джерелах. `license` — ліцензія тексту
+         *     (напр. `CC BY-SA 4.0`, якщо текст спирається на Вікіпедію), `aiModel` — модель, що склала текст.
+         */
+        Biography: {
+            paragraphs: string[];
+            sources: components["schemas"]["BiographySource"][];
+            license: string | null;
+            aiModel: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        MusicProvider: "SPOTIFY" | "APPLE_MUSIC" | "DEEZER" | "SOUNDCLOUD" | "BANDCAMP";
+        /** @enum {string} */
+        MusicEmbedKind: "ARTIST" | "ALBUM" | "TRACK" | "PLAYLIST";
+        /**
+         * @description Офіційний плеєр музичного сервісу. `externalId` перевіряється за провайдером і видом
+         *     (Spotify — 22 символи `[A-Za-z0-9]`, Deezer — число, Apple Music — альбом `число`, трек `альбом:трек`,
+         *     плейлист `pl.…`, SoundCloud — `артист`, `артист/трек`, `артист/sets/плейлист`, Bandcamp — число).
+         *     Файлів музики ми не зберігаємо.
+         */
+        MusicEmbed: {
+            provider: components["schemas"]["MusicProvider"];
+            kind: components["schemas"]["MusicEmbedKind"];
+            externalId: string;
+            title: string | null;
+            /** Format: uri */
+            url: string;
+        };
+        /** @description Гурт або проєкт, у якому брав участь музикант. `musicianSlug` — якщо проєкт є на сайті. */
+        Project: {
+            name: string;
+            role: string | null;
+            years: string | null;
+            /** Format: uri */
+            url: string | null;
+            musicianSlug: string | null;
+        };
+        /** @enum {string} */
+        ProductKind: "RELEASE" | "BOOK" | "MERCH" | "TICKETS" | "OTHER";
+        /** @description Те, що можна придбати чи послухати: реліз, книга, мерч, квитки. */
+        Product: {
+            title: string;
+            kind: components["schemas"]["ProductKind"];
+            year: number | null;
+            /** Format: uri */
+            url: string | null;
+        };
         /** @description `videos` у фазі 1 заповнюється лише якщо налаштовано ключ YouTube Data API. */
         Materials: {
             clips: components["schemas"]["ClipSummary"][];
             works: components["schemas"]["Work"][];
             videos: components["schemas"]["Video"][];
+            music: components["schemas"]["MusicEmbed"][];
         };
         Link: {
             platform: components["schemas"]["LinkPlatform"];
@@ -462,6 +517,10 @@ export interface components {
             hasAudio: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description `null`, якщо профіль не збагачено. */
+            biography: components["schemas"]["Biography"] | null;
+            projects: components["schemas"]["Project"][];
+            products: components["schemas"]["Product"][];
         };
         Fragment: {
             clipId: string;
@@ -1441,7 +1500,8 @@ export interface operations {
                      *             "youtubeId": "dQw4w9WgXcQ",
                      *             "title": "Запис виступу"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "music": []
                      *       },
                      *       "links": [
                      *         {
@@ -1453,7 +1513,10 @@ export interface operations {
                      *       "youtubeChannelUrl": "https://www.youtube.com/channel/UCabc",
                      *       "likesCount": 1234,
                      *       "hasAudio": true,
-                     *       "updatedAt": "2026-11-17T10:15:00Z"
+                     *       "updatedAt": "2026-11-17T10:15:00Z",
+                     *       "biography": null,
+                     *       "projects": [],
+                     *       "products": []
                      *     }
                      */
                     "application/json": components["schemas"]["MusicianDetails"];

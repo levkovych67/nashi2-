@@ -58,7 +58,8 @@
       }
     ],
     "works": [],
-    "videos": []
+    "videos": [],
+    "music": []
   },
   "links": [
     {
@@ -120,5 +121,8 @@
   "youtubeChannelUrl": "https://www.youtube.com/channel/UCwswva9TnLYr46Lm2rdyhmw",
   "likesCount": 6696,
   "hasAudio": true,
-  "updatedAt": "2026-11-08T18:35:57Z"
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
 }

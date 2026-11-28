@@ -67,7 +67,8 @@
         "url": "https://uk.wikipedia.org/wiki/%D0%AF%2C_%C2%AB%D0%9F%D0%BE%D0%B1%D1%94%D0%B4%D0%B0%C2%BB_%D1%96_%D0%91%D0%B5%D1%80%D0%BB%D1%96%D0%BD"
       }
     ],
-    "videos": []
+    "videos": [],
+    "music": []
   },
   "links": [
     {
@@ -119,5 +120,8 @@
   "youtubeChannelUrl": "https://www.youtube.com/channel/UCM-nxR-OkVDuMJw82YBRrnA",
   "likesCount": 734,
   "hasAudio": true,
-  "updatedAt": "2026-11-08T18:35:57Z"
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
 }

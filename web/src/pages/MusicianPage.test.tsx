@@ -26,6 +26,7 @@ const FULL: Musician = {
     clips: (okean as Musician).materials.clips,
     works: [{ title: 'Земля', year: 2013, type: 'ALBUM', url: 'https://example.com/zemlya' }],
     videos: [{ youtubeId: 'dQw4w9WgXcQ', title: 'Не вдавайся у відчай' }],
+    music: [],
   },
 }
 const NO_IMAGES = noImages as Musician
