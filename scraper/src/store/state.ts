@@ -23,7 +23,19 @@ export interface ArtistState {
     needsReview?: boolean;
     error?: string;
   };
-  export?: { at: string; contentHash: string; status: string; errors: string[] };
+  /** The profile `assemble` last wrote to `out/<id>.json`, and what it was made from. */
+  assemble?: { at: string; bundleHash: string; promptVersion: string; contentHash: string; dropped: { kind: string; reason: string }[] };
+  export?: {
+    at: string;
+    contentHash: string;
+    /** `done`, `failed`, or `removed` (taken off the site by `remove`: not exported again unless named with `--ids`). */
+    status: string;
+    errors: string[];
+    /** The server's per-field complaints of a 400. */
+    fieldErrors?: { field: string; message: string }[];
+    /** What the server said about the photos; kept across a later failure so a DOWNLOAD_FAILED still triggers a re-send. */
+    result?: { storedImages: number; linkedImages: number; skippedImages: { url: string; reason: string }[] };
+  };
 }
 
 export function emptyState(id: string, slug: string): ArtistState {

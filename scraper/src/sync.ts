@@ -27,7 +27,7 @@ export function summarize(targets: EnrichmentTarget[], now: number): SyncSummary
 }
 
 /** Fetches all targets, drops HIDDEN ones and stores the rest in targets.json. */
-export async function runSync(client: NashiAdminClient, dataDir: string, now: number = Date.now()): Promise<SyncSummary> {
+export async function runSync(client: Pick<NashiAdminClient, "listTargets">, dataDir: string, now: number = Date.now()): Promise<SyncSummary> {
   const targets = (await client.listTargets()).filter((t) => t.status !== "HIDDEN");
   await writeJsonAtomic(targetsPath(dataDir), targets);
   return summarize(targets, now);

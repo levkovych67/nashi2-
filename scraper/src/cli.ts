@@ -10,6 +10,10 @@ import { runSync, targetsPath } from "./sync.ts";
 import { COMMANDS, parseArgs, USAGE, type CliOptions, type Command } from "./args.ts";
 import { withLock } from "./store/lock.ts";
 import { countStates } from "./store/state.ts";
+import { runAssemble } from "./assemble/assemble.ts";
+import { exportProfiles, removeProfiles, type AdminClient, type ExportSummary } from "./export/export.ts";
+import { writeReport } from "./report.ts";
+import { runPipeline } from "./run.ts";
 
 async function status(): Promise<void> {
   const config = getConfig();
@@ -77,6 +81,85 @@ async function synthesizeCommand(options: CliOptions): Promise<void> {
   }
 }
 
+function adminClient(): NashiAdminClient {
+  const config = getConfig();
+  if (!config.adminToken) {
+    throw new Error("Не задано NASHI_ADMIN_API_TOKEN: додайте його в scraper/.env (той самий токен, що в infra/.env на сервері)");
+  }
+  return new NashiAdminClient(config.apiBase, config.adminToken);
+}
+
+function printExport(s: ExportSummary, dryRun: boolean): void {
+  if (dryRun) info(`Пробний запуск: було б надіслано ${s.wouldExport}; на сервер нічого не надіслано.`);
+  else info(`Експортовано: ${s.exported}`);
+  info(`Без змін (хеш збігається з сервером): ${s.unchanged}`);
+  info(`На перевірці (needsReview, потрібен --include-flagged): ${s.flagged}`);
+  info(`Помилок: ${s.failed}`);
+  if (s.removed > 0) info(`Прибрано командою remove (потрібен --ids): ${s.removed}`);
+  if (s.notInTargets > 0) info(`Немає в targets.json (виконайте sync): ${s.notInTargets}`);
+  if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);
+  info(`Фото: збережено ${s.storedImages}, за посиланням ${s.linkedImages}, пропущено ${s.skippedImages}`);
+  if (s.unauthorized) {
+    info("Експорт зупинено: сервер не прийняв токен NASHI_ADMIN_API_TOKEN.");
+    process.exitCode = 1;
+  }
+  if (s.serverDown) process.exitCode = 1;
+}
+
+async function assembleCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  const s = await withLock(config.dataDir, "assemble", () => runAssemble(config, { ids: options.ids, limit: options.limit }));
+  info(`Профілів складено: ${s.assembled}`);
+  info(`Без змін: ${s.unchanged}`);
+  info(`Без придатної чернетки: ${s.withoutDraft}`);
+  info(`Відкинуто елементів: ${s.dropped}`);
+}
+
+async function exportCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  // a dry run sends nothing, so it needs no token
+  const client: AdminClient = options.dryRun ? { putEnrichment: () => Promise.reject(new Error("dry-run")), deleteEnrichment: async () => {}, listTargets: async () => [] } : adminClient();
+  const run = async () => printExport(await exportProfiles(config, client, { includeFlagged: options.includeFlagged, dryRun: options.dryRun, limit: options.limit, ids: options.ids, log: info }), options.dryRun);
+  await (options.dryRun ? run() : withLock(config.dataDir, "export", run));
+}
+
+async function runCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  const admin = adminClient();
+  await withLock(config.dataDir, "run", async () => {
+    try {
+      const s = await runPipeline(config, { admin, claude: () => createClaudeClient(config) }, { ...options, log: info });
+      info("— Підсумок —");
+      info(`Зібрано: ${s.collect.processed}; чернеток складено: ${s.synthesize.done}; невдалих: ${s.synthesize.failed}; незібраних batch: ${s.synthesize.pendingBatches}`);
+      printExport(s.export, false);
+    } catch (e) {
+      throw new Error(describeClaudeError(e));
+    }
+  });
+}
+
+async function reportCommand(): Promise<void> {
+  const config = getConfig();
+  const { path, data } = await writeReport(config.dataDir);
+  info(`Митців зі станом: ${data.artists}`);
+  info(`Біографії складено: ${data.synthesized}; експортовано: ${data.exported}; з помилкою експорту: ${data.exportFailed}`);
+  info(`Витрати на Claude: $${data.usd.toFixed(2)} (запитів: ${data.calls})`);
+  info(`Потребують перевірки: ${data.needsReview.length}`);
+  info(`Звіт: ${path}`);
+}
+
+async function removeCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  const ids = options.ids ?? [];
+  if (ids.length === 0) throw new Error("Вкажіть митців: remove --ids id1,id2");
+  const client = adminClient();
+  const s = await withLock(config.dataDir, "remove", () => removeProfiles(config, client, ids, info));
+  info(`Прибрано: ${s.removed.length}`);
+  if (s.notOnServer.length > 0) info(`Не було на сервері: ${s.notOnServer.join(", ")}`);
+  if (s.unknown.length > 0) info(`Не знайдено в targets.json: ${s.unknown.join(", ")}`);
+  if (s.unauthorized) process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   const { command, options } = parseArgs(process.argv.slice(2));
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
@@ -88,7 +171,11 @@ async function main(): Promise<void> {
   if ((command as Command) === "sync") return sync();
   if ((command as Command) === "collect") return collectCommand(options);
   if ((command as Command) === "synthesize") return synthesizeCommand(options);
-  info(`Команда «${command}» ще не реалізовано.`);
+  if ((command as Command) === "assemble") return assembleCommand(options);
+  if ((command as Command) === "export") return exportCommand(options);
+  if ((command as Command) === "run") return runCommand(options);
+  if ((command as Command) === "report") return reportCommand();
+  if ((command as Command) === "remove") return removeCommand(options);
 }
 
 main().catch((e: unknown) => {
