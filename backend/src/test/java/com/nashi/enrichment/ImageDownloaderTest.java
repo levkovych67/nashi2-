@@ -1,6 +1,7 @@
 package com.nashi.enrichment;
 
 import com.nashi.enrichment.EnrichmentResult.SkipReason;
+import com.nashi.wiki.Sleeper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,12 +26,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ImageDownloaderTest {
 
     private static final String UA = "NashiBot/2.0 (+https://nashi.example/about)";
     private static final int LIMIT = 1000;
+    private static final Duration GAP = Duration.ofSeconds(1);
 
     private HttpServer server;
     private ExecutorService serverThreads;
@@ -38,6 +40,13 @@ class ImageDownloaderTest {
     private final List<String> userAgents = new CopyOnWriteArrayList<>();
     private final AtomicLong bytesSent = new AtomicLong();
     private final CountDownLatch largeDone = new CountDownLatch(1);
+    /** What the downloader slept for; the clock only moves when it sleeps, so the gap arithmetic is exact. */
+    private final List<Long> sleeps = new ArrayList<>();
+    private final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+    private final Sleeper sleeper = millis -> {
+        sleeps.add(millis);
+        nanos.addAndGet(millis * 1_000_000L);
+    };
 
     @BeforeEach
     void setUp() throws IOException {
@@ -54,9 +63,13 @@ class ImageDownloaderTest {
         serverThreads.shutdownNow();
     }
 
-    /** Only {@code 127.0.0.1} is allowed; {@code localhost} reaches the same server under a name that is not. */
+    /**
+     * Only {@code 127.0.0.1} is allowed; {@code localhost} reaches the same server under a name that is not. A gap of
+     * one second between requests, waited for on the fake clock.
+     */
     private ImageDownloader downloader(Duration timeout) {
-        return new ImageDownloader(UA, uri -> "127.0.0.1".equals(uri.getHost()), LIMIT, timeout);
+        return new ImageDownloader(UA, uri -> "127.0.0.1".equals(uri.getHost()), LIMIT, timeout, GAP, sleeper,
+                nanos::get);
     }
 
     private ImageDownloader downloader() {
@@ -87,6 +100,23 @@ class ImageDownloaderTest {
             exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(body);
+            }
+        });
+    }
+
+    /** Answers {@code statuses} in turn (the last one repeats), with {@code Retry-After} where one is given. */
+    private void serveInTurn(String path, int[] statuses, String[] retryAfter, byte[] body) {
+        AtomicInteger n = new AtomicInteger();
+        server.createContext(path, exchange -> {
+            count(exchange);
+            int i = Math.min(n.getAndIncrement(), statuses.length - 1);
+            if (retryAfter[i] != null) {
+                exchange.getResponseHeaders().add("Retry-After", retryAfter[i]);
+            }
+            byte[] answer = statuses[i] == 200 ? body : "busy".getBytes();
+            exchange.sendResponseHeaders(statuses[i], answer.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(answer);
             }
         });
     }
@@ -166,12 +196,89 @@ class ImageDownloaderTest {
     }
 
     @Test
-    void anErrorStatusFails() {
+    void anErrorStatusFailsWithoutARetry() {
         serve("/missing.jpg", 404, "Not Found".getBytes());
         serve("/broken.jpg", 500, new byte[0]);
 
         assertThat(reasonOf(() -> downloader().download(uri("/missing.jpg")))).isEqualTo(SkipReason.DOWNLOAD_FAILED);
         assertThat(reasonOf(() -> downloader().download(uri("/broken.jpg")))).isEqualTo(SkipReason.DOWNLOAD_FAILED);
+        assertThat(hits("/missing.jpg")).isEqualTo(1);
+        assertThat(hits("/broken.jpg")).isEqualTo(1);
+    }
+
+    // -- politeness (D-52) --------------------------------------------------------------------------------------
+
+    @Test
+    void consecutiveDownloadsKeepAGapOfOneSecond() throws Exception {
+        serve("/a.jpg", 200, new byte[] {1});
+        serve("/b.jpg", 200, new byte[] {2});
+        ImageDownloader downloader = downloader();
+
+        downloader.download(uri("/a.jpg"));
+        downloader.download(uri("/b.jpg"));
+        assertThat(sleeps).containsExactly(1000L);
+
+        // time that has passed since the last request counts towards the gap
+        nanos.addAndGet(400_000_000L);
+        downloader.download(uri("/a.jpg"));
+        assertThat(sleeps).containsExactly(1000L, 600L);
+        nanos.addAndGet(5_000_000_000L);
+        downloader.download(uri("/b.jpg"));
+        assertThat(sleeps).containsExactly(1000L, 600L);
+    }
+
+    @Test
+    void aBusyAnswerIsRetriedAfterItsRetryAfter() throws Exception {
+        serveInTurn("/busy.jpg", new int[] {429, 200}, new String[] {"3", null}, new byte[] {9});
+
+        assertThat(downloader().download(uri("/busy.jpg"))).containsExactly(9);
+        assertThat(hits("/busy.jpg")).isEqualTo(2);
+        // three seconds as asked; the one-second gap has passed with them
+        assertThat(sleeps).containsExactly(3000L);
+    }
+
+    @Test
+    void aRetryAfterShorterThanTheGapStillKeepsTheGap() throws Exception {
+        serveInTurn("/busy.jpg", new int[] {503, 200}, new String[] {"0", null}, new byte[] {9});
+
+        assertThat(downloader().download(uri("/busy.jpg"))).containsExactly(9);
+        assertThat(sleeps).containsExactly(1000L);
+    }
+
+    @Test
+    void aBusyAnswerWithoutRetryAfterIsRetriedAfterABackoff() throws Exception {
+        serveInTurn("/busy.jpg", new int[] {503, 503, 200}, new String[] {null, null, null}, new byte[] {9});
+
+        assertThat(downloader().download(uri("/busy.jpg"))).containsExactly(9);
+        assertThat(hits("/busy.jpg")).isEqualTo(3);
+        assertThat(sleeps).containsExactly(1000L, 2000L);
+    }
+
+    @Test
+    void aPhotoStillBusyAfterTwoRetriesFails() {
+        serveInTurn("/busy.jpg", new int[] {429}, new String[] {"1"}, new byte[0]);
+
+        assertThat(reasonOf(() -> downloader().download(uri("/busy.jpg")))).isEqualTo(SkipReason.DOWNLOAD_FAILED);
+        assertThat(hits("/busy.jpg")).isEqualTo(1 + ImageDownloader.MAX_RETRIES);
+    }
+
+    @Test
+    void aRetryAfterOverTenSecondsIsNotWaitedForNorAskedEarlier() {
+        serveInTurn("/busy.jpg", new int[] {429, 200}, new String[] {"11", null}, new byte[] {9});
+
+        assertThat(reasonOf(() -> downloader().download(uri("/busy.jpg")))).isEqualTo(SkipReason.DOWNLOAD_FAILED);
+        assertThat(hits("/busy.jpg")).isEqualTo(1);
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    void aRetryAfterPastTheDeadlineIsNotWaitedFor() {
+        serveInTurn("/busy.jpg", new int[] {429, 200}, new String[] {"6", null}, new byte[] {9});
+
+        assertThat(reasonOf(() -> downloader(Duration.ofSeconds(5)).download(uri("/busy.jpg"))))
+                .isEqualTo(SkipReason.DOWNLOAD_FAILED);
+        assertThat(hits("/busy.jpg")).isEqualTo(1);
+        assertThat(sleeps).isEmpty();
     }
 
     @Test
@@ -256,7 +363,9 @@ class ImageDownloaderTest {
     }
 
     @Test
-    void theProductionTimeoutIsThirtySeconds() {
+    void productionLimits() {
         assertThat(ImageDownloader.TIMEOUT).isEqualTo(Duration.ofSeconds(30));
+        assertThat(ImageDownloader.MAX_RETRIES).isEqualTo(2);
+        assertThat(ImageDownloader.MAX_RETRY_WAIT).isEqualTo(Duration.ofSeconds(10));
     }
 }

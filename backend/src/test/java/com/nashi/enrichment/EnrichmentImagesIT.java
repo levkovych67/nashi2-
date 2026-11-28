@@ -1,6 +1,7 @@
 package com.nashi.enrichment;
 
 import com.nashi.api.NotFoundException;
+import com.nashi.api.UnavailableException;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistSource;
@@ -15,9 +16,11 @@ import com.nashi.artist.PinPrecision;
 import com.nashi.enrichment.EnrichmentInput.ImageInput;
 import com.nashi.enrichment.EnrichmentResult.SkipReason;
 import com.nashi.enrichment.EnrichmentResult.SkippedImage;
+import com.nashi.config.NashiProperties;
 import com.nashi.geo.Region;
 import com.nashi.media.FileStorage;
 import com.nashi.media.ImageFormat;
+import com.nashi.media.ImageProcessor;
 import com.nashi.support.MongoIT;
 import com.nashi.support.OpenApiContract;
 import com.sun.net.httpserver.HttpExchange;
@@ -28,8 +31,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
@@ -45,6 +53,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -55,15 +64,25 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /**
  * Freely licensed enrichment photos stored in MinIO, the rest linked (D-72). The photos come from a local HTTP
  * server: the test profile allows storing from {@code 127.0.0.1} only (production: {@code upload.wikimedia.org}), so
  * no test reaches a live host. The admin API takes {@code https} photo URLs only, and the local server speaks plain
  * {@code http}, so these tests call {@link EnrichmentService} itself, as the controller does once the input is valid.
+ * The test profile also sets the pause between downloads to zero ({@code nashi.wiki.request-gap}); the pause and the
+ * retries of busy answers are checked with a fake sleeper ({@link #aBusyAnswerIsRetriedAndConsecutivePhotosKeepTheGap},
+ * {@code ImageDownloaderTest}). {@code MongoTemplate} is a spy so a test can change the artist while it is written.
  */
 class EnrichmentImagesIT extends MongoIT {
 
@@ -78,6 +97,12 @@ class EnrichmentImagesIT extends MongoIT {
     private FileStorage storage;
     @Autowired
     private RestTestClient http;
+    @Autowired
+    private ImageProcessor processor;
+    @Autowired
+    private NashiProperties props;
+    @MockitoSpyBean
+    private MongoTemplate mongo;
     @Value("${nashi.http.user-agent}")
     private String userAgent;
 
@@ -131,6 +156,25 @@ class EnrichmentImagesIT extends MongoIT {
 
     private void servePhoto(String path) {
         serve(path, 200, "image/jpeg", jpeg());
+    }
+
+    /** The photo, after {@code before} has run (it changes the artist while its photo downloads). */
+    private void servePhotoAfter(String path, Runnable before) {
+        server.createContext(path, exchange -> {
+            before.run();
+            count(exchange);
+            byte[] body = jpeg();
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+    }
+
+    /** One more like: an update of the artist that bumps its version, as the nightly audio_resolve would. */
+    private void like(String artistId) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(artistId)), new Update().inc("likesCount", 1),
+                Artist.class);
     }
 
     /** 16 MB that start like a JPEG, sent chunked (no Content-Length) or with its length declared up front. */
@@ -197,11 +241,24 @@ class EnrichmentImagesIT extends MongoIT {
 
     /** {@code artists/{id}/e-{first 16 hex of sha256(sourceUrl)}.jpg}, computed here independently. */
     private static String key(Artist artist, String path) {
-        return "artists/" + artist.getId() + "/e-" + sha256(sourceUrl(path)).substring(0, 16) + ".jpg";
+        return key(artist.getId(), path);
+    }
+
+    private static String key(String artistId, String path) {
+        return "artists/" + artistId + "/e-" + sha256(sourceUrl(path)).substring(0, 16) + ".jpg";
     }
 
     private static String thumbKey(Artist artist, String path) {
-        return key(artist, path).replace(".jpg", "-thumb.jpg");
+        return thumbKey(artist.getId(), path);
+    }
+
+    private static String thumbKey(String artistId, String path) {
+        return key(artistId, path).replace(".jpg", "-thumb.jpg");
+    }
+
+    /** {@link EnrichmentImages} on {@code files}, with no pause between downloads. */
+    private EnrichmentImages images(FileStorage files) {
+        return new EnrichmentImages(processor, files, props, userAgent, Duration.ZERO, millis -> { }, System::nanoTime);
     }
 
     private static String sha256(String s) {
@@ -325,15 +382,7 @@ class EnrichmentImagesIT extends MongoIT {
         Artist artist = save();
         put(artist, photo("/old.jpg"));
         // the artist is deleted while the new photo downloads: the write after the download finds no artist
-        server.createContext("/new.jpg", exchange -> {
-            artists.deleteById(artist.getId());
-            count(exchange);
-            byte[] body = jpeg();
-            exchange.sendResponseHeaders(200, body.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(body);
-            }
-        });
+        servePhotoAfter("/new.jpg", () -> artists.deleteById(artist.getId()));
 
         assertThatThrownBy(() -> put(artist, photo("/new.jpg"))).isInstanceOf(NotFoundException.class);
 
@@ -345,6 +394,153 @@ class EnrichmentImagesIT extends MongoIT {
         assertStoredJpeg(thumbKey(artist, "/old.jpg"));
         storage.delete(key(artist, "/old.jpg"));
         storage.delete(thumbKey(artist, "/old.jpg"));
+    }
+
+    @Test
+    void aVersionConflictAfterTheDownloadIsWrittenAgainWithoutDownloadingAgain() {
+        Artist artist = save();
+        String id = artist.getId();
+        servePhotoAfter("/band.jpg", () -> like(id));
+
+        EnrichmentResult result = put(artist, photo("/band.jpg"));
+
+        assertThat(hits("/band.jpg")).isEqualTo(1);
+        assertThat(result.storedImages()).isEqualTo(1);
+        // the first write found a newer version, the artist was read again and the prepared photo written with it
+        verify(mongo, times(2)).findById(id, Artist.class);
+        Artist stored = artists.findById(id).orElseThrow();
+        assertThat(stored.getVersion()).isEqualTo(artist.getVersion() + 2);
+        assertThat(stored.getLikesCount()).isEqualTo(artist.getLikesCount() + 1);
+        ImageInput photo = photo("/band.jpg");
+        assertThat(stored.getEnrichment().images()).containsExactly(new ImageAsset(key(artist, "/band.jpg"), null,
+                thumbKey(artist, "/band.jpg"), null, photo.alt(), photo.credit()));
+        assertStoredJpeg(key(artist, "/band.jpg"));
+        assertStoredJpeg(thumbKey(artist, "/band.jpg"));
+    }
+
+    @Test
+    void photosStoredForAWriteThatKeepsConflictingAreDeletedAndThePreviousOnesKept() {
+        servePhoto("/old.jpg");
+        servePhoto("/new.jpg");
+        Artist artist = save();
+        String id = artist.getId();
+        put(artist, photo("/old.jpg"));
+        clearInvocations(mongo);
+        // every read of the artist is outdated by the time it is written
+        doAnswer(call -> {
+            Object found = call.callRealMethod();
+            like(id);
+            return found;
+        }).when(mongo).findById(eq(id), eq(Artist.class));
+
+        assertThatThrownBy(() -> put(artist, photo("/new.jpg"))).isInstanceOf(UnavailableException.class);
+
+        verify(mongo, times(EnrichmentService.MAX_ATTEMPTS)).findById(id, Artist.class);
+        assertThat(hits("/new.jpg")).isEqualTo(1);
+        assertMissing(key(artist, "/new.jpg"));
+        assertMissing(thumbKey(artist, "/new.jpg"));
+        // the enrichment written before is still there, and so are its photos
+        ImageInput old = photo("/old.jpg");
+        assertThat(storedImages(artist)).containsExactly(new ImageAsset(key(artist, "/old.jpg"), null,
+                thumbKey(artist, "/old.jpg"), null, old.alt(), old.credit()));
+        assertStoredJpeg(key(artist, "/old.jpg"));
+        assertStoredJpeg(thumbKey(artist, "/old.jpg"));
+        storage.delete(key(artist, "/old.jpg"));
+        storage.delete(thumbKey(artist, "/old.jpg"));
+    }
+
+    @Test
+    void aBusyAnswerIsRetriedAndConsecutivePhotosKeepTheGap() {
+        AtomicInteger busy = new AtomicInteger();
+        server.createContext("/busy.jpg", exchange -> {
+            count(exchange);
+            boolean first = busy.getAndIncrement() == 0;
+            byte[] body = first ? "Too Many Requests".getBytes(StandardCharsets.UTF_8) : jpeg();
+            if (first) {
+                exchange.getResponseHeaders().add("Retry-After", "3");
+            }
+            exchange.sendResponseHeaders(first ? 429 : 200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        servePhoto("/band.jpg");
+        // the production pause of one second, on a clock that only moves when the downloader sleeps
+        List<Long> sleeps = new CopyOnWriteArrayList<>();
+        AtomicLong nanos = new AtomicLong();
+        EnrichmentImages images = new EnrichmentImages(processor, storage, props, userAgent, Duration.ofSeconds(1),
+                millis -> {
+                    sleeps.add(millis);
+                    nanos.addAndGet(millis * 1_000_000L);
+                }, nanos::get);
+        String artistId = new ObjectId().toHexString();
+
+        EnrichmentImages.Prepared prepared = images.prepare(artistId,
+                List.of(photo("/busy.jpg"), photo("/band.jpg")), List.of());
+
+        assertThat(prepared.stored()).isEqualTo(2);
+        assertThat(prepared.skipped()).isEmpty();
+        assertThat(hits("/busy.jpg")).isEqualTo(2);
+        // Retry-After: 3 before the retry, then the one-second pause before the next photo
+        assertThat(sleeps).containsExactly(3000L, 1000L);
+        List<String> keys = prepared.assets().stream().flatMap(a -> Stream.of(a.key(), a.thumbKey())).toList();
+        assertThat(keys).hasSize(4);
+        keys.forEach(this::assertStoredJpeg);
+        keys.forEach(storage::delete);
+    }
+
+    @Test
+    void aStorageFailureRollsBackTheKeysJustStoredButNeverOnesThePreviousPhotosUse() {
+        servePhoto("/a.jpg");
+        servePhoto("/b.jpg");
+        String artistId = new ObjectId().toHexString();
+        // the previous enrichment shows another photo under the key /a.jpg gets (as if their hashes collided)
+        String keyA = key(artistId, "/a.jpg");
+        String thumbA = thumbKey(artistId, "/a.jpg");
+        storage.put(keyA, jpeg(), "image/jpeg");
+        storage.put(thumbA, jpeg(), "image/jpeg");
+        ImageAsset other = new ImageAsset(keyA, null, thumbA, null, "Інше фото",
+                new ImageCredit(null, "CC0", null, "https://commons.wikimedia.org/wiki/File:Other.jpg"));
+        FileStorage failing = new FileStorage() {
+            @Override
+            public void put(String key, byte[] bytes, String contentType) {
+                if (key.equals(thumbA)) {
+                    throw new IllegalStateException("storage unavailable");
+                }
+                storage.put(key, bytes, contentType);
+            }
+
+            @Override
+            public byte[] get(String key) {
+                return storage.get(key);
+            }
+
+            @Override
+            public void copy(String fromKey, String toKey) {
+                storage.copy(fromKey, toKey);
+            }
+
+            @Override
+            public void delete(String key) {
+                storage.delete(key);
+            }
+
+            @Override
+            public String publicUrl(String key) {
+                return storage.publicUrl(key);
+            }
+        };
+
+        assertThatThrownBy(() -> images(failing).prepare(artistId, List.of(photo("/b.jpg"), photo("/a.jpg")),
+                List.of(other))).isInstanceOf(IllegalStateException.class);
+
+        // /b.jpg was stored by this call and is rolled back; the previous photo's keys stay
+        assertMissing(key(artistId, "/b.jpg"));
+        assertMissing(thumbKey(artistId, "/b.jpg"));
+        assertStoredJpeg(keyA);
+        assertStoredJpeg(thumbA);
+        storage.delete(keyA);
+        storage.delete(thumbA);
     }
 
     // -- linked -------------------------------------------------------------------------------------------------

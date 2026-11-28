@@ -11,8 +11,10 @@ import com.nashi.media.ImageFormat;
 import com.nashi.media.ImageProcessor;
 import com.nashi.media.ProcessedImage;
 import com.nashi.wiki.PoliteWikiHttp;
+import com.nashi.wiki.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +23,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -31,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
 /**
@@ -43,9 +47,10 @@ import java.util.stream.Collectors;
  * enrichment and is not downloaded again. Every other photo is a link to its original; one that was asked to be
  * stored but could not be is reported in {@code skippedImages}, and dropped when the download itself failed.
  * <p>
- * Downloads run one after another. Nothing here deletes a photo the enrichment still shows: {@link #prepare} only
- * names the keys the new enrichment no longer uses, and {@link EnrichmentService} deletes them once the new
- * enrichment is written.
+ * Downloads run one after another, with the Wikimedia pause between them ({@code nashi.wiki.request-gap}, D-52)
+ * and busy answers retried after their {@code Retry-After}. Nothing here deletes a photo the enrichment still shows:
+ * {@link #prepare} only names the keys the new enrichment no longer uses, and {@link EnrichmentService} deletes them
+ * once the new enrichment is written.
  */
 @Component
 public class EnrichmentImages {
@@ -58,9 +63,16 @@ public class EnrichmentImages {
     private final Set<String> hosts;
     private final ImageDownloader downloader;
 
+    @Autowired
     public EnrichmentImages(ImageProcessor processor, FileStorage storage, NashiProperties props,
                             @Value("${nashi.http.user-agent:" + PoliteWikiHttp.DEFAULT_USER_AGENT + "}")
-                            String userAgent) {
+                            String userAgent,
+                            @Value("${nashi.wiki.request-gap:1s}") Duration requestGap) {
+        this(processor, storage, props, userAgent, requestGap, Sleeper.REAL, System::nanoTime);
+    }
+
+    EnrichmentImages(ImageProcessor processor, FileStorage storage, NashiProperties props, String userAgent,
+                     Duration requestGap, Sleeper sleeper, LongSupplier nanoTime) {
         this.processor = processor;
         this.storage = storage;
         this.hosts = props.enrichment().storeImageHosts().stream()
@@ -68,7 +80,7 @@ public class EnrichmentImages {
                 .filter(h -> !h.isEmpty())
                 .collect(Collectors.toUnmodifiableSet());
         this.downloader = new ImageDownloader(userAgent, this::allowed, props.enrichment().maxImageBytes(),
-                ImageDownloader.TIMEOUT);
+                ImageDownloader.TIMEOUT, requestGap, sleeper, nanoTime);
     }
 
     /**
@@ -131,7 +143,9 @@ public class EnrichmentImages {
                     continue;
                 }
                 try {
-                    ImageAsset asset = store(in, key, "images[" + i + "]", created);
+                    // a key `previous` uses (another photo under the same hash prefix) is never rolled back
+                    List<String> rollback = storedByKey.containsKey(key) ? new ArrayList<>() : created;
+                    ImageAsset asset = store(in, key, "images[" + i + "]", rollback);
                     storedByKey.put(key, asset);
                     assets.add(asset);
                     stored++;
