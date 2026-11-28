@@ -52,13 +52,14 @@ export async function wikipediaDocuments(titles: { uk?: string | null; en?: stri
   const errors: SourceError[] = [];
   if (titles.uk) {
     const uk = await wikipediaDocument(titles.uk, "uk", opts);
-    errors.push(...uk.errors);
     if (uk.document) return { documents: [uk.document], errors };
+    errors.push(...uk.errors);
   }
   if (titles.en) {
     const en = await wikipediaDocument(titles.en, "en", opts);
+    // a successful fallback makes the uk miss unremarkable
+    if (en.document) return { documents: [en.document], errors: [] };
     errors.push(...en.errors);
-    if (en.document) return { documents: [en.document], errors };
   }
   return { documents: [], errors };
 }

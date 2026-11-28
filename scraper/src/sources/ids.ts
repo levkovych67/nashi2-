@@ -3,7 +3,7 @@ import type { ExternalIds } from "./types.ts";
 
 const SOUNDCLOUD_RESERVED = new Set([
   "discover", "you", "stream", "search", "pages", "charts", "upload", "settings", "tags", "messages", "notifications",
-  "terms-of-use", "jobs", "mobile", "feed", "popular", "people", "logout", "login", "creators", "imprint", "community-guidelines",
+  "terms-of-use", "jobs", "player", "on", "mobile", "feed", "popular", "people", "logout", "login", "creators", "imprint", "community-guidelines",
 ]);
 
 function parseUrl(raw: string): URL | null {
@@ -30,47 +30,61 @@ function segments(url: URL): string[] {
   });
 }
 
-/** The id this URL identifies, if it is a known artist/channel/user page. Identity comes from URLs only, never from names. */
+function hostIn(url: URL, hosts: string[]): boolean {
+  return hosts.includes(url.hostname.toLowerCase());
+}
+
+/** Index of `artist` when it is the first path segment or follows a locale prefix (`intl-uk`, `en`); embeds and other shapes give -1. */
+function artistIndex(seg: string[]): number {
+  if (seg[0] === "artist") return 0;
+  return seg[1] === "artist" && /^(intl-)?[a-z]{2}(-[a-z]{2})?$/i.test(seg[0] ?? "") ? 1 : -1;
+}
+
+/**
+ * The id this URL identifies, if it is a known artist/channel/user page. Identity comes from URLs only, never from names.
+ * Hosts are matched exactly: short links (`on.soundcloud.com`, `youtu.be`) and embeds (`w.soundcloud.com`, `/embed/`,
+ * `embed.music.apple.com`, `widget.deezer.com`) yield no id rather than a wrong one.
+ */
 function idOf(url: URL): Partial<ExternalIds> {
   const seg = segments(url);
-  if (hostIs(url, "spotify.com")) {
-    const i = seg.indexOf("artist");
+  if (hostIn(url, ["open.spotify.com", "spotify.com", "www.spotify.com"])) {
+    const i = artistIndex(seg);
     const id = i >= 0 ? seg[i + 1] : undefined;
     return id && /^[A-Za-z0-9]{22}$/.test(id) ? { spotify: id } : {};
   }
-  if (hostIs(url, "youtube.com")) {
+  if (hostIn(url, ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"])) {
     const id = seg[0] === "channel" ? seg[1] : undefined;
     return id && /^UC[A-Za-z0-9_-]{22}$/.test(id) ? { youtubeChannel: id } : {};
   }
-  if (hostIs(url, "soundcloud.com")) {
+  if (hostIn(url, ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"])) {
     const user = seg[0];
     return user && !SOUNDCLOUD_RESERVED.has(user.toLowerCase()) && /^[A-Za-z0-9_-]+$/.test(user) ? { soundcloud: user } : {};
   }
-  if (hostIs(url, "deezer.com")) {
-    const i = seg.indexOf("artist");
+  if (hostIn(url, ["deezer.com", "www.deezer.com"])) {
+    const i = artistIndex(seg);
     const id = i >= 0 ? seg[i + 1] : undefined;
     return id && /^\d+$/.test(id) ? { deezer: id } : {};
   }
-  if (url.hostname.toLowerCase() === "music.apple.com" || url.hostname.toLowerCase() === "itunes.apple.com") {
-    const i = seg.indexOf("artist");
+  if (hostIn(url, ["music.apple.com", "itunes.apple.com"])) {
+    const i = artistIndex(seg);
     const id = i >= 0 ? seg[seg.length - 1] : undefined;
-    return i >= 0 && id && /^\d+$/.test(id) ? { apple: id } : {};
+    return id && seg.length > i + 1 && /^\d+$/.test(id) ? { apple: id } : {};
   }
   if (hostIs(url, "bandcamp.com")) {
-    const sub = url.hostname.toLowerCase().slice(0, -".bandcamp.com".length);
-    return sub && url.hostname.toLowerCase().endsWith(".bandcamp.com") && sub !== "www" && /^[a-z0-9-]+$/.test(sub) ? { bandcamp: sub } : {};
+    const host = url.hostname.toLowerCase();
+    const sub = host.slice(0, -".bandcamp.com".length);
+    return host.endsWith(".bandcamp.com") && sub !== "www" && /^[a-z0-9-]+$/.test(sub) ? { bandcamp: sub } : {};
   }
-  if (hostIs(url, "musicbrainz.org")) {
+  if (hostIn(url, ["musicbrainz.org", "www.musicbrainz.org"])) {
     const id = seg[0] === "artist" ? seg[1] : undefined;
     return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? { musicbrainz: id.toLowerCase() } : {};
   }
-  if (hostIs(url, "wikidata.org")) {
-    const id = seg[0] === "wiki" ? seg[1] : seg[0] === "entity" ? seg[1] : undefined;
+  if (hostIn(url, ["wikidata.org", "www.wikidata.org", "m.wikidata.org"])) {
+    const id = seg[0] === "wiki" || seg[0] === "entity" ? seg[1] : undefined;
     return id && /^Q\d+$/.test(id) ? { wikidata: id } : {};
   }
-  if (hostIs(url, "discogs.com")) {
-    const i = seg.indexOf("artist");
-    const m = i >= 0 ? seg[i + 1]?.match(/^(\d+)(?:-.*)?$/) : null;
+  if (hostIn(url, ["discogs.com", "www.discogs.com"])) {
+    const m = seg[0] === "artist" ? seg[1]?.match(/^(\d+)(?:-.*)?$/) : null;
     return m ? { discogs: m[1]! } : {};
   }
   return {};
@@ -93,7 +107,7 @@ export function platformOfUrl(raw: string): Link["platform"] | null {
   if (hostIs(url, "facebook.com") || host === "fb.com") return "FACEBOOK";
   if (hostIs(url, "tiktok.com")) return "TIKTOK";
   if (host === "t.me" || host === "telegram.me") return "TELEGRAM";
-  if (host === "x.com" || host === "twitter.com" || host === "www.twitter.com" || host === "www.x.com") return "X";
+  if (["x.com", "www.x.com", "m.x.com", "mobile.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"].includes(host)) return "X";
   return null;
 }
 

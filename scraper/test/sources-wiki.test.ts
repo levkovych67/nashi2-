@@ -101,6 +101,32 @@ describe("wikidataIds", () => {
     });
   });
 
+  it("prefers preferred-rank values, skips deprecated ones and takes the first of several", async () => {
+    const claim = (value: unknown, rank: string) => ({ mainsnak: { datavalue: { value } }, rank });
+    const entity = await fixtureJson(`wikidata/${WIKIDATA_BAND}.json`);
+    const e = entity.entities[WIKIDATA_BAND];
+    e.claims.P2722 = [claim("111", "deprecated"), claim("222", "normal"), claim("333", "preferred")];
+    e.claims.P1902 = [claim("OLDOLDOLDOLDOLDOLDOLD", "deprecated")];
+    e.claims.P1953 = [claim("1", "normal"), claim("2", "normal")];
+    e.claims.P527 = [{ mainsnak: { datavalue: { value: { id: "Q2622781" } } }, rank: "deprecated" }, { mainsnak: { datavalue: { value: { id: "Q4139748" } } }, rank: "normal" }];
+    const { fetchImpl } = fakeFetch([(u) => (u.pathname.includes("Special:EntityData") ? { body: JSON.stringify(entity) } : null), wikidata]);
+    const r = await wikidataIds(WIKIDATA_BAND, opts(fetchImpl));
+    expect(r.deezer).toBe("333");
+    expect(r.spotify).toBeUndefined();
+    expect(r.discogs).toBe("1");
+    expect(r.members.map((m) => m.qid)).toEqual(["Q4139748"]);
+  });
+
+  it("falls back from the uk to the en label and skips unlabelled items", async () => {
+    const labels = await fixtureJson(`wikidata/labels-oel-members.json`);
+    delete labels.entities.Q2622781.labels.uk; // en only: "Sviatoslav Vakarchuk"
+    labels.entities.Q4139748.labels = {}; // no label at all
+    const { fetchImpl } = fakeFetch([(u) => (u.searchParams.get("action") === "wbgetentities" ? { body: JSON.stringify(labels) } : null), wikidata]);
+    const r = await wikidataIds(WIKIDATA_BAND, opts(fetchImpl));
+    expect(r.members[0]).toEqual({ qid: "Q2622781", name: "Sviatoslav Vakarchuk" });
+    expect(r.members.map((m) => m.qid)).not.toContain("Q4139748");
+  });
+
   it("records a 404 as an error instead of throwing", async () => {
     const { fetchImpl } = fakeFetch([wikidata]);
     const r = await wikidataIds("Q99999999", opts(fetchImpl));
@@ -142,8 +168,14 @@ describe("wikipedia", () => {
     expect(r.documents.map((d) => d.id)).toEqual(["wp-en"]);
     expect(r.documents[0]!.lang).toBe("en");
     expect(r.documents[0]!.text).toContain("bandurist");
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]!.source).toBe("wikipedia-uk");
+    expect(r.errors).toEqual([]); // the en fallback succeeded, so the uk "missing" is not an error
+  });
+
+  it("reports the uk error when no article is found at all", async () => {
+    const { fetchImpl } = fakeFetch([wikipedia]);
+    const r = await wikipediaDocuments({ uk: "Неіснуюча сторінка Наші xyz", en: "Неіснуюча en" }, opts(fetchImpl));
+    expect(r.documents).toEqual([]);
+    expect(r.errors.map((e) => e.source)).toEqual(["wikipedia-uk", "wikipedia-en"]);
   });
 
   it("does not ask for English when the Ukrainian article exists", async () => {
@@ -205,7 +237,28 @@ describe("musicbrainzData", () => {
     expect(r.works).toHaveLength(40);
     expect(r.works.slice(0, 18).every((w) => w.type === "ALBUM")).toBe(true);
     expect(r.works.slice(18).every((w) => w.type === "SINGLE")).toBe(true);
-    expect(r.works[0]).toMatchObject({ id: "work-mb-07172f10-41fe-3808-b064-f9d784d3322b", title: "Tviй формат", year: 2003, sourceId: "mb", url: "https://musicbrainz.org/release-group/07172f10-41fe-3808-b064-f9d784d3322b" });
+    const years = r.works.slice(0, 18).map((w) => w.year ?? 9999);
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+    const tviy = r.works.find((w) => w.title === "Tviй формат")!;
+    expect(tviy).toMatchObject({ id: "work-mb-07172f10-41fe-3808-b064-f9d784d3322b", year: 2003, sourceId: "mb", url: "https://musicbrainz.org/release-group/07172f10-41fe-3808-b064-f9d784d3322b" });
+  });
+
+  it("sorts release groups oldest first with undated last, before the cap", async () => {
+    const rg = (id: string, date: string | undefined) => ({ id, title: id, "primary-type": "Album", ...(date ? { "first-release-date": date } : {}) });
+    const body = JSON.stringify({ "release-groups": [rg("c", "2010-05"), rg("u", undefined), rg("a", "1999"), rg("b", "2003-01-02")] });
+    const { fetchImpl } = fakeFetch([(u) => (u.pathname === "/ws/2/release-group" && u.searchParams.get("type") === "album" ? { body } : null), musicbrainz]);
+    const r = await musicbrainzData(MBID_BAND, opts(fetchImpl));
+    expect(r.works.slice(0, 4).map((w) => w.title)).toEqual(["a", "b", "c", "u"]);
+    expect(r.works[3]!.year).toBeNull();
+  });
+
+  it("renders years of an ended relation without an end date as 'YYYY–?'", async () => {
+    const artist = await fixtureJson(`musicbrainz/artist.json`);
+    artist.relations.push({ type: "member of band", "target-type": "artist", direction: "backward", begin: "1990", end: null, ended: true, artist: { id: "11111111-1111-1111-1111-111111111111", name: "Ex Member" } });
+    const { fetchImpl } = fakeFetch([(u) => (u.pathname.startsWith("/ws/2/artist/") ? { body: JSON.stringify(artist) } : null), musicbrainz]);
+    const r = await musicbrainzData(MBID_BAND, opts(fetchImpl));
+    expect(r.projects.find((p) => p.name === "Ex Member")!.years).toBe("1990–?");
+    expect(r.projects.find((p) => p.name === "Святослав Вакарчук")!.years).toBe("1994–");
   });
 
   it("makes no mb document when annotation and disambiguation are empty", async () => {
@@ -275,6 +328,17 @@ describe("commonsPhotos", () => {
     expect(nc.storeAllowed).toBe(false);
     expect(nc.credit.license).toBe("CC BY-NC 4.0");
     expect(r.photos.filter((x) => x.storeAllowed).length).toBe(22);
+  });
+
+  it("finds a lowercase-first-letter P18 through the normalized titles, without duplicating the category entry", async () => {
+    const patch = (json: any) => {
+      json.query.normalized = [{ from: "File:okeanElzi25.jpg", to: "File:OkeanElzi25.jpg" }];
+    };
+    const { fetchImpl } = fakeFetch([commons(patch)]);
+    const r = await commonsPhotos("Okean Elzy", "okeanElzi25.jpg", opts(fetchImpl));
+    expect(r.photos).toHaveLength(23);
+    expect(r.photos[0]!.credit.sourceUrl).toContain("OkeanElzi25.jpg");
+    expect(r.photos[0]!.thumbUrl).not.toBeNull();
   });
 
   it("handles P18 without a category", async () => {

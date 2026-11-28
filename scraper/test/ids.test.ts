@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idsFromLinks } from "../src/sources/ids.ts";
+import { idsFromLinks, platformOfUrl } from "../src/sources/ids.ts";
 import { isFreeLicense } from "../src/sources/license.ts";
 
 const l = (platform: string, url: string) => ({ platform, url });
@@ -50,6 +50,19 @@ describe("idsFromLinks", () => {
   it("keeps the first id per platform", () => {
     expect(idsFromLinks([l("DEEZER", "https://www.deezer.com/artist/1"), l("DEEZER", "https://www.deezer.com/artist/2")])).toEqual({ deezer: "1" });
   });
+  it("yields no id for short-link and embed URLs", () => {
+    expect(idsFromLinks([l("SOUNDCLOUD", "https://on.soundcloud.com/abc123")])).toEqual({});
+    expect(idsFromLinks([l("SOUNDCLOUD", "https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F1")])).toEqual({});
+    expect(idsFromLinks([l("SOUNDCLOUD", "https://soundcloud.com/player")])).toEqual({});
+    expect(idsFromLinks([l("SOUNDCLOUD", "https://www.soundcloud.com/okean-elzy"), l("SOUNDCLOUD", "https://m.soundcloud.com/x")])).toEqual({ soundcloud: "okean-elzy" });
+    expect(idsFromLinks([l("YOUTUBE", "https://youtu.be/UCjJ-oj2aJTINILYLDv2MFEQ")])).toEqual({});
+    expect(idsFromLinks([l("YOUTUBE", "https://www.youtube.com/embed/UCjJ-oj2aJTINILYLDv2MFEQ")])).toEqual({});
+    expect(idsFromLinks([l("SPOTIFY", "https://open.spotify.com/embed/artist/6NTzEgUmN1PIBIYEHhf1kS")])).toEqual({});
+    expect(idsFromLinks([l("APPLE_MUSIC", "https://embed.music.apple.com/us/artist/okean/362306254")])).toEqual({});
+    expect(idsFromLinks([l("DEEZER", "https://widget.deezer.com/widget/dark/artist/796042")])).toEqual({});
+    expect(idsFromLinks([l("DEEZER", "https://dzr.page.link/artist/796042")])).toEqual({});
+    expect(idsFromLinks([l("OTHER", "https://evil.musicbrainz.org.example.com/artist/87a417d3-f118-43e0-bece-3de1bd90fce0")])).toEqual({});
+  });
   it("ignores garbage without throwing", () => {
     expect(idsFromLinks([l("SPOTIFY", "not a url"), l("OTHER", ""), l("DEEZER", "javascript:alert(1)"), l("X", "https://example.com/artist/5")])).toEqual({});
     expect(idsFromLinks([])).toEqual({});
@@ -68,4 +81,9 @@ describe("isFreeLicense (mirrors FreeLicenseTest.java)", () => {
     expect(isFreeLicense(null)).toBe(false);
     expect(isFreeLicense(undefined)).toBe(false);
   });
+});
+
+describe("platformOfUrl", () => {
+  it.each(["https://x.com/a", "https://mobile.twitter.com/a", "https://m.x.com/a", "https://mobile.x.com/a", "https://twitter.com/a"])("X: %s", (u) => expect(platformOfUrl(u)).toBe("X"));
+  it("returns null for unknown hosts", () => expect(platformOfUrl("https://example.com/")).toBeNull());
 });

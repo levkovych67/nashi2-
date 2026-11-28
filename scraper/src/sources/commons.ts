@@ -17,7 +17,7 @@ interface ImageInfoPage {
   }[];
 }
 interface ImageInfoResponse {
-  query?: { pages?: ImageInfoPage[] };
+  query?: { normalized?: { from: string; to: string }[]; pages?: ImageInfoPage[] };
 }
 
 export const MAX_CATEGORY_FILES = 50;
@@ -72,6 +72,11 @@ async function imageInfo(titles: string[], width: number, opts: SourceOptions, e
       continue;
     }
     for (const page of res.data.query?.pages ?? []) out.set(page.title, page);
+    // MediaWiki normalizes requested titles (first letter upper-cased etc.); key results by the requested spelling too
+    for (const n of res.data.query?.normalized ?? []) {
+      const page = out.get(n.to);
+      if (page && !out.has(n.from)) out.set(n.from, page);
+    }
   }
   return out;
 }
@@ -99,12 +104,14 @@ export async function commonsPhotos(category: string | null | undefined, p18: st
 
     const full = await imageInfo(titles, FULL_WIDTH, opts, errors);
     const thumbs = await imageInfo(titles, THUMB_WIDTH, opts, errors);
+    const seenPages = new Set<number | string>();
     for (const title of titles) {
       const info = full.get(title)?.imageinfo?.[0];
       const page = full.get(title);
-      if (!info || !page || !info.mime || !IMAGE_MIMES.has(info.mime.toLowerCase())) continue;
+      if (!info || !page || seenPages.has(page.pageid ?? page.title) || !info.mime || !IMAGE_MIMES.has(info.mime.toLowerCase())) continue;
       const url = info.thumburl ?? info.url;
       if (!url) continue;
+      seenPages.add(page.pageid ?? page.title);
       const meta = info.extmetadata ?? {};
       const license = plainText(meta.LicenseShortName?.value);
       photos.push({

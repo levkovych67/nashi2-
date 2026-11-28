@@ -9,6 +9,7 @@ interface Relation {
   direction?: string;
   begin?: string | null;
   end?: string | null;
+  ended?: boolean;
   url?: { resource: string };
   artist?: { id: string; name: string };
 }
@@ -35,11 +36,12 @@ export const MAX_WORKS = 40;
 const SOURCE = "musicbrainz";
 const SOURCE_ID = "mb";
 
-function years(begin: string | null | undefined, end: string | null | undefined): string | null {
+/** `1994–2003`, `1994` (same year), `1994–` (no end, not marked ended), `1994–?` (marked ended, end date unknown). */
+function years(begin: string | null | undefined, end: string | null | undefined, ended = false): string | null {
   const b = begin?.slice(0, 4);
   const e = end?.slice(0, 4);
   if (b && e) return b === e ? b : `${b}–${e}`;
-  if (b) return `${b}–`;
+  if (b) return ended ? `${b}–?` : `${b}–`;
   return e ? `–${e}` : null;
 }
 
@@ -71,7 +73,7 @@ function projectsOf(relations: Relation[]): ProjectCandidate[] {
       id: `project-mb-${r.artist.id}`,
       name: r.artist.name,
       role: member ? "учасник" : null,
-      years: years(r.begin, r.end),
+      years: years(r.begin, r.end, r.ended),
       url: `https://musicbrainz.org/artist/${r.artist.id}`,
       wikidataId: null,
       sourceId: SOURCE_ID,
@@ -101,7 +103,13 @@ async function releaseGroups(mbid: string, type: "album" | "single", opts: Sourc
     errors.push(res.error);
     return [];
   }
-  return (res.data["release-groups"] ?? []).flatMap((g) => {
+  // oldest first, undated last (stable), so the cap keeps the earliest releases
+  const groups = [...(res.data["release-groups"] ?? [])].sort((a, b) => {
+    const da = a["first-release-date"] || "9999";
+    const db = b["first-release-date"] || "9999";
+    return da < db ? -1 : da > db ? 1 : 0;
+  });
+  return groups.flatMap((g) => {
     if (!g.id || !g.title) return [];
     const year = Number(g["first-release-date"]?.slice(0, 4));
     return [
