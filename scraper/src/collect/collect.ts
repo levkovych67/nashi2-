@@ -202,6 +202,8 @@ export interface CollectSummary {
   skipped: number;
   withErrors: number;
   errors: number;
+  /** `--ids` entries that matched no artist. */
+  notFound: string[];
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -215,11 +217,12 @@ async function exists(path: string): Promise<boolean> {
 
 /** Collects artists that have no bundle or one older than 30 days (all selected ones with `force`) and writes `bundles/<id>.json` plus the state. */
 export async function runCollect(targets: EnrichmentTarget[], opts: RunCollectOptions): Promise<CollectSummary> {
-  const dataDir = opts.dataDir!;
-  const now = opts.now ?? Date.now;
-  const log = opts.log ?? (() => {});
-  const summary: CollectSummary = { processed: 0, skipped: 0, withErrors: 0, errors: 0 };
-  const wanted = opts.ids ? new Set(opts.ids) : null;
+  const { limit, ids, force, log = () => {}, ...sourceOpts } = opts; // only source options go on to the adapters
+  const dataDir = sourceOpts.dataDir!;
+  const now = sourceOpts.now ?? Date.now;
+  const summary: CollectSummary = { processed: 0, skipped: 0, withErrors: 0, errors: 0, notFound: [] };
+  const wanted = ids ? new Set(ids) : null;
+  if (ids) summary.notFound = ids.filter((id) => !targets.some((t) => t.id === id || t.slug === id));
   const selected = wanted ? targets.filter((t) => wanted.has(t.id) || wanted.has(t.slug)) : targets;
 
   const due: EnrichmentTarget[] = [];
@@ -227,16 +230,16 @@ export async function runCollect(targets: EnrichmentTarget[], opts: RunCollectOp
     const state = await readState(t.id, dataDir);
     const at = state?.collect ? Date.parse(state.collect.at) : NaN;
     const fresh = Number.isFinite(at) && now() - at < BUNDLE_MAX_AGE_DAYS * DAY_MS && (await exists(bundlePath(dataDir, t.id)));
-    if (fresh && !opts.force) summary.skipped++;
+    if (fresh && !force) summary.skipped++;
     else due.push(t);
   }
-  const batch = opts.limit ? due.slice(0, opts.limit) : due;
+  const batch = limit ? due.slice(0, limit) : due;
 
   let n = 0;
   for (const t of batch) {
     n++;
     log(`[${n}/${batch.length}] ${t.name}`);
-    const bundle = await collect(t, { ...opts, targets });
+    const bundle = await collect(t, { ...sourceOpts, targets });
     await writeJsonAtomic(bundlePath(dataDir, t.id), bundle);
     const state = (await readState(t.id, dataDir)) ?? emptyState(t.id, t.slug);
     state.slug = t.slug;

@@ -78,7 +78,8 @@ async function collectCommand(options: CliOptions): Promise<void> {
   }
   const s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, log: info });
   info(`Зібрано: ${s.processed}`);
-  info(`Пропущено (пакет свіжий або митця не обрано): ${s.skipped}`);
+  info(`Пропущено: пакет ще свіжий: ${s.skipped}`);
+  if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);
   info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
 }
 

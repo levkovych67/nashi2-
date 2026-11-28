@@ -1,6 +1,6 @@
 import { robotsAllows } from "../http/robots.ts";
 import { errorMessage, fetchSourceText, type SourceOptions } from "./fetch.ts";
-import { collapseWhitespace, decodeHtmlEntities } from "./text.ts";
+import { collapseWhitespace, decodeHtmlEntities, truncateText } from "./text.ts";
 import { MAX_DOCUMENT_CHARS, type PhotoCandidate, type SourceDocument, type SourceError } from "./types.ts";
 
 export const MAX_HTML_BYTES = 2 * 1024 * 1024;
@@ -24,8 +24,9 @@ function metaTags(head: string): Map<string, string> {
 function visibleText(html: string): string {
   const body = html.match(/<body\b[^>]*>([\s\S]*)/i)?.[1] ?? html.replace(/<head\b[\s\S]*?<\/head>/i, "");
   const stripped = body
-    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
     .replace(/<(script|style|noscript|nav|header|footer|svg|template|iframe|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<(script|style)\b[\s\S]*$/i, " ") // unterminated: drop the rest rather than show code as text
     .replace(/<[^>]*>/g, " ");
   return collapseWhitespace(decodeHtmlEntities(stripped));
 }
@@ -50,15 +51,21 @@ export async function websiteData(url: string, opts: SourceOptions = {}): Promis
     const page = new URL(url);
     if (page.protocol !== "https:" && page.protocol !== "http:") return empty({ source: SOURCE, message: `${url}: не http(s) адреса` });
     if (!(await robotsAllows(url, page.pathname || "/", opts))) return empty({ source: SOURCE, message: `${url}: robots.txt забороняє завантаження` });
-    const res = await fetchSourceText(SOURCE, url, opts, { accept: "text/html", maxBytes: MAX_HTML_BYTES });
+    const res = await fetchSourceText(SOURCE, url, opts, { accept: "text/html", maxBytes: MAX_HTML_BYTES, html: true });
     if ("error" in res) return empty(res.error);
+    // a redirect to another origin needs that origin's robots.txt too
+    const finalUrl = new URL(res.url);
+    if (finalUrl.origin !== page.origin && !(await robotsAllows(res.url, finalUrl.pathname || "/", opts))) {
+      return empty({ source: SOURCE, message: `${res.url}: robots.txt забороняє завантаження (після перенаправлення з ${url})` });
+    }
 
     const html = res.text;
     const head = html.match(/<head\b[\s\S]*?<\/head>/i)?.[0] ?? html.slice(0, 20_000);
     const metas = metaTags(head);
     const title = collapseWhitespace(decodeHtmlEntities(head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "")) || page.hostname;
     const description = metas.get("description") ?? metas.get("og:description") ?? "";
-    const text = [description, visibleText(html)].filter(Boolean).join("\n\n").slice(0, MAX_DOCUMENT_CHARS).trimEnd();
+    const body = visibleText(html);
+    const text = truncateText([description && !body.includes(description) ? description : "", body].filter(Boolean).join("\n\n"), MAX_DOCUMENT_CHARS).trimEnd();
 
     const documents: SourceDocument[] = [];
     if (text) {

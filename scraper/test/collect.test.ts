@@ -210,6 +210,12 @@ describe("runCollect", () => {
     await expect(stat(join(dir, "bundles", "a.json"))).resolves.toBeDefined();
   });
 
+  it("reports --ids that match nothing", async () => {
+    const s = await runCollect(targets, { ...src(noNetwork(), { now: NOW }), ids: ["a", "slug-b", "ghost"] });
+    expect(s.processed).toBe(2);
+    expect(s.notFound).toEqual(["ghost"]);
+  });
+
   it("counts targets with source errors and keeps going", async () => {
     const t = target("x", { links: [{ platform: "DEEZER", url: "https://www.deezer.com/artist/796042" }] } as Partial<EnrichmentTarget>);
     const s = await runCollect([t, target("y")], src(noNetwork(), { now: NOW }));

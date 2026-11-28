@@ -37,6 +37,30 @@ describe("isValidEmbed", () => {
     expect(isValidEmbed("BANDCAMP", "ALBUM", "12345")).toBe(true);
     expect(isValidEmbed("BANDCAMP", "ALBUM", "abc")).toBe(false);
   });
+
+  it("matches MusicEmbedIds.java on edge cases", () => {
+    const cases: [Parameters<typeof isValidEmbed>[0], Parameters<typeof isValidEmbed>[1], string, boolean][] = [
+      ["BANDCAMP", "ALBUM", "123456789012", true],
+      ["BANDCAMP", "TRACK", "1234567890123", false],
+      ["BANDCAMP", "ARTIST", "1", false],
+      ["DEEZER", "ARTIST", "123456789012", true],
+      ["DEEZER", "ARTIST", "1234567890123", false],
+      ["DEEZER", "ARTIST", "12\n", false],
+      ["APPLE_MUSIC", "ALBUM", "1234567890123", false],
+      ["APPLE_MUSIC", "TRACK", "1:2:3", false],
+      ["APPLE_MUSIC", "PLAYLIST", "pl.u-abc123", true],
+      ["APPLE_MUSIC", "PLAYLIST", "u-abc123", false],
+      ["SOUNDCLOUD", "TRACK", "artist/track-1", true],
+      ["SOUNDCLOUD", "TRACK", "artist", false],
+      ["SOUNDCLOUD", "TRACK", "Artist/track", false],
+      ["SOUNDCLOUD", "PLAYLIST", "artist/sets/mix_1", true],
+      ["SOUNDCLOUD", "PLAYLIST", "artist/mix", false],
+      ["SOUNDCLOUD", "ALBUM", "artist", false],
+      ["SPOTIFY", "PLAYLIST", "6NTzEgUmN1PIBIYEHhf1kS", true],
+      ["SPOTIFY", "TRACK", "6NTzEgUmN1PIBIYEHhf1kS1", false],
+    ];
+    for (const [p, k, id, ok] of cases) expect(isValidEmbed(p, k, id), `${p} ${k} ${id}`).toBe(ok);
+  });
 });
 
 describe("deezerData", () => {
@@ -73,6 +97,18 @@ describe("deezerData", () => {
         sourceId: "deezer",
       },
     ]);
+  });
+
+  it("accepts only https deezer.com links, else builds the canonical URL", async () => {
+    const link = (l: string) => ({ body: JSON.stringify({ data: [{ id: 5, title: "S", link: l }] }) });
+    const run = async (l: string) => {
+      const { fetchImpl } = fakeFetch([(u) => (u.pathname === "/artist/9/top" ? link(l) : null)]);
+      return (await deezerData("9", opts(fetchImpl))).music.find((m) => m.kind === "TRACK")!.url;
+    };
+    expect(await run("https://www.deezer.com/track/5")).toBe("https://www.deezer.com/track/5");
+    expect(await run("http://www.deezer.com/track/5")).toBe("https://www.deezer.com/track/5");
+    expect(await run("https://evil.example/deezer.com/track/5")).toBe("https://www.deezer.com/track/5");
+    expect(await run("https://notdeezer.com/track/5")).toBe("https://www.deezer.com/track/5");
   });
 
   it("records an API error body and keeps the other requests going", async () => {
@@ -269,12 +305,62 @@ describe("websiteData", () => {
     const r = await websiteData("https://big.example", opts(fakeFetch(site("", big)).fetchImpl));
     expect(r.documents).toEqual([]);
     expect(r.errors).toHaveLength(1);
-    const blocked = await websiteData("https://blocked.example", opts(fakeFetch([(u) => (u.pathname === "/" ? { status: 429, body: await_blocked() } : null)]).fetchImpl));
+    const blockedHtml = await fixture("website/blocked-429.html");
+    const blocked = await websiteData("https://blocked.example", opts(fakeFetch([(u) => (u.pathname === "/" ? { status: 429, body: blockedHtml } : null)]).fetchImpl));
     expect(blocked.documents).toEqual([]);
     expect(blocked.errors).toHaveLength(1);
   });
 });
 
-function await_blocked(): string {
-  return "<html><title>Перевірка безпеки</title></html>";
-}
+describe("websiteData details", () => {
+  const page = (html: string): Responder[] => [(u) => (u.pathname === "/robots.txt" ? { body: "" } : null), (u) => (u.pathname === "/" ? { body: html } : null)];
+
+  it("drops residue after an unterminated script or style and does not repeat the description", async () => {
+    const html = `<html><head><title>T</title><meta name="description" content="Рок-гурт зі Львова"></head><body><p>Рок-гурт зі Львова. Далі текст.</p><script>var leak = "LEAK";`;
+    const r = await websiteData("https://a.example", opts(fakeFetch(page(html)).fetchImpl));
+    expect(r.documents[0]!.text).toBe("Рок-гурт зі Львова. Далі текст.");
+    const style = await websiteData("https://b.example", opts(fakeFetch(page(`<html><body>Видно<style>.x{color:red}`)).fetchImpl));
+    expect(style.documents[0]!.text).toBe("Видно");
+  });
+
+  it("does not cut a surrogate pair at the limit", async () => {
+    const html = `<html><body>${"😀".repeat(20_000)}</body></html>`;
+    const r = await websiteData("https://c.example", opts(fakeFetch(page(html)).fetchImpl));
+    const text = r.documents[0]!.text;
+    expect(text.length).toBeLessThanOrEqual(MAX_DOCUMENT_CHARS);
+    expect([...text].every((ch) => ch === "😀")).toBe(true);
+  });
+
+  it("decodes windows-1251 from the header and from meta charset", async () => {
+    const bytes = Buffer.from([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e, 0x3c, 0x62, 0x6f, 0x64, 0x79, 0x3e, 0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]); // <html><body>Привет
+    const respond = (contentType: string | null, prefix = ""): typeof fetch =>
+      (async (input: string | URL | Request) => {
+        const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+        if (u.pathname === "/robots.txt") return new Response("", { status: 200 });
+        const body = Buffer.concat([Buffer.from(prefix), bytes]);
+        return new Response(body, { status: 200, headers: contentType ? { "content-type": contentType } : {} });
+      }) as typeof fetch;
+    const header = await websiteData("https://d.example", opts(respond("text/html; charset=windows-1251")));
+    expect(header.documents[0]!.text).toBe("Привет");
+    const meta = await websiteData("https://e.example", opts(respond("text/html", '<meta http-equiv="Content-Type" content="text/html; charset=windows-1251">')));
+    expect(meta.documents[0]!.text).toBe("Привет");
+    const fallback = await websiteData("https://f.example", opts(respond(null, "<!--x-->")));
+    expect(fallback.documents[0]).toBeDefined(); // unknown/absent charset does not throw
+  });
+
+  it("resolves og:image against the final URL after a redirect and re-checks robots there", async () => {
+    const redirecting = (finalRobots: string): typeof fetch =>
+      (async (input: string | URL | Request) => {
+        const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+        if (u.pathname === "/robots.txt") return Object.defineProperty(new Response(u.hostname === "www.g.example" ? finalRobots : "", { status: 200 }), "url", { value: u.href });
+        const res = new Response(`<html><head><meta property="og:image" content="/pic.jpg"></head><body>hello</body></html>`, { status: 200 });
+        return Object.defineProperty(res, "url", { value: "https://www.g.example/home" });
+      }) as typeof fetch;
+    const ok = await websiteData("https://g.example", opts(redirecting("")));
+    expect(ok.photos[0]!.url).toBe("https://www.g.example/pic.jpg");
+    resetRobotsCache();
+    const denied = await websiteData("https://g.example", opts(redirecting("User-agent: *\nDisallow: /\n")));
+    expect(denied.documents).toEqual([]);
+    expect(denied.errors).toHaveLength(1);
+  });
+});

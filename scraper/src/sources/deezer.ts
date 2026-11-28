@@ -45,6 +45,18 @@ function apiError(url: string, body: { error?: unknown }): SourceError | null {
   return { source: SOURCE, message: `${url}: ${msg}` };
 }
 
+/** Deezer's own page URL (https, deezer.com host) or the canonical one built from the id. */
+function deezerLink(link: string | undefined, kind: "track" | "album", id: string): string {
+  try {
+    const u = new URL(link ?? "");
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === "https:" && (host === "deezer.com" || host.endsWith(".deezer.com"))) return u.toString();
+  } catch {
+    // fall through to the canonical URL
+  }
+  return `https://www.deezer.com/${kind}/${id}`;
+}
+
 function workType(recordType: string | undefined): Work["type"] {
   return recordType === "single" ? "SINGLE" : "ALBUM";
 }
@@ -104,7 +116,7 @@ export async function deezerData(artistId: string, opts: SourceOptions = {}): Pr
       for (const t of (top.data.data ?? []).slice(0, MAX_DEEZER_ITEMS)) {
         if (t.id === undefined || !t.title) continue;
         const id = String(t.id);
-        push({ id: `dz-track-${id}`, provider: "DEEZER", kind: "TRACK", externalId: id, title: t.title, url: t.link ?? `https://www.deezer.com/track/${id}` });
+        push({ id: `dz-track-${id}`, provider: "DEEZER", kind: "TRACK", externalId: id, title: t.title, url: deezerLink(t.link, "track", id) });
       }
     }
 
@@ -116,7 +128,7 @@ export async function deezerData(artistId: string, opts: SourceOptions = {}): Pr
       for (const a of (albums.data.data ?? []).slice(0, MAX_DEEZER_ITEMS)) {
         if (a.id === undefined || !a.title) continue;
         const id = String(a.id);
-        const url = a.link ?? `https://www.deezer.com/album/${id}`;
+        const url = deezerLink(a.link, "album", id);
         const before = result.music.length;
         push({ id: `dz-album-${id}`, provider: "DEEZER", kind: "ALBUM", externalId: id, title: a.title, url });
         if (result.music.length > before) {

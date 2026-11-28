@@ -28,6 +28,8 @@ export interface PoliteResponse {
   url: string;
   contentType: string | null;
   body: string;
+  /** The raw body, for callers that need a charset other than UTF-8. */
+  bytes: Uint8Array;
 }
 
 export function hostInterval(host: string): number {
@@ -63,13 +65,13 @@ function retryAfterMs(header: string | null, now: number): number | null | "refu
   return ms < 0 || ms > MAX_RETRY_AFTER_MS ? "refuse" : ms;
 }
 
-async function readBody(res: Response, maxBytes: number): Promise<string> {
+async function readBody(res: Response, maxBytes: number): Promise<Buffer> {
   const declared = Number(res.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {
     await res.body?.cancel();
     throw new PoliteError("TOO_LARGE", `Відповідь більша за ${maxBytes} байт`);
   }
-  if (!res.body) return "";
+  if (!res.body) return Buffer.alloc(0);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -83,7 +85,7 @@ async function readBody(res: Response, maxBytes: number): Promise<string> {
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
 
 async function run(url: string, opts: PoliteOptions, slot: HostSlot, interval: number): Promise<PoliteResponse> {
@@ -131,8 +133,9 @@ async function run(url: string, opts: PoliteOptions, slot: HostSlot, interval: n
       continue;
     }
 
-    const body = await readBody(res, maxBytes);
-    return { status: res.status, url, contentType: res.headers.get("content-type"), body };
+    const bytes = await readBody(res, maxBytes);
+    // `res.url` is the final URL after redirects (empty for synthetic responses)
+    return { status: res.status, url: res.url || url, contentType: res.headers.get("content-type"), body: bytes.toString("utf8"), bytes };
   }
   throw new PoliteError("RETRIES_EXHAUSTED", `${url}: після ${MAX_RETRIES} повторів не вдалося (${lastProblem})`);
 }

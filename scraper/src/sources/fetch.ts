@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { getConfig } from "../config.ts";
 import { cachedJson, cachePath, type CacheOptions } from "../http/cache.ts";
 import { politeFetch } from "../http/polite.ts";
+import { decodeBody } from "./text.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import type { SourceError } from "./types.ts";
 
@@ -43,7 +44,7 @@ export async function fetchSourceText(
   source: string,
   url: string,
   opts: SourceOptions,
-  extra: { accept: string; maxBytes?: number },
+  extra: { accept: string; maxBytes?: number; html?: boolean },
 ): Promise<{ text: string; url: string } | { error: SourceError }> {
   try {
     const dataDir = opts.dataDir ?? getConfig().dataDir;
@@ -57,8 +58,9 @@ export async function fetchSourceText(
     }
     const res = await politeFetch(url, { ...opts, accept: extra.accept, maxBytes: extra.maxBytes ?? opts.maxBytes });
     if (res.status < 200 || res.status >= 300) return { error: { source, message: `${url}: HTTP ${res.status}` } };
-    await writeJsonAtomic(path, { url: res.url || url, fetchedAt: now(), status: res.status, body: res.body } satisfies TextCacheEntry);
-    return { text: res.body, url: res.url || url };
+    const body = extra.html ? decodeBody(res.bytes, res.contentType) : res.body;
+    await writeJsonAtomic(path, { url: res.url || url, fetchedAt: now(), status: res.status, body } satisfies TextCacheEntry);
+    return { text: body, url: res.url || url };
   } catch (e) {
     return { error: { source, message: errorMessage(e) } };
   }
