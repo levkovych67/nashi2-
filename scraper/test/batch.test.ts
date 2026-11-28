@@ -62,6 +62,7 @@ describe("submitBatch", () => {
         artistIds: ["a1", "a2"],
         bundleHashes: { a1: bundleHash(bundles[0]!), a2: bundleHash(bundles[1]!) },
         model: "claude-opus-5-5",
+        effort: "medium",
         promptVersion: PROMPT_VERSION,
         status: "in_progress",
       },
@@ -100,6 +101,21 @@ describe("submitBatch", () => {
     expect((await readState("a1", dir))?.synthesize).toBeUndefined();
     client.createImpl = null;
     expect(await submitBatch(bundles, cfg, client)).toEqual(["msgbatch_1"]);
+  });
+
+  it("a 5xx on create is not proof that nothing was created: the record stays and is reconciled", async () => {
+    const bundles = await seed(["a1"]);
+    const client = new FakeClaude();
+    client.createImpl = async (params) => {
+      client.addBatch(params.requests.length);
+      throw new Anthropic.InternalServerError(500, { type: "error", error: { type: "api_error", message: "Internal server error" } }, "Internal server error", new Headers());
+    };
+    await expect(submitBatch(bundles, cfg, client)).rejects.toBeInstanceOf(Anthropic.InternalServerError);
+    expect(await readBatches(dir)).toMatchObject([{ batchId: null, status: "submitting" }]);
+    client.createImpl = null;
+    expect(await submitBatch(bundles, cfg, client)).toEqual([]);
+    expect(client.created).toHaveLength(1);
+    expect(await readBatches(dir)).toMatchObject([{ batchId: "msgbatch_1", status: "in_progress" }]);
   });
 
   it("a lost response on create (network) is reconciled from the batch list on the next run, not resubmitted", async () => {
@@ -276,6 +292,117 @@ describe("collectBatches", () => {
   });
 });
 
+describe("collectBatches: versions, cost guard, lost batches, truncation, usage history", () => {
+  it("stamps a batch draft with the prompt version and model it was made with, so a changed prompt re-selects it", async () => {
+    const bundles = await seed(["a1", "a2"]);
+    const client = new FakeClaude();
+    const [id] = await submitBatch(bundles, cfg, client);
+    // the batch was submitted by an older prompt with another model
+    const recs = await readBatches(dir);
+    recs[0]!.promptVersion = "2026-01-01.1";
+    recs[0]!.model = "claude-opus-5";
+    await writeJsonAtomic(batchesPath(dir), recs);
+    client.end(id!, [succeeded("a1", okMessage(validDraft("old"))), errored("a2")]);
+    await collectBatches(cfg, client);
+    expect(await readDraft(dir, "a1")).toMatchObject({ promptVersion: "2026-01-01.1", mode: "batch" });
+    expect((await readState("a1", dir))?.synthesize).toMatchObject({ status: "done", promptVersion: "2026-01-01.1", model: "claude-opus-5" });
+    // the direct retry ran now, with the current prompt and model
+    expect(client.direct[0]!.params.model).toBe("claude-opus-5-5");
+    expect(await readDraft(dir, "a2")).toMatchObject({ promptVersion: PROMPT_VERSION, mode: "direct" });
+    expect((await readState("a2", dir))?.synthesize).toMatchObject({ status: "done", promptVersion: PROMPT_VERSION, model: "claude-opus-5-5" });
+    expect((await selectForSynthesis(cfg, {})).ids).toEqual(["a1"]);
+  });
+
+  it("holds direct retries above SCRAPER_CONFIRM_USD without --yes, keeping the successes", async () => {
+    const bundles = await seed(["a1", "a2", "a3"]);
+    const client = new FakeClaude();
+    const [id] = await submitBatch(bundles, cfg, client);
+    client.end(id!, [succeeded("a1", okMessage(validDraft("a1"))), errored("a2"), expired("a3")]);
+    const lines: string[] = [];
+    const tight = { ...cfg, confirmUsd: 0.0001 };
+    const s = await collectBatches(tight, client, { log: (m) => lines.push(m) });
+    expect(s).toMatchObject({ done: 1, retried: 0, retriesHeld: 2, batchesCollected: 0 });
+    expect(client.direct).toHaveLength(0);
+    expect(lines.join("\n")).toMatch(/--yes/);
+    expect((await readState("a1", dir))?.synthesize?.status).toBe("done");
+    expect((await readState("a2", dir))?.synthesize?.status).toBe("PENDING");
+    expect((await readBatches(dir))[0]!.status).toBe("ended");
+    // --wait does not spin on a held batch, and nothing is resubmitted
+    const sleeps: number[] = [];
+    const r = await runSynthesize(tight, { mode: "batch", wait: true }, { client: () => client, sleep: async (ms) => void sleeps.push(ms) });
+    expect(sleeps).toEqual([]);
+    expect(r).toMatchObject({ retriesHeld: 2, pendingBatches: 1, submitted: [] });
+    // with --yes the retries run and the batch is collected
+    const y = await collectBatches(tight, client, { yes: true });
+    expect(y).toMatchObject({ done: 2, retried: 2, retriesHeld: 0, batchesCollected: 1 });
+    expect(client.direct).toHaveLength(2);
+    expect((await readBatches(dir))[0]!.status).toBe("collected");
+  });
+
+  it("a batch the API no longer knows (404) is marked lost and its artists are selected again, without stopping the run", async () => {
+    await seed(["a1", "a2"]);
+    const client = new FakeClaude();
+    await writeJsonAtomic(batchesPath(dir), [
+      { batchId: "msgbatch_gone", createdAt: "2026-11-01T00:00:00.000Z", artistIds: ["a1"], bundleHashes: { a1: "h" }, model: "claude-opus-5-5", effort: "medium", promptVersion: PROMPT_VERSION, status: "in_progress" },
+    ]);
+    const s1 = (await readState("a1", dir))!;
+    s1.synthesize = { at: "2026-11-01T00:00:00.000Z", bundleHash: "h", promptVersion: PROMPT_VERSION, model: "claude-opus-5-5", batchId: "msgbatch_gone", status: "PENDING" };
+    await writeState(s1, dir);
+    const lines: string[] = [];
+    const s = await collectBatches(cfg, client, { log: (m) => lines.push(m) });
+    expect(s).toMatchObject({ lostBatches: 1, pendingBatches: 0 });
+    expect((await readBatches(dir))[0]!.status).toBe("lost");
+    expect((await readState("a1", dir))?.synthesize).toMatchObject({ status: "LOST", needsReview: false });
+    expect(lines.join("\n")).toMatch(/не знайдено/);
+    expect(lines.join("\n")).not.toMatch(/MODEL/);
+    expect((await selectForSynthesis(cfg, {})).ids).toEqual(["a1", "a2"]);
+  });
+
+  it("a batch whose results are gone (404) is marked lost too", async () => {
+    const bundles = await seed(["a1"]);
+    const client = new FakeClaude();
+    const [id] = await submitBatch(bundles, cfg, client);
+    client.end(id!, []);
+    client.messages.batches.results = async (bid: string) => {
+      throw new Anthropic.NotFoundError(404, { type: "error", error: { type: "not_found_error", message: "gone" } }, `batch ${bid} results gone`, new Headers());
+    };
+    expect(await collectBatches(cfg, client)).toMatchObject({ lostBatches: 1 });
+    expect((await readState("a1", dir))?.synthesize?.status).toBe("LOST");
+  });
+
+  it("retries a truncated answer with effort one level lower (never below low) and records the effort", async () => {
+    const bundles = await seed(["a1"]);
+    const client = new FakeClaude();
+    const [id] = await submitBatch(bundles, { ...cfg, effort: "high" }, client);
+    client.end(id!, [succeeded("a1", fakeMessage({ stop_reason: "max_tokens", text: "{" }))]);
+    const lines: string[] = [];
+    await collectBatches({ ...cfg, effort: "high" }, client, { log: (m) => lines.push(m) });
+    expect(client.direct[0]!.params.output_config?.effort).toBe("medium");
+    expect(await readDraft(dir, "a1")).toMatchObject({ effort: "medium", mode: "direct" });
+    expect(lines.join("\n")).toMatch(/effort medium/);
+
+    const b2 = await seed(["b1"]);
+    const [id2] = await submitBatch(b2, { ...cfg, effort: "low" }, client);
+    client.end(id2!, [succeeded("b1", fakeMessage({ stop_reason: "max_tokens", text: "{" }))]);
+    await collectBatches({ ...cfg, effort: "low" }, client);
+    expect(client.direct[1]!.params.output_config?.effort).toBe("low");
+  });
+
+  it("keeps the usage of earlier syntheses instead of overwriting it", async () => {
+    await seed(["a1"]);
+    const client = new FakeClaude();
+    await runSynthesize(cfg, { mode: "direct" }, { client: () => client });
+    const st = (await readState("a1", dir))!;
+    st.synthesize!.promptVersion = "2026-01-01.1";
+    await writeState(st, dir);
+    await runSynthesize(cfg, { mode: "batch" }, { client: () => client }); // submit: PENDING keeps the history
+    expect((await readState("a1", dir))?.synthesize?.usage).toHaveLength(1);
+    client.end("msgbatch_1", [succeeded("a1", okMessage())]);
+    await runSynthesize(cfg, { mode: "batch" }, { client: () => client });
+    expect((await readState("a1", dir))?.synthesize?.usage?.map((u) => u.mode)).toEqual(["direct", "batch"]);
+  });
+});
+
 describe("selection and runSynthesize", () => {
   it("selects artists whose bundle, prompt version or model changed, and skips pending ones", async () => {
     await seed(["a1", "a2", "a3", "a4"]);
@@ -378,11 +505,26 @@ describe("selection and runSynthesize", () => {
 });
 
 describe("CLI", () => {
-  it("synthesize --dry-run prints an estimate without credentials", async () => {
-    await seed(["a1"]);
+  const cli = (...args: string[]) => {
     const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("ANTHROPIC_") && !k.startsWith("CLAUDE_") && !k.startsWith("SCRAPER_")));
     Object.assign(env, { SCRAPER_DATA_DIR: dir, ANTHROPIC_API_KEY: "", ANTHROPIC_CONFIG_DIR: join(dir, "no-anthropic-config") });
-    const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", join(import.meta.dirname, "..", "src", "cli.ts"), "synthesize", "--dry-run"], { env, encoding: "utf8" });
+    return spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", join(import.meta.dirname, "..", "src", "cli.ts"), ...args], { env, encoding: "utf8" });
+  };
+
+  it("a second concurrent run stops with a clear message before doing anything", async () => {
+    await seed(["a1"]);
+    await writeJsonAtomic(join(dir, ".lock"), { pid: process.pid, startedAt: new Date().toISOString(), command: "collect" });
+    for (const args of [["synthesize", "--mode", "direct", "--yes"], ["collect"]]) {
+      const r = cli(...args);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/Інший запуск скрейпера вже працює/);
+    }
+    expect((await readState("a1", dir))?.synthesize).toBeUndefined();
+  });
+
+  it("synthesize --dry-run prints an estimate without credentials", async () => {
+    await seed(["a1"]);
+    const r = cli("synthesize", "--dry-run");
     expect(r.stderr).toBe("");
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/Оцінка/);

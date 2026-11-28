@@ -3,12 +3,12 @@ import type { MessageBatch, MessageBatchIndividualResponse, MessageBatchResult }
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { bundleHash, bundlePath } from "../collect/collect.ts";
-import type { Config } from "../config.ts";
+import { EFFORTS, type Config, type Effort } from "../config.ts";
 import type { ArtistBundle } from "../sources/types.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { emptyState, readState, writeState } from "../store/state.ts";
 import { classifyError, type ClaudeClient } from "./client.ts";
-import type { CallUsage } from "./cost.ts";
+import { estimateCost, type CallUsage } from "./cost.ts";
 import { interpretMessage, synthesizeDirect, type DraftResult } from "./direct.ts";
 import { recordOutcome } from "./drafts.ts";
 import { PROMPT_VERSION, requestParams } from "./prompt.ts";
@@ -22,7 +22,8 @@ const CUSTOM_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 
 /**
  * One line of `batches.json`. `submitting` (with `batchId: null`) is written before `batches.create`, so a reply lost to
- * a crash or the network is found again by `reconcileSubmitting` instead of paying for a second batch.
+ * a crash or the network is found again by `reconcileSubmitting` instead of paying for a second batch. `lost` is a
+ * batch the API no longer knows (404); its artists are selected again.
  */
 export interface BatchRecord {
   batchId: string | null;
@@ -31,8 +32,10 @@ export interface BatchRecord {
   /** Hash of each bundle as it was sent. */
   bundleHashes: Record<string, string>;
   model: string;
+  /** Effort the requests were sent with (missing in records written before this field). */
+  effort?: Effort;
   promptVersion: string;
-  status: "submitting" | MessageBatch["processing_status"] | "collected";
+  status: "submitting" | MessageBatch["processing_status"] | "collected" | "lost";
 }
 
 export type SynthConfig = Pick<Config, "model" | "effort" | "dataDir">;
@@ -56,9 +59,14 @@ async function writeBatches(dataDir: string, records: BatchRecord[]): Promise<vo
   await writeJsonAtomic(batchesPath(dataDir), records);
 }
 
-/** Artists in a batch that has not been collected yet (including one whose create is unconfirmed). */
+/** Not collected and not lost: its artists must not be submitted again. */
+export function isOpen(r: BatchRecord): boolean {
+  return r.status !== "collected" && r.status !== "lost";
+}
+
+/** Artists in an open batch (including one whose create is unconfirmed). */
 export async function pendingArtistIds(dataDir: string): Promise<Set<string>> {
-  return new Set((await readBatches(dataDir)).filter((r) => r.status !== "collected").flatMap((r) => r.artistIds));
+  return new Set((await readBatches(dataDir)).filter(isOpen).flatMap((r) => r.artistIds));
 }
 
 export async function loadBundle(dataDir: string, id: string): Promise<ArtistBundle> {
@@ -68,7 +76,15 @@ export async function loadBundle(dataDir: string, id: string): Promise<ArtistBun
 async function markPending(dataDir: string, rec: BatchRecord, slugs: Map<string, string> = new Map()): Promise<void> {
   for (const id of rec.artistIds) {
     const state = (await readState(id, dataDir)) ?? emptyState(id, slugs.get(id) ?? "");
-    state.synthesize = { at: rec.createdAt, bundleHash: rec.bundleHashes[id] ?? "", promptVersion: rec.promptVersion, model: rec.model, batchId: rec.batchId!, status: "PENDING" };
+    state.synthesize = {
+      at: rec.createdAt,
+      bundleHash: rec.bundleHashes[id] ?? "",
+      promptVersion: rec.promptVersion,
+      model: rec.model,
+      batchId: rec.batchId!,
+      status: "PENDING",
+      ...(state.synthesize?.usage ? { usage: state.synthesize.usage } : {}),
+    };
     await writeState(state, dataDir);
   }
 }
@@ -123,13 +139,13 @@ export interface SubmitOptions {
 
 /**
  * Submits Message Batches (≤ 1000 requests each, `custom_id` = artist id) and returns their ids. Artists already in an
- * uncollected batch are skipped. `batches.json` and the artists' `PENDING` state are written before returning.
+ * open batch are skipped. `batches.json` and the artists' `PENDING` state are written before returning.
  */
 export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, client: ClaudeClient, opts: SubmitOptions = {}): Promise<string[]> {
   const { chunkSize = MAX_BATCH_REQUESTS, log = () => {} } = opts;
   await reconcileSubmitting(cfg.dataDir, client, log);
   const records = await readBatches(cfg.dataDir);
-  const pending = new Set(records.filter((r) => r.status !== "collected").flatMap((r) => r.artistIds));
+  const pending = new Set(records.filter(isOpen).flatMap((r) => r.artistIds));
   const seen = new Set<string>();
   const todo = bundles.filter((b) => !pending.has(b.artist.id) && !seen.has(b.artist.id) && seen.add(b.artist.id));
   const bad = todo.find((b) => !CUSTOM_ID.test(b.artist.id));
@@ -145,6 +161,7 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
       artistIds: chunk.map((b) => b.artist.id),
       bundleHashes: Object.fromEntries(chunk.map((b) => [b.artist.id, bundleHash(b)])),
       model: cfg.model,
+      effort: cfg.effort,
       promptVersion: PROMPT_VERSION,
       status: "submitting",
     };
@@ -155,11 +172,12 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
       // no SDK retries: a retried create whose first reply was lost would start a second, paid batch
       batch = await client.messages.batches.create({ requests }, { maxRetries: 0 });
     } catch (e) {
-      if (e instanceof Anthropic.APIError && e.status !== undefined) {
-        // the API answered with an error, so nothing was created
+      if (e instanceof Anthropic.APIError && e.status !== undefined && e.status < 500) {
+        // a 4xx answer means the API created nothing
         records.splice(records.indexOf(rec), 1);
         await writeBatches(cfg.dataDir, records);
       } else {
+        // network trouble or a 5xx: the batch may exist all the same
         log(`Не вдалося підтвердити створення batch: наступний запуск перевірить список batch в API і не подасть цих митців удруге.`);
       }
       throw e;
@@ -179,37 +197,57 @@ export interface CollectBatchesSummary {
   done: number;
   failed: number;
   retried: number;
+  /** Artists whose direct retry waits for `--yes` (estimate above `confirmUsd`). */
+  retriesHeld: number;
+  /** Batches the API no longer knows (404). */
+  lostBatches: number;
   pendingBatches: number;
 }
 
-interface CollectOptions {
+export interface CollectOptions {
   log?: Log;
+  /** Allow direct retries whose estimate is above `confirmUsd`. */
+  yes?: boolean;
 }
 
-/** Retries a failed batch request once with a direct request, then records the outcome. */
-async function settleArtist(
-  cfg: SynthConfig,
-  client: ClaudeClient,
-  rec: BatchRecord & { batchId: string },
-  id: string,
-  result: MessageBatchResult | undefined,
-  summary: CollectBatchesSummary,
-  log: Log,
-): Promise<void> {
-  const state = await readState(id, cfg.dataDir);
-  const artist = { id, slug: state?.slug ?? "" };
-  const at = new Date().toISOString();
-  const common = { artist, requestedModel: rec.model, batchId: rec.batchId, at };
-  const usage: CallUsage[] = [];
-  let first: { status: string; detail?: string };
+export type CollectConfig = SynthConfig & Pick<Config, "confirmUsd">;
 
+function lowerEffort(e: Effort): Effort {
+  return EFFORTS[Math.max(0, EFFORTS.indexOf(e) - 1)]!;
+}
+
+type OpenRecord = BatchRecord & { batchId: string };
+
+/** A batch failure that gets one direct retry. */
+interface Retry {
+  id: string;
+  first: { status: string; detail?: string };
+  usage: CallUsage[];
+  bundle: ArtistBundle;
+}
+
+/** Settles what costs nothing more: successes, cancellations, missing bundles. Returns the artists that need a retry. */
+async function settleFree(cfg: CollectConfig, rec: OpenRecord, id: string, result: MessageBatchResult | undefined, summary: CollectBatchesSummary): Promise<Retry | null> {
+  const state = await readState(id, cfg.dataDir);
+  const common = {
+    artist: { id, slug: state?.slug ?? "" },
+    requestedModel: rec.model,
+    promptVersion: rec.promptVersion,
+    effort: rec.effort ?? null,
+    batchId: rec.batchId,
+    bundleHash: rec.bundleHashes[id] ?? "",
+    mode: "batch" as const,
+    at: new Date().toISOString(),
+  };
+  const usage: CallUsage[] = [];
+  let first: Retry["first"];
   if (result?.type === "succeeded") {
-    const r = interpretMessage(result.message, "batch");
-    if (r.usage) usage.push(r.usage);
+    const r = interpretMessage(result.message, "batch", rec.model);
+    usage.push(...r.usage);
     if (r.status === "OK") {
-      await recordOutcome(cfg.dataDir, { ...common, status: "OK", draft: r.draft, servedBy: r.model, bundleHash: rec.bundleHashes[id] ?? "", mode: "batch", usage });
+      await recordOutcome(cfg.dataDir, { ...common, status: "OK", draft: r.draft, servedBy: r.model, usage });
       summary.done++;
-      return;
+      return null;
     }
     first = { status: r.status, detail: r.detail };
   } else if (result?.type === "errored") {
@@ -218,63 +256,108 @@ async function settleArtist(
     first = { status: "EXPIRED" };
   } else if (result?.type === "canceled") {
     // somebody cancelled the batch on purpose: no paid retry; the artist is selected again on the next run
-    await recordOutcome(cfg.dataDir, { ...common, status: "CANCELED", error: "batch: CANCELED", bundleHash: rec.bundleHashes[id] ?? "", mode: "batch", usage });
+    await recordOutcome(cfg.dataDir, { ...common, status: "CANCELED", error: "batch: CANCELED", usage });
     summary.failed++;
-    return;
+    return null;
   } else {
     first = { status: "MISSING", detail: "немає результату в batch" };
   }
-
-  const firstText = `batch: ${first.status}${first.detail ? ` (${first.detail})` : ""}`;
-  let bundle: ArtistBundle;
   try {
-    bundle = await loadBundle(cfg.dataDir, id);
+    return { id, first, usage, bundle: await loadBundle(cfg.dataDir, id) };
   } catch {
-    await recordOutcome(cfg.dataDir, { ...common, status: first.status, error: `${firstText}; пакет не знайдено`, bundleHash: rec.bundleHashes[id] ?? "", mode: "batch", usage });
+    await recordOutcome(cfg.dataDir, { ...common, status: first.status, error: `${describe(first)}; пакет не знайдено`, usage });
     summary.failed++;
-    return;
-  }
-  summary.retried++;
-  log(`  ${id}: ${firstText} — повтор прямим запитом`);
-  const sent = { bundleHash: bundleHash(bundle), mode: "direct" as const };
-  let retry: DraftResult;
-  try {
-    retry = await synthesizeDirect(bundle, cfg, client);
-  } catch (e) {
-    if (classifyError(e) !== "rejected") throw e; // stop; the batch is not marked collected, so the next run resumes here
-    await recordOutcome(cfg.dataDir, { ...common, ...sent, status: "ERRORED", error: `${firstText}; direct: ERRORED (${e instanceof Error ? e.message : String(e)})`, usage });
-    summary.failed++;
-    return;
-  }
-  if (retry.usage) usage.push(retry.usage);
-  if (retry.status === "OK") {
-    await recordOutcome(cfg.dataDir, { ...common, ...sent, status: "OK", draft: retry.draft, servedBy: retry.model, usage });
-    summary.done++;
-  } else {
-    await recordOutcome(cfg.dataDir, { ...common, ...sent, status: retry.status, error: `${firstText}; direct: ${retry.status}${retry.detail ? ` (${retry.detail})` : ""}`, usage });
-    summary.failed++;
-    log(`  ${id}: повтор теж невдалий (${retry.status}) — потребує перевірки`);
+    return null;
   }
 }
 
+const describe = (first: Retry["first"]) => `batch: ${first.status}${first.detail ? ` (${first.detail})` : ""}`;
+
+/**
+ * One direct retry with the current prompt and model; a truncated answer is retried with effort one level lower
+ * (never below `low`). The outcome is stamped with what was actually sent.
+ */
+async function retryDirect(cfg: CollectConfig, client: ClaudeClient, rec: OpenRecord, retry: Retry, summary: CollectBatchesSummary, log: Log): Promise<void> {
+  const { id, first, bundle } = retry;
+  const effort = first.status === "TRUNCATED" ? lowerEffort(rec.effort ?? cfg.effort) : cfg.effort;
+  const firstText = describe(first);
+  summary.retried++;
+  log(`  ${id}: ${firstText} — повтор прямим запитом${first.status === "TRUNCATED" ? ` з effort ${effort}` : ""}`);
+  const common = {
+    artist: { id, slug: bundle.artist.slug },
+    requestedModel: cfg.model,
+    promptVersion: PROMPT_VERSION,
+    effort,
+    batchId: rec.batchId,
+    bundleHash: bundleHash(bundle),
+    mode: "direct" as const,
+    at: new Date().toISOString(),
+  };
+  const usage = [...retry.usage];
+  let r: DraftResult;
+  try {
+    r = await synthesizeDirect(bundle, { ...cfg, effort }, client);
+  } catch (e) {
+    if (classifyError(e) !== "rejected") throw e; // stop; the batch is not marked collected, so the next run resumes here
+    await recordOutcome(cfg.dataDir, { ...common, status: "ERRORED", error: `${firstText}; direct: ERRORED (${e instanceof Error ? e.message : String(e)})`, usage });
+    summary.failed++;
+    return;
+  }
+  usage.push(...r.usage);
+  if (r.status === "OK") {
+    await recordOutcome(cfg.dataDir, { ...common, status: "OK", draft: r.draft, servedBy: r.model, usage });
+    summary.done++;
+  } else {
+    await recordOutcome(cfg.dataDir, { ...common, status: r.status, error: `${firstText}; direct: ${r.status}${r.detail ? ` (${r.detail})` : ""}`, usage });
+    summary.failed++;
+    log(`  ${id}: повтор теж невдалий (${r.status}) — потребує перевірки`);
+  }
+}
+
+/** The API no longer knows the batch: mark it lost and let its waiting artists be selected again. */
+async function markLost(cfg: CollectConfig, records: BatchRecord[], rec: OpenRecord, summary: CollectBatchesSummary, log: Log): Promise<void> {
+  rec.status = "lost";
+  await writeBatches(cfg.dataDir, records);
+  for (const id of rec.artistIds) {
+    const state = await readState(id, cfg.dataDir);
+    if (state?.synthesize?.batchId !== rec.batchId || state.synthesize.status !== "PENDING") continue;
+    state.synthesize = { ...state.synthesize, status: "LOST", needsReview: false };
+    await writeState(state, cfg.dataDir);
+  }
+  summary.lostBatches++;
+  log(`Увага: batch ${rec.batchId} не знайдено в API (404). Його митців (${rec.artistIds.length}) буде подано знову наступним запуском.`);
+}
+
+const isNotFound = (e: unknown) => e instanceof Anthropic.NotFoundError;
+
 /**
  * Polls unfinished batches and collects ended ones: results are matched by `custom_id`, valid drafts go to
- * `drafts/<id>.json`, failures get one direct retry. A batch is marked `collected` only when every artist is settled,
- * so an interrupted collect resumes without redoing (and paying for) artists already settled.
+ * `drafts/<id>.json`, failures get one direct retry — unless the retries' estimate is above `confirmUsd` and `yes` is
+ * not set; then only the successes are settled and the batch stays `ended` for a later run. A batch is marked `collected`
+ * only when every artist is settled, so an interrupted collect resumes without redoing (and paying for) settled ones.
  */
-export async function collectBatches(cfg: SynthConfig, client: ClaudeClient, opts: CollectOptions = {}): Promise<CollectBatchesSummary> {
+export async function collectBatches(cfg: CollectConfig, client: ClaudeClient, opts: CollectOptions = {}): Promise<CollectBatchesSummary> {
   const log = opts.log ?? (() => {});
-  const summary: CollectBatchesSummary = { batchesCollected: 0, done: 0, failed: 0, retried: 0, pendingBatches: 0 };
+  const summary: CollectBatchesSummary = { batchesCollected: 0, done: 0, failed: 0, retried: 0, retriesHeld: 0, lostBatches: 0, pendingBatches: 0 };
   await reconcileSubmitting(cfg.dataDir, client, log);
   const records = await readBatches(cfg.dataDir);
-  for (const rec of records) {
-    if (rec.status === "collected") continue;
-    if (rec.batchId === null) {
+  let retryUsd = 0; // retries approved in this call, against `confirmUsd`
+  for (const r of records) {
+    if (!isOpen(r)) continue;
+    if (r.batchId === null) {
       summary.pendingBatches++;
       continue;
     }
+    const rec = r as OpenRecord;
     if (rec.status !== "ended") {
-      const b = await client.messages.batches.retrieve(rec.batchId);
+      let b: MessageBatch;
+      try {
+        b = await client.messages.batches.retrieve(rec.batchId);
+      } catch (e) {
+        if (!isNotFound(e)) throw e;
+        await markLost(cfg, records, rec, summary, log);
+        continue;
+      }
       if (b.processing_status !== rec.status) {
         rec.status = b.processing_status;
         await writeBatches(cfg.dataDir, records);
@@ -285,18 +368,38 @@ export async function collectBatches(cfg: SynthConfig, client: ClaudeClient, opt
         continue;
       }
     }
-    const withId = rec as BatchRecord & { batchId: string };
     // read every result first: retries take minutes and must not hold the results stream open
     const expected = new Set(rec.artistIds);
     const results = new Map<string, MessageBatchIndividualResponse["result"]>();
-    for await (const r of await client.messages.batches.results(withId.batchId)) {
-      if (expected.has(r.custom_id) && !results.has(r.custom_id)) results.set(r.custom_id, r.result);
+    try {
+      for await (const x of await client.messages.batches.results(rec.batchId)) {
+        if (expected.has(x.custom_id) && !results.has(x.custom_id)) results.set(x.custom_id, x.result);
+      }
+    } catch (e) {
+      if (!isNotFound(e)) throw e;
+      await markLost(cfg, records, rec, summary, log);
+      continue;
     }
     log(`Batch ${rec.batchId}: збираю результати (${results.size} з ${rec.artistIds.length}).`);
+
+    const retries: Retry[] = [];
     for (const id of rec.artistIds) {
       const s = (await readState(id, cfg.dataDir))?.synthesize;
       if (s?.batchId === rec.batchId && s.status !== "PENDING") continue; // settled by an earlier, interrupted collect
-      await settleArtist(cfg, client, withId, id, results.get(id), summary, log);
+      const retry = await settleFree(cfg, rec, id, results.get(id), summary);
+      if (retry) retries.push(retry);
+    }
+    if (retries.length > 0) {
+      const cost = retries.reduce((sum, x) => sum + estimateCost([x.bundle], cfg, "direct").usd, 0);
+      if (retryUsd + cost > cfg.confirmUsd && !opts.yes) {
+        summary.retriesHeld += retries.length;
+        log(
+          `Batch ${rec.batchId}: повтор прямим запитом для ${retries.length} митців коштуватиме ≈ $${cost.toFixed(2)} — більше за SCRAPER_CONFIRM_USD ($${cfg.confirmUsd.toFixed(2)}). Успішні результати збережено; щоб повторити решту, запустіть synthesize з --yes.`,
+        );
+        continue; // stays `ended`: the next run settles the rest
+      }
+      retryUsd += cost;
+      for (const retry of retries) await retryDirect(cfg, client, rec, retry, summary, log);
     }
     rec.status = "collected";
     await writeBatches(cfg.dataDir, records);

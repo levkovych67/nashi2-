@@ -3,8 +3,9 @@ import type { ArtistBundle } from "../sources/types.ts";
 import { systemPrompt, userMessage } from "./prompt.ts";
 import { profileDraftFormat } from "./schema.ts";
 
-/** Rough rule for mixed Ukrainian/English text. */
-export const CHARS_PER_TOKEN = 3.5;
+/** Rough tokenizer rules: Cyrillic packs fewer characters into a token than Latin text, markup and numbers. */
+export const CYRILLIC_CHARS_PER_TOKEN = 2.2;
+export const OTHER_CHARS_PER_TOKEN = 3.5;
 /** Output per artist including adaptive thinking, from the plan's estimate. */
 export const OUTPUT_TOKENS_PER_ARTIST = 6000;
 /** Message Batches cost half the price. */
@@ -46,11 +47,23 @@ export interface CostEstimate {
   usd: number;
 }
 
-/** Characters/3.5 for the system prompt, the output schema and the user message; 6000 output tokens per artist; no cache discount. */
+/** Approximate token count: Cyrillic characters / 2.2 plus all other characters / 3.5. */
+export function approxTokens(text: string): number {
+  let cyrillic = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0x0400 && c <= 0x052f) cyrillic++;
+  }
+  return cyrillic / CYRILLIC_CHARS_PER_TOKEN + (text.length - cyrillic) / OTHER_CHARS_PER_TOKEN;
+}
+
+let fixedTokens: number | undefined;
+
+/** Input tokens ≈ `approxTokens` of the system prompt, the output schema and the user message; 6000 output tokens per artist; no cache discount. */
 export function estimateCost(bundles: ArtistBundle[], cfg: Pick<Config, "model">, mode: Mode): CostEstimate {
   if (bundles.length === 0) return { artists: 0, inputTokens: 0, outputTokens: 0, usd: 0 };
-  const fixed = systemPrompt().length + JSON.stringify(profileDraftFormat()).length;
-  const inputTokens = bundles.reduce((sum, b) => sum + Math.ceil((fixed + userMessage(b).length) / CHARS_PER_TOKEN), 0);
+  const fixed = (fixedTokens ??= approxTokens(systemPrompt()) + approxTokens(JSON.stringify(profileDraftFormat())));
+  const inputTokens = bundles.reduce((sum, b) => sum + Math.ceil(fixed + approxTokens(userMessage(b))), 0);
   const outputTokens = bundles.length * OUTPUT_TOKENS_PER_ARTIST;
   const p = priceOf(cfg.model);
   const usd = ((inputTokens * p.input + outputTokens * p.output) / 1e6) * (mode === "batch" ? BATCH_DISCOUNT : 1);

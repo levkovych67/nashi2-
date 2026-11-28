@@ -7,50 +7,9 @@ import { runCollect } from "./collect/collect.ts";
 import { createClaudeClient, describeClaudeError } from "./claude/client.ts";
 import { runSynthesize } from "./claude/synthesize.ts";
 import { runSync, targetsPath } from "./sync.ts";
+import { COMMANDS, parseArgs, USAGE, type CliOptions, type Command } from "./args.ts";
+import { withLock } from "./store/lock.ts";
 import { countStates } from "./store/state.ts";
-
-const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove"] as const;
-type Command = (typeof COMMANDS)[number];
-
-export interface CliOptions {
-  limit: number | null;
-  ids: string[] | null;
-  force: boolean;
-  dryRun: boolean;
-  yes: boolean;
-  mode: "batch" | "direct";
-  wait: boolean;
-}
-
-const USAGE = `Використання: node src/cli.ts <команда> [--limit N] [--ids a,b] [--force] [--dry-run] [--yes] [--mode batch|direct] [--wait]
-Команди: ${COMMANDS.join(", ")}`;
-
-export function parseArgs(argv: string[]): { command: string | undefined; options: CliOptions } {
-  const options: CliOptions = { limit: null, ids: null, force: false, dryRun: false, yes: false, mode: "batch", wait: false };
-  let command: string | undefined;
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]!;
-    if (arg === "--limit") {
-      const n = Number(argv[++i]);
-      if (!Number.isInteger(n) || n < 1) throw new Error("--limit має бути цілим числом, більшим за 0");
-      options.limit = n;
-    } else if (arg === "--ids") {
-      options.ids = (argv[++i] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    } else if (arg === "--force") options.force = true;
-    else if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--yes") options.yes = true;
-    else if (arg === "--wait") options.wait = true;
-    else if (arg === "--mode") {
-      const mode = argv[++i];
-      if (mode !== "batch" && mode !== "direct") throw new Error("--mode має бути batch або direct");
-      options.mode = mode;
-    }
-    else if (arg.startsWith("--")) throw new Error(`Невідомий параметр ${arg}`);
-    else if (!command) command = arg;
-    else throw new Error(`Зайвий аргумент ${arg}`);
-  }
-  return { command, options };
-}
 
 async function status(): Promise<void> {
   const config = getConfig();
@@ -79,23 +38,25 @@ async function sync(): Promise<void> {
 
 async function collectCommand(options: CliOptions): Promise<void> {
   const config = getConfig();
-  let targets: EnrichmentTarget[];
-  try {
-    targets = JSON.parse(await readFile(targetsPath(config.dataDir), "utf8")) as EnrichmentTarget[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Немає targets.json: спочатку виконайте `sync`");
-    throw e;
-  }
-  const s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, log: info });
-  info(`Зібрано: ${s.processed}`);
-  info(`Пропущено: пакет ще свіжий: ${s.skipped}`);
-  if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);
-  info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
+  await withLock(config.dataDir, "collect", async () => {
+    let targets: EnrichmentTarget[];
+    try {
+      targets = JSON.parse(await readFile(targetsPath(config.dataDir), "utf8")) as EnrichmentTarget[];
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Немає targets.json: спочатку виконайте `sync`");
+      throw e;
+    }
+    const s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, log: info });
+    info(`Зібрано: ${s.processed}`);
+    info(`Пропущено: пакет ще свіжий: ${s.skipped}`);
+    if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);
+    info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
+  });
 }
 
 async function synthesizeCommand(options: CliOptions): Promise<void> {
   const config = getConfig();
-  try {
+  const run = async () => {
     const s = await runSynthesize(
       config,
       { mode: options.mode, limit: options.limit, ids: options.ids, force: options.force, dryRun: options.dryRun, yes: options.yes, wait: options.wait, log: info },
@@ -105,7 +66,12 @@ async function synthesizeCommand(options: CliOptions): Promise<void> {
     if (s.submitted.length > 0) info(`Подано batch: ${s.submitted.join(", ")}`);
     info(`Чернеток складено: ${s.done}`);
     info(`Невдалих (потребують перевірки): ${s.failed}${s.retried > 0 ? `; повторів прямим запитом: ${s.retried}` : ""}`);
+    if (s.retriesHeld > 0) info(`Відкладено повторів (потрібен --yes): ${s.retriesHeld}`);
     if (s.pendingBatches > 0) info(`Незібраних batch: ${s.pendingBatches} — запустіть \`synthesize\` пізніше або з --wait`);
+  };
+  try {
+    // a dry run only reads, so it may run next to a real one
+    await (options.dryRun ? run() : withLock(config.dataDir, "synthesize", run));
   } catch (e) {
     throw new Error(describeClaudeError(e));
   }

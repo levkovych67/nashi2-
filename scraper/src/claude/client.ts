@@ -63,7 +63,7 @@ export function classifyError(e: unknown): "fatal" | "rejected" | "transient" {
 export function describeClaudeError(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError) return "Claude API не прийняв ключ (401). Перевірте ANTHROPIC_API_KEY або профіль `ant auth login`.";
   if (e instanceof Anthropic.PermissionDeniedError) return "Ключ Claude API не має доступу до цієї дії (403).";
-  if (e instanceof Anthropic.NotFoundError) return "Claude API не знайшов модель або ресурс (404). Перевірте CLAUDE_MODEL.";
+  if (e instanceof Anthropic.NotFoundError) return "Claude API не знайшов модель або ресурс (404). Перевірте SCRAPER_CLAUDE_MODEL.";
   if (e instanceof Anthropic.APIConnectionError) return `Немає з'єднання з Claude API (${e.message}). Наступний запуск продовжить з того самого місця.`;
   if (e instanceof Anthropic.RateLimitError) return "Claude API обмежив частоту запитів (429). Наступний запуск продовжить з того самого місця.";
   if (e instanceof Anthropic.APIError) return `Помилка Claude API${e.status ? ` (${e.status})` : ""}: ${e.message}. Наступний запуск продовжить з того самого місця.`;

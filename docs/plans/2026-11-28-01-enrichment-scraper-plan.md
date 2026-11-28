@@ -28,7 +28,7 @@
 | 5–7 | Ліміт 20 | Окремо для кожного типу: біографічні джерела, фото, роботи, музика (плеєри), відео, проєкти, продукти, посилання — кожного ≤ 20. «20 емпетрифарів» трактуємо як 20 музичних матеріалів. Їх показуємо офіційними плеєрами, бо MP3 чужих записів зберігати не можна. |
 | 8–9 | Запуск | Вручну (`npm run scrape -- run`) і за розкладом через launchd на Mac: щотижня нові митці, щомісяця оновлення профілів старших за 90 днів. Приклад plist у `scraper/launchd/`. |
 | 10 | Повторний запуск | Кожен етап повторюється лише тоді, коли змінився його вхід. collect — якщо кеш старший за 30 днів; synthesize — якщо змінився хеш пакета, версія промпту або модель; export — якщо хеш профілю відрізняється від того, що вже на сервері. Профіль на сервері замінюється цілком. Уже збережені фото повторно не завантажуються. |
-| 11 | Модель | `claude-opus-5-5` (`CLAUDE_MODEL`), effort `medium` (`CLAUDE_EFFORT`). |
+| 11 | Модель | `claude-opus-5-5` (`SCRAPER_CLAUDE_MODEL`), effort `medium` (`SCRAPER_CLAUDE_EFFORT`). |
 | 12 | Роль Claude | Перевіряє, що кожне джерело про того самого митця; пише біографію з посиланнями на документи; відбирає й упорядковує до 20 кандидатів кожного типу; формує проєкти й продукти з тексту джерел; пише підписи до фото; позначає «потребує перевірки». |
 | 13 | Мова | Українська (D-03). |
 | 14 | Ручне погодження | Ні, як для імпорту (D-53). Але профілі з `needsReview` не експортуються, доки їх не переглянуть: `report` показує список, `export --include-flagged` експортує їх. На сайті біографія позначена як складена ШІ, з джерелами. |
@@ -77,7 +77,7 @@
 scraper/
   package.json            — workspace "scraper": scripts scrape, test, typecheck
   tsconfig.json           — noEmit, allowImportingTsExtensions, erasableSyntaxOnly, strict
-  .env.example            — ANTHROPIC_API_KEY, NASHI_API_BASE, NASHI_ADMIN_API_TOKEN, CLAUDE_MODEL, CLAUDE_EFFORT, SCRAPER_DATA_DIR, SCRAPER_CONFIRM_USD, DISCOGS_TOKEN
+  .env.example            — ANTHROPIC_API_KEY, NASHI_API_BASE, NASHI_ADMIN_API_TOKEN, SCRAPER_CLAUDE_MODEL, SCRAPER_CLAUDE_EFFORT, SCRAPER_DATA_DIR, SCRAPER_CONFIRM_USD, DISCOGS_TOKEN
   README.md               — запуск, етапи, розклад, вартість, що зберігається
   launchd/now.nashi.scraper.weekly.plist.example, now.nashi.scraper.monthly.plist.example
   src/
@@ -143,7 +143,7 @@ package.json (корінь)     — "scraper" у workspaces
   - `cache.test.ts` — другий виклик не йде в мережу; прострочений TTL іде.
   - `robots.test.ts` — `Disallow: /` для `*` → false; лише для іншого агента → true; немає robots.txt (404) → true.
   - `state.test.ts` — атомарний запис і читання.
-  - `config.test.ts` — значення за замовчуванням; невалідний `CLAUDE_EFFORT` → зрозуміла помилка.
+  - `config.test.ts` — значення за замовчуванням; невалідний `SCRAPER_CLAUDE_EFFORT` → зрозуміла помилка.
 - [ ] **Step 2:** FAIL → реалізація → `npm test -w scraper && npm run typecheck -w scraper` → PASS. Залежності: `@anthropic-ai/sdk` (остання), `zod` (версія, яку підтримує `@anthropic-ai/sdk/helpers/zod` — перевірити peerDependencies), dev `vitest`, `typescript`.
 - [ ] **Step 3: Commit** `feat(scraper): workspace, config, polite HTTP with cache and robots, state store`.
 

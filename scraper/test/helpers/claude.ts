@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessage, MessageCreateParamsNonStreaming as BetaCreateParams } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { BatchCreateParams, MessageBatch, MessageBatchIndividualResponse } from "@anthropic-ai/sdk/resources/messages/batches";
 import type { Message } from "@anthropic-ai/sdk/resources/messages/messages";
@@ -116,6 +117,8 @@ function batchObject(id: string, status: MessageBatch["processing_status"], tota
   };
 }
 
+const notFound = (id: string) => new Anthropic.NotFoundError(404, { type: "error", error: { type: "not_found_error", message: `batch ${id} not found` } }, `batch ${id} not found`, new Headers());
+
 /** In-memory Claude client: records every call; never touches the network. */
 export class FakeClaude implements ClaudeClient {
   calls: string[] = [];
@@ -150,13 +153,13 @@ export class FakeClaude implements ClaudeClient {
       retrieve: async (id: string): Promise<MessageBatch> => {
         this.calls.push("batches.retrieve");
         const b = this.store.get(id);
-        if (!b) throw new Error(`no batch ${id}`);
+        if (!b) throw notFound(id);
         return b.batch;
       },
       results: async (id: string): Promise<AsyncIterable<MessageBatchIndividualResponse>> => {
         this.calls.push("batches.results");
         const b = this.store.get(id);
-        if (!b) throw new Error(`no batch ${id}`);
+        if (!b) throw notFound(id);
         const items = b.results;
         return (async function* () {
           yield* items;

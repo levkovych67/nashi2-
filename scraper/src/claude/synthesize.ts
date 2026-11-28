@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { bundleHash } from "../collect/collect.ts";
 import type { Config } from "../config.ts";
 import { readState, type ArtistState } from "../store/state.ts";
-import { collectBatches, loadBundle, MAX_BATCH_REQUESTS, readBatches, submitBatch, type CollectBatchesSummary } from "./batch.ts";
+import { collectBatches, isOpen, loadBundle, MAX_BATCH_REQUESTS, readBatches, submitBatch, type CollectBatchesSummary } from "./batch.ts";
 import { classifyError, type ClaudeClient } from "./client.ts";
 import { estimateCost, type CostEstimate, type Mode } from "./cost.ts";
 import { synthesizeDirect, type DraftResult } from "./direct.ts";
@@ -47,6 +47,8 @@ export interface SynthesizeSummary {
   done: number;
   failed: number;
   retried: number;
+  /** Direct retries waiting for `--yes`. */
+  retriesHeld: number;
   /** Batches still not collected at the end. */
   pendingBatches: number;
   notFound: string[];
@@ -56,7 +58,8 @@ export interface SynthesizeSummary {
 function needsSynthesis(state: ArtistState | null, cfg: Pick<Config, "model">): boolean {
   const s = state?.synthesize;
   if (!s) return true;
-  if (s.status === "PENDING" || s.status === "CANCELED") return true; // PENDING here: its batch is no longer in batches.json
+  // PENDING here: its batch is no longer open in batches.json; LOST: the API forgot the batch; CANCELED: on purpose
+  if (s.status === "PENDING" || s.status === "CANCELED" || s.status === "LOST") return true;
   return s.bundleHash !== state?.collect?.bundleHash || s.promptVersion !== PROMPT_VERSION || s.model !== cfg.model;
 }
 
@@ -70,7 +73,7 @@ export async function selectForSynthesis(cfg: Pick<Config, "model" | "dataDir">,
     files = [];
   }
   const all = files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -".json".length)).sort();
-  const pending = new Set((await readBatches(cfg.dataDir)).filter((r) => r.status !== "collected").flatMap((r) => r.artistIds));
+  const pending = new Set((await readBatches(cfg.dataDir)).filter(isOpen).flatMap((r) => r.artistIds));
   const wanted = opts.ids ? new Set(opts.ids) : null;
   const matched = new Set<string>();
   const ids: string[] = [];
@@ -108,11 +111,17 @@ function addCollected(summary: SynthesizeSummary, c: CollectBatchesSummary): voi
   summary.done += c.done;
   summary.failed += c.failed;
   summary.retried += c.retried;
+  summary.retriesHeld = c.retriesHeld; // the latest collect knows what is still held
 }
 
-/** Uncollected batches; `createdOnly` leaves out records whose create is still unconfirmed (they never end by waiting). */
-async function openBatches(dataDir: string, createdOnly = false): Promise<number> {
-  return (await readBatches(dataDir)).filter((r) => r.status !== "collected" && (!createdOnly || r.batchId !== null)).length;
+/** Open batches (not collected, not lost). */
+async function openBatches(dataDir: string): Promise<number> {
+  return (await readBatches(dataDir)).filter(isOpen).length;
+}
+
+/** Batches the API is still processing: the only ones worth waiting for (not unconfirmed creates, not held retries). */
+async function processingBatches(dataDir: string): Promise<number> {
+  return (await readBatches(dataDir)).filter((r) => r.batchId !== null && (r.status === "in_progress" || r.status === "canceling")).length;
 }
 
 /**
@@ -125,11 +134,10 @@ export async function runSynthesize(cfg: SynthesizeConfig, opts: SynthesizeOptio
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let client: ClaudeClient | null = null;
   const api = async () => (client ??= await deps.client());
-  const summary: SynthesizeSummary = { dryRun: !!opts.dryRun, selected: 0, estimate: estimateCost([], cfg, opts.mode), submitted: [], done: 0, failed: 0, retried: 0, pendingBatches: 0, notFound: [] };
+  const summary: SynthesizeSummary = { dryRun: !!opts.dryRun, selected: 0, estimate: estimateCost([], cfg, opts.mode), submitted: [], done: 0, failed: 0, retried: 0, retriesHeld: 0, pendingBatches: 0, notFound: [] };
+  const collect = async () => addCollected(summary, await collectBatches(cfg, await api(), { log, yes: opts.yes }));
 
-  if (opts.mode === "batch" && !opts.dryRun && (await openBatches(cfg.dataDir)) > 0) {
-    addCollected(summary, await collectBatches(cfg, await api(), { log }));
-  }
+  if (opts.mode === "batch" && !opts.dryRun && (await openBatches(cfg.dataDir)) > 0) await collect();
 
   const sel = await selectForSynthesis(cfg, opts);
   summary.notFound = sel.notFound;
@@ -171,7 +179,7 @@ export async function runSynthesize(cfg: SynthesizeConfig, opts: SynthesizeOptio
           r = await synthesizeDirect(bundle, cfg, c);
         } catch (err) {
           if (classifyError(err) !== "rejected") throw err; // stop: the next run continues with the artists left
-          r = { status: "ERRORED", usage: null, model: cfg.model, detail: err instanceof Error ? err.message : String(err) };
+          r = { status: "ERRORED", usage: [], model: cfg.model, detail: err instanceof Error ? err.message : String(err) };
         }
         const ok = r.status === "OK";
         await recordOutcome(cfg.dataDir, {
@@ -181,9 +189,11 @@ export async function runSynthesize(cfg: SynthesizeConfig, opts: SynthesizeOptio
           servedBy: r.model,
           ...(ok ? {} : { error: `direct: ${r.status}${r.detail ? ` (${r.detail})` : ""}` }),
           bundleHash: bundleHash(bundle),
+          promptVersion: PROMPT_VERSION,
           requestedModel: cfg.model,
+          effort: cfg.effort,
           mode: "direct",
-          usage: r.usage ? [r.usage] : [],
+          usage: r.usage,
           at: new Date().toISOString(),
         });
         if (ok) summary.done++;
@@ -194,9 +204,9 @@ export async function runSynthesize(cfg: SynthesizeConfig, opts: SynthesizeOptio
   }
 
   if (opts.mode === "batch" && opts.wait) {
-    while ((await openBatches(cfg.dataDir, true)) > 0) {
+    while ((await processingBatches(cfg.dataDir)) > 0) {
       await sleep(POLL_MS);
-      addCollected(summary, await collectBatches(cfg, await api(), { log }));
+      await collect();
     }
   }
   summary.pendingBatches = await openBatches(cfg.dataDir);

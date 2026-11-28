@@ -41,11 +41,18 @@ describe("ProfileDraft schema", () => {
 
 describe("prompt", () => {
   it("has a fixed version and a byte-stable system prompt with no per-artist content", () => {
-    expect(PROMPT_VERSION).toBe("2026-11-28.1");
+    expect(PROMPT_VERSION).toBe("2026-11-28.2");
     expect(systemPrompt()).toBe(systemPrompt());
     expect(systemPrompt()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(systemPrompt()).toMatch(/українською/);
     for (const field of ["sourceChecks", "DIFFERENT", "documentIds", "needsReview", "usesWikipediaText", "candidateId"]) expect(systemPrompt()).toContain(field);
+  });
+
+  it("does not cite UNSURE or DIFFERENT documents and does not flag a profile for an UNSURE verdict alone", () => {
+    const p = systemPrompt();
+    expect(p).toMatch(/UNSURE або DIFFERENT не цитуй/);
+    expect(p).not.toMatch(/хоча б один документ має вердикт UNSURE/);
+    expect(p).toMatch(/needsReview = true лише тоді/);
   });
 
   it("userMessage shows the artist, every document and every candidate with its id and source", () => {
@@ -99,7 +106,7 @@ describe("synthesizeDirect", () => {
     expect(r.status).toBe("OK");
     expect(r.draft).toEqual(validDraft("direct"));
     expect(r.model).toBe("claude-opus-5-5");
-    expect(r.usage).toEqual({ mode: "direct", model: "claude-opus-5-5", inputTokens: 1200, outputTokens: 3400, cacheCreationInputTokens: 0, cacheReadInputTokens: 2500 });
+    expect(r.usage).toEqual([{ mode: "direct", model: "claude-opus-5-5", inputTokens: 1200, outputTokens: 3400, cacheCreationInputTokens: 0, cacheReadInputTokens: 2500 }]);
     expect(client.direct).toHaveLength(1);
     const sent = client.direct[0]!.params;
     expect(sent).toEqual({ ...requestParams(b, cfg), betas: [FALLBACK_BETA], fallbacks: "default" });
@@ -129,7 +136,7 @@ describe("synthesizeDirect", () => {
     expect(r.status).toBe("REFUSED");
     expect(r.draft).toBeUndefined();
     expect(r.detail).toContain("cyber");
-    expect(r.usage?.outputTokens).toBe(3400);
+    expect(r.usage[0]?.outputTokens).toBe(3400);
   });
 
   it("max_tokens → TRUNCATED", async () => {
@@ -163,19 +170,39 @@ describe("synthesizeDirect", () => {
   it("interpretMessage tags batch usage", () => {
     const r = interpretMessage(okMessage(), "batch");
     expect(r.status).toBe("OK");
-    expect(r.usage?.mode).toBe("batch");
+    expect(r.usage.map((u) => u.mode)).toEqual(["batch"]);
+  });
+
+  it("counts every attempt from usage.iterations at its own model (a declined attempt plus the fallback)", async () => {
+    const client = new FakeClaude();
+    const iterations = [
+      { type: "message", model: null, input_tokens: 1000, output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 2500, cache_creation: null },
+      { type: "fallback_message", model: "claude-opus-4-8", input_tokens: 1100, output_tokens: 3000, cache_creation_input_tokens: 3600, cache_read_input_tokens: 0, cache_creation: null },
+    ];
+    client.directReply = () => fakeMessage({ text: JSON.stringify(validDraft()), model: "claude-opus-4-8", usage: { iterations } as never });
+    const r = await synthesizeDirect(makeBundle("a1"), cfg, client);
+    expect(r.usage).toEqual([
+      { mode: "direct", model: "claude-opus-5-5", inputTokens: 1000, outputTokens: 50, cacheCreationInputTokens: 0, cacheReadInputTokens: 2500 },
+      { mode: "direct", model: "claude-opus-4-8", inputTokens: 1100, outputTokens: 3000, cacheCreationInputTokens: 3600, cacheReadInputTokens: 0 },
+    ]);
+    expect(usageCost(r.usage)).toBeCloseTo((1000 * 4 + 50 * 20 + 2500 * 0.2) / 1e6 + (1100 * 5 + 3000 * 25 + 3600 * 5 * 1.25) / 1e6, 9);
   });
 });
 
 describe("estimateCost", () => {
-  it("counts characters / 3.5 as input tokens, 6000 output tokens per artist and Opus 5.5 prices", () => {
+  it("counts Cyrillic characters / 2.2 and other characters / 3.5 as input tokens, 6000 output tokens per artist and Opus 5.5 prices", () => {
     const small = makeBundle("a1");
-    const big = makeBundle("a1");
-    big.documents[0]!.text += "ж".repeat(35_000);
+    const cyrillic = makeBundle("a1");
+    cyrillic.documents[0]!.text += "ж".repeat(35_000);
+    const latin = makeBundle("a1");
+    latin.documents[0]!.text += "x".repeat(35_000);
     const s = estimateCost([small], cfg, "direct");
-    const g = estimateCost([big], cfg, "direct");
-    expect(g.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(9_999);
-    expect(g.inputTokens - s.inputTokens).toBeLessThanOrEqual(10_001);
+    const c = estimateCost([cyrillic], cfg, "direct");
+    const l = estimateCost([latin], cfg, "direct");
+    expect(c.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(15_908); // 35 000 / 2.2 ≈ 15 909
+    expect(c.inputTokens - s.inputTokens).toBeLessThanOrEqual(15_910);
+    expect(l.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(9_999);
+    expect(l.inputTokens - s.inputTokens).toBeLessThanOrEqual(10_001);
     expect(s.artists).toBe(1);
     expect(s.outputTokens).toBe(OUTPUT_TOKENS_PER_ARTIST);
     expect(OUTPUT_TOKENS_PER_ARTIST).toBe(6000);

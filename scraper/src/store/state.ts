@@ -13,7 +13,7 @@ export interface ArtistState {
     /** Hash of the bundle Claude was given. */
     bundleHash: string;
     promptVersion: string;
-    /** The requested model (`CLAUDE_MODEL`); `servedBy` is the one that answered. */
+    /** The requested model (`SCRAPER_CLAUDE_MODEL`); `servedBy` is the one that answered. */
     model: string;
     batchId?: string;
     /** `PENDING` (in a batch), `done` (draft written), or the failure: REFUSED, TRUNCATED, INVALID, ERRORED, EXPIRED, CANCELED, MISSING. */

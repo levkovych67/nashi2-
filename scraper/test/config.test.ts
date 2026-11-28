@@ -21,8 +21,8 @@ describe("loadConfig", () => {
       NASHI_API_BASE: "http://localhost:8080/api/v2/",
       NASHI_ADMIN_API_TOKEN: "tok",
       ANTHROPIC_API_KEY: "",
-      CLAUDE_MODEL: "claude-x",
-      CLAUDE_EFFORT: "high",
+      SCRAPER_CLAUDE_MODEL: "claude-x",
+      SCRAPER_CLAUDE_EFFORT: "high",
       SCRAPER_DATA_DIR: "/tmp/data",
       SCRAPER_CONFIRM_USD: "12.5",
       DISCOGS_TOKEN: "d",
@@ -39,8 +39,14 @@ describe("loadConfig", () => {
     });
   });
 
-  it("explains an invalid CLAUDE_EFFORT", () => {
-    expect(() => loadConfig({ CLAUDE_EFFORT: "turbo" })).toThrow(/CLAUDE_EFFORT.*low, medium, high, xhigh, max/);
+  it("explains an invalid SCRAPER_CLAUDE_EFFORT", () => {
+    expect(() => loadConfig({ SCRAPER_CLAUDE_EFFORT: "turbo" })).toThrow(/SCRAPER_CLAUDE_EFFORT.*low, medium, high, xhigh, max/);
+  });
+
+  it("ignores Claude Code's own CLAUDE_EFFORT and CLAUDE_MODEL", () => {
+    const c = loadConfig({ CLAUDE_EFFORT: "xhigh", CLAUDE_MODEL: "claude-x" });
+    expect(c.effort).toBe("medium");
+    expect(c.model).toBe("claude-opus-5-5");
   });
 
   it("explains an invalid SCRAPER_CONFIRM_USD", () => {

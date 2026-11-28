@@ -1,0 +1,44 @@
+/** Command-line parsing, kept apart from `cli.ts` so it can be tested without running the CLI. */
+
+export const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove"] as const;
+export type Command = (typeof COMMANDS)[number];
+
+export interface CliOptions {
+  limit: number | null;
+  ids: string[] | null;
+  force: boolean;
+  dryRun: boolean;
+  yes: boolean;
+  mode: "batch" | "direct";
+  wait: boolean;
+}
+
+export const USAGE = `Використання: node src/cli.ts <команда> [--limit N] [--ids a,b] [--force] [--dry-run] [--yes] [--mode batch|direct] [--wait]
+Команди: ${COMMANDS.join(", ")}`;
+
+export function parseArgs(argv: string[]): { command: string | undefined; options: CliOptions } {
+  const options: CliOptions = { limit: null, ids: null, force: false, dryRun: false, yes: false, mode: "batch", wait: false };
+  let command: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--limit") {
+      const n = Number(argv[++i]);
+      if (!Number.isInteger(n) || n < 1) throw new Error("--limit має бути цілим числом, більшим за 0");
+      options.limit = n;
+    } else if (arg === "--ids") {
+      options.ids = (argv[++i] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    } else if (arg === "--force") options.force = true;
+    else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--yes") options.yes = true;
+    else if (arg === "--wait") options.wait = true;
+    else if (arg === "--mode") {
+      const mode = argv[++i];
+      if (mode !== "batch" && mode !== "direct") throw new Error("--mode має бути batch або direct");
+      options.mode = mode;
+    }
+    else if (arg.startsWith("--")) throw new Error(`Невідомий параметр ${arg}`);
+    else if (!command) command = arg;
+    else throw new Error(`Зайвий аргумент ${arg}`);
+  }
+  return { command, options };
+}
