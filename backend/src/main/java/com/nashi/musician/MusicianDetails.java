@@ -11,6 +11,10 @@ import com.nashi.artist.PinPrecision;
 import com.nashi.artist.TextSource;
 import com.nashi.artist.Video;
 import com.nashi.artist.Work;
+import com.nashi.enrichment.Biography;
+import com.nashi.enrichment.MusicEmbed;
+import com.nashi.enrichment.Product;
+import com.nashi.enrichment.Project;
 import com.nashi.geo.Region;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -24,7 +28,8 @@ import java.util.List;
 public record MusicianDetails(String id, String slug, String name, MusicianKind kind, String tagline, String summary,
                               String description, TextSource textSource, List<Image> images, OriginDto origin,
                               LifeDates dates, List<String> genres, Materials materials, List<LinkDto> links,
-                              String youtubeChannelUrl, long likesCount, boolean hasAudio, Instant updatedAt) {
+                              String youtubeChannelUrl, long likesCount, boolean hasAudio, Instant updatedAt,
+                              Biography biography, List<Project> projects, List<Product> products) {
 
     /** {@code Image}: stored uploads resolve to public URLs, external (Commons) images keep their own. */
     public record Image(String url, String thumbUrl, String alt, ImageCredit credit) {
@@ -36,7 +41,8 @@ public record MusicianDetails(String id, String slug, String name, MusicianKind 
                             PinPrecision precision, double lat, double lon) {
     }
 
-    public record Materials(List<ClipSummary> clips, List<Work> works, List<Video> videos) {
+    public record Materials(List<ClipSummary> clips, List<Work> works, List<Video> videos,
+                           List<MusicEmbed> music) {
     }
 
     /** A clip without any playback URL (those are issued by the fragment endpoint). */

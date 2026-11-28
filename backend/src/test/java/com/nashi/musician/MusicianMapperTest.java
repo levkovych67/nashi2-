@@ -5,6 +5,10 @@ import com.nashi.audio.AudioPolicy;
 import com.nashi.artist.AudioClip;
 import com.nashi.artist.AudioSource;
 import com.nashi.artist.ImageAsset;
+import com.nashi.artist.ImageCredit;
+import com.nashi.artist.Work;
+import com.nashi.artist.WorkType;
+import com.nashi.enrichment.*;
 import com.nashi.artist.Link;
 import com.nashi.artist.LinkPlatform;
 import com.nashi.artist.Origin;
@@ -16,6 +20,8 @@ import com.nashi.media.FileStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,5 +147,115 @@ class MusicianMapperTest {
         assertThat(deezerOff.toListItem(both).hasAudio()).isTrue();
         assertThat(deezerOff.toDetails(both).materials().clips()).extracting(MusicianDetails.ClipSummary::clipId)
                 .containsExactly("it_1");
+    }
+
+    private static ArtistEnrichment enrichment(List<ImageAsset> images, List<Work> works, List<Video> videos,
+                                               List<MusicEmbed> music, List<Link> links) {
+        return new ArtistEnrichment("h", "m", new Biography(List.of("P1"), List.of(new BiographySource("S", "https://s")),
+                "CC BY-SA 4.0", "m", Instant.parse("2026-01-01T00:00:00Z")), images, works, videos, music,
+                List.of(new Project("Гурт", null, "2000-2005", null, null)),
+                List.of(new Product("Альбом", ProductKind.RELEASE, 2020, null)), links, Instant.parse("2026-01-01T00:00:00Z"));
+    }
+
+    private static ImageAsset linked(String url, String sourceUrl) {
+        return new ImageAsset(null, url, null, url, "alt", new ImageCredit("a", "CC0", null, sourceUrl));
+    }
+
+    @Test
+    void detailsWithoutEnrichmentKeepCurrentShape() {
+        MusicianDetails d = mapper.toDetails(base().build());
+
+        assertThat(d.biography()).isNull();
+        assertThat(d.projects()).isEmpty();
+        assertThat(d.products()).isEmpty();
+        assertThat(d.materials().music()).isEmpty();
+        assertThat(d.images()).isEmpty();
+        assertThat(d.materials().works()).isEmpty();
+    }
+
+    @Test
+    void enrichmentImagesFollowWikipediaPortraitWithoutDuplicates() {
+        List<ImageAsset> extra = new ArrayList<>();
+        extra.add(linked("https://x/dup-url.jpg", "https://commons/dup"));
+        for (int i = 0; i < 25; i++) {
+            extra.add(linked("https://x/" + i + ".jpg", "https://commons/" + i));
+        }
+        Artist a = base().images(List.of(linked("https://x/portrait.jpg", "https://commons/dup")))
+                .enrichment(enrichment(extra, List.of(), List.of(), List.of(), List.of())).build();
+
+        List<MusicianDetails.Image> images = mapper.toDetails(a).images();
+
+        assertThat(images).hasSize(MusicianMapper.MAX_ITEMS);
+        assertThat(images.get(0).url()).isEqualTo("https://x/portrait.jpg");
+        assertThat(images).extracting(MusicianDetails.Image::url).doesNotContain("https://x/dup-url.jpg");
+        assertThat(images.get(1).url()).isEqualTo("https://x/0.jpg");
+    }
+
+    @Test
+    void enrichmentWorksAndVideosReplaceWikipediaOnes() {
+        Work w = new Work("Новий", 2020, WorkType.ALBUM, null);
+        Artist a = base().works(List.of(new Work("Старий", 2000, WorkType.ALBUM, null)))
+                .videos(List.of(new Video("aaaaaaaaaaa", "old")))
+                .enrichment(enrichment(List.of(), List.of(w), List.of(new Video("bbbbbbbbbbb", "new")), List.of(),
+                        List.of())).build();
+
+        MusicianDetails d = mapper.toDetails(a);
+
+        assertThat(d.materials().works()).containsExactly(w);
+        assertThat(d.materials().videos()).containsExactly(new Video("bbbbbbbbbbb", "new"));
+    }
+
+    @Test
+    void emptyEnrichmentWorksFallBackToWikipedia() {
+        Work old = new Work("Старий", 2000, WorkType.ALBUM, null);
+        Artist a = base().works(List.of(old)).videos(List.of(new Video("aaaaaaaaaaa", "old")))
+                .enrichment(enrichment(List.of(), List.of(), List.of(), List.of(), List.of())).build();
+
+        MusicianDetails d = mapper.toDetails(a);
+
+        assertThat(d.materials().works()).containsExactly(old);
+        assertThat(d.materials().videos()).containsExactly(new Video("aaaaaaaaaaa", "old"));
+    }
+
+    @Test
+    void linksAreUnionDeduplicatedByNormalizedUrlCappedAt20() {
+        List<Link> extra = new ArrayList<>();
+        extra.add(new Link(LinkPlatform.WEBSITE, "http://www.X.com/a"));
+        for (int i = 0; i < 30; i++) {
+            extra.add(new Link(LinkPlatform.WEBSITE, "https://site" + i + ".com"));
+        }
+        Artist a = base().links(List.of(new Link(LinkPlatform.WEBSITE, "https://x.com/a/")))
+                .enrichment(enrichment(List.of(), List.of(), List.of(), List.of(), extra)).build();
+
+        List<MusicianDetails.LinkDto> links = mapper.toDetails(a).links();
+
+        assertThat(links).hasSize(MusicianMapper.MAX_ITEMS);
+        assertThat(links).filteredOn(l -> l.url().toLowerCase().contains("x.com/a")).hasSize(1);
+        assertThat(links.get(0).url()).isEqualTo("https://x.com/a/");
+    }
+
+    @Test
+    void storedEnrichmentImageUsesStoragePublicUrl() {
+        ImageAsset stored = new ImageAsset("artists/1/e.jpg", "https://ext/e.jpg", "artists/1/e_t.jpg", null, "alt", null);
+        Artist a = base().enrichment(enrichment(List.of(stored), List.of(), List.of(), List.of(), List.of())).build();
+
+        MusicianDetails.Image img = mapper.toDetails(a).images().get(0);
+
+        assertThat(img.url()).isEqualTo("https://cdn.test/artists/1/e.jpg");
+        assertThat(img.thumbUrl()).isEqualTo("https://cdn.test/artists/1/e_t.jpg");
+    }
+
+    @Test
+    void invalidMusicEmbedIsDropped() {
+        MusicEmbed ok = new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.ALBUM, "123", null, "https://deezer.com/album/123");
+        MusicEmbed bad = new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.ALBUM, "\"><script>", null, "https://d");
+        Artist a = base().enrichment(enrichment(List.of(), List.of(), List.of(), List.of(bad, ok), List.of())).build();
+
+        MusicianDetails d = mapper.toDetails(a);
+
+        assertThat(d.materials().music()).containsExactly(ok);
+        assertThat(d.biography()).isNotNull();
+        assertThat(d.projects()).hasSize(1);
+        assertThat(d.products()).hasSize(1);
     }
 }

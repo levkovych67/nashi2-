@@ -20,8 +20,9 @@ class OpenApiContractTest {
                              "credit": %s}],
                  "origin": null,
                  "dates": {"birth": "1872-09-23", "death": null, "activeFrom": null, "activeTo": null},
-                 "genres": [], "materials": {"clips": [], "works": [], "videos": []}, "links": [],
-                 "youtubeChannelUrl": null, "likesCount": 3, "hasAudio": false, "updatedAt": %s}
+                 "genres": [], "materials": {"clips": [], "works": [], "videos": [], "music": []}, "links": [],
+                 "youtubeChannelUrl": null, "likesCount": 3, "hasAudio": false, "updatedAt": %s,
+                 "biography": null, "projects": [], "products": []}
                 """.formatted(summary, credit, updatedAt);
     }
 

@@ -1,5 +1,6 @@
 package com.nashi.artist;
 
+import com.nashi.enrichment.ArtistEnrichment;
 import lombok.Builder;
 import lombok.Data;
 import org.springframework.data.annotation.CreatedDate;
@@ -52,6 +53,8 @@ public class Artist {
     private List<Video> videos;
     private List<AudioClip> audio;
     private Instant audioCheckedAt;
+    /** Scraper-supplied extras (D-70); {@code null} when absent. */
+    private ArtistEnrichment enrichment;
     private long likesCount;
     private String submissionId;
     private String legacyV1Id;

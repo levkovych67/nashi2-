@@ -13,6 +13,7 @@ import com.nashi.artist.MusicianKind;
 import com.nashi.artist.Origin;
 import com.nashi.artist.OriginBasis;
 import com.nashi.artist.PinPrecision;
+import com.nashi.enrichment.*;
 import com.nashi.geo.Region;
 import com.nashi.support.MongoIT;
 import com.nashi.support.OpenApiContract;
@@ -213,5 +214,28 @@ class MusicianControllerIT extends MongoIT {
         OpenApiContract.assertResponse("listMusicians", get("?q=без&sort=LIKES").returnResult(byte[].class));
         OpenApiContract.assertResponse("getMusician", get("/hidden").returnResult(byte[].class));
         OpenApiContract.assertResponse("listMusicians", get("?size=101").returnResult(byte[].class));
+    }
+
+    @Test
+    void detailsIncludeEnrichmentStoredInMongo() {
+        Artist a = artists.findAll().stream().filter(x -> "kamianets".equals(x.getSlug())).findFirst().orElseThrow();
+        a.setEnrichment(new ArtistEnrichment("hash", "claude-opus-5-5",
+                new Biography(List.of("Абзац"), List.of(new BiographySource("Джерело", "https://example.com/s")),
+                        "CC BY-SA 4.0", "claude-opus-5-5", Instant.parse("2026-11-28T00:00:00Z")),
+                List.of(), List.of(), List.of(),
+                List.of(new MusicEmbed(MusicProvider.SPOTIFY, MusicEmbedKind.ALBUM, "4iV5W9uYEdYUVa79Axb7Rh", "Альбом",
+                        "https://open.spotify.com/album/4iV5W9uYEdYUVa79Axb7Rh")),
+                List.of(new Project("Проєкт", "вокал", "2000-2005", null, null)),
+                List.of(new Product("Платівка", ProductKind.RELEASE, 2020, "https://example.com/p")),
+                List.of(), Instant.parse("2026-11-28T00:00:00Z")));
+        artists.save(a);
+
+        get("/kamianets").expectStatus().isOk().expectBody()
+                .jsonPath("$.biography.paragraphs[0]").isEqualTo("Абзац")
+                .jsonPath("$.biography.sources[0].url").isEqualTo("https://example.com/s")
+                .jsonPath("$.projects[0].name").isEqualTo("Проєкт")
+                .jsonPath("$.products[0].kind").isEqualTo("RELEASE")
+                .jsonPath("$.materials.music[0].provider").isEqualTo("SPOTIFY");
+        OpenApiContract.assertResponse("getMusician", get("/kamianets").returnResult(byte[].class));
     }
 }
