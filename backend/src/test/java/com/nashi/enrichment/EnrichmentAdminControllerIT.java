@@ -280,10 +280,14 @@ class EnrichmentAdminControllerIT extends MongoIT {
         JsonNode json = body(result);
         assertThat(json.get("artistId").asString()).isEqualTo(artist.getId());
         assertThat(json.get("slug").asString()).isEqualTo("hurt");
-        // Task 3 stores every photo as a link, whatever `store` says
+        // the test profile stores photos from the local server of EnrichmentImagesIT only: this freely licensed
+        // Wikimedia photo stays a link and is reported, nothing is downloaded
         assertThat(json.get("storedImages").asInt()).isZero();
         assertThat(json.get("linkedImages").asInt()).isEqualTo(1);
-        assertThat(json.get("skippedImages")).isEmpty();
+        assertThat(json.get("skippedImages")).hasSize(1);
+        assertThat(json.get("skippedImages").get(0).get("url").asString())
+                .isEqualTo(EnrichmentValidatorTest.image().url());
+        assertThat(json.get("skippedImages").get(0).get("reason").asString()).isEqualTo("HOST_NOT_ALLOWED");
         Instant updatedAt = Instant.parse(json.get("updatedAt").asString());
 
         JsonNode listed = body(list("")).get("items").get(0);
