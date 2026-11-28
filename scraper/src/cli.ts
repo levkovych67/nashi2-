@@ -1,5 +1,7 @@
+import { NashiAdminClient } from "./backend/client.ts";
 import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
+import { runSync, targetsPath } from "./sync.ts";
 import { countStates } from "./store/state.ts";
 
 const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove"] as const;
@@ -48,6 +50,20 @@ async function status(): Promise<void> {
   info(`З помилкою експорту: ${c.failed}`);
 }
 
+async function sync(): Promise<void> {
+  const config = getConfig();
+  if (!config.adminToken) {
+    throw new Error("Не задано NASHI_ADMIN_API_TOKEN: додайте його в scraper/.env (той самий токен, що в infra/.env на сервері)");
+  }
+  const client = new NashiAdminClient(config.apiBase, config.adminToken);
+  info(`Завантажую список митців з ${config.apiBase}…`);
+  const s = await runSync(client, config.dataDir);
+  info(`Митців усього: ${s.total}`);
+  info(`Без збагачення: ${s.withoutEnrichment}`);
+  info(`Зі збагаченням старшим за 90 днів: ${s.stale}`);
+  info(`Збережено: ${targetsPath(config.dataDir)}`);
+}
+
 async function main(): Promise<void> {
   const { command } = parseArgs(process.argv.slice(2));
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
@@ -56,6 +72,7 @@ async function main(): Promise<void> {
     return;
   }
   if ((command as Command) === "status") return status();
+  if ((command as Command) === "sync") return sync();
   info(`Команда «${command}» ще не реалізовано.`);
 }
 

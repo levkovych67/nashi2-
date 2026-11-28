@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "scrape": "node --disable-warning=ExperimentalWarning src/cli.ts",
+    "gen:api": "openapi-typescript ../contracts/openapi.yaml -o src/backend/types.gen.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -14,6 +15,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
   }
