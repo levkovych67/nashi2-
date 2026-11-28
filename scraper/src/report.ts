@@ -22,7 +22,7 @@ export interface ReportData {
   byModel: Record<string, { calls: number; usd: number }>;
   needsReview: { id: string; slug: string; status: string; notes: string[] }[];
   dropReasons: { reason: string; count: number }[];
-  exportErrors: { id: string; slug: string; message: string }[];
+  exportErrors: { id: string; slug: string; message: string; rejected: boolean }[];
 }
 
 export async function readAllStates(dataDir: string): Promise<ArtistState[]> {
@@ -86,7 +86,7 @@ export async function collectReport(dataDir: string): Promise<ReportData> {
     else if (s.export?.status === "removed") d.removed++;
     else if (s.export?.status === "failed") {
       d.exportFailed++;
-      d.exportErrors.push({ id: s.id, slug: s.slug, message: s.export.errors[0] ?? "" });
+      d.exportErrors.push({ id: s.id, slug: s.slug, message: s.export.errors[0] ?? "", rejected: !!s.export.rejectedHash });
     }
   }
   d.dropReasons = [...drops.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || (a.reason < b.reason ? -1 : 1)).slice(0, 10);
@@ -131,7 +131,7 @@ export function renderReport(d: ReportData, at: string): string {
     ``,
     `## Помилки експорту (${d.exportErrors.length})`,
     ``,
-    ...(d.exportErrors.length === 0 ? ["Немає."] : d.exportErrors.map((e) => `- ${e.slug || e.id}: ${e.message}`)),
+    ...(d.exportErrors.length === 0 ? ["Немає."] : d.exportErrors.map((e) => `- ${e.slug || e.id}: ${e.message}${e.rejected ? " (не надсилається повторно, доки профіль не зміниться або його не вказано в --ids)" : ""}`)),
     ``,
   ];
   return lines.join("\n");

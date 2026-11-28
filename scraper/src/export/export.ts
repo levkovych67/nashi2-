@@ -30,6 +30,8 @@ export interface ExportSummary {
   flagged: number;
   /** Not sent (invalid or rejected) or failed. */
   failed: number;
+  /** Rejected before with this very content: not sent again until it changes or is named with `--ids`. */
+  rejected: number;
   /** Taken off the site by `remove`. */
   removed: number;
   /** Has an out file but is not in `targets.json` (hidden or gone). */
@@ -81,7 +83,7 @@ function hasFailedDownloads(state: ArtistState | null): boolean {
 export async function exportProfiles(cfg: { dataDir: string }, client: AdminClient, opts: ExportOptions = {}): Promise<ExportSummary> {
   const log = opts.log ?? (() => {});
   const dataDir = cfg.dataDir;
-  const s: ExportSummary = { exported: 0, unchanged: 0, flagged: 0, failed: 0, removed: 0, notInTargets: 0, wouldExport: 0, storedImages: 0, linkedImages: 0, skippedImages: 0, unauthorized: false, serverDown: false, notFound: [] };
+  const s: ExportSummary = { exported: 0, unchanged: 0, flagged: 0, failed: 0, rejected: 0, removed: 0, notInTargets: 0, wouldExport: 0, storedImages: 0, linkedImages: 0, skippedImages: 0, unauthorized: false, serverDown: false, notFound: [] };
   const targets = await readTargets(dataDir);
   const byId = new Map(targets.map((t) => [t.id, t]));
   const wanted = opts.ids ? new Set(opts.ids) : null;
@@ -112,6 +114,10 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
       }
       const input = await readOut(dataDir, id);
       if (!input) continue;
+      if (state?.export?.status === "failed" && state.export.rejectedHash === input.contentHash && !named) {
+        s.rejected++;
+        continue;
+      }
       if (target.enrichment?.contentHash === input.contentHash && !hasFailedDownloads(state)) {
         s.unchanged++;
         continue;
@@ -122,7 +128,7 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
       if (problems) {
         s.failed++;
         log(`${target.name}: профіль не пройшов перевірку, не надіслано (${problems.map((p) => `${p.field}: ${p.message}`).join("; ")})`);
-        if (!opts.dryRun) await record(dataDir, id, slug, input, "failed", { errors: problems.map((p) => `${p.field}: ${p.message}`), fieldErrors: problems });
+        if (!opts.dryRun) await record(dataDir, id, slug, input, "failed", { errors: problems.map((p) => `${p.field}: ${p.message}`), fieldErrors: problems, rejected: true });
         continue;
       }
       if (opts.dryRun) {
@@ -150,7 +156,7 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
         }
         s.failed++;
         log(`${target.name}: ${e.message}`);
-        await record(dataDir, id, slug, input, "failed", { errors: [e.message], ...(e.status === 400 ? { fieldErrors: e.fieldErrors } : {}) });
+        await record(dataDir, id, slug, input, "failed", { errors: [e.message], ...(e.status === 400 ? { fieldErrors: e.fieldErrors, rejected: true } : {}) });
         if (e.status === 400 || e.status === 404) infraFailures = 0;
         else if (++infraFailures >= MAX_CONSECUTIVE_INFRA_FAILURES) {
           s.serverDown = true;
@@ -160,7 +166,8 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
       }
     }
   } finally {
-    await updateTargets(dataDir, stamps);
+    // must not mask the error that got us here
+    await updateTargets(dataDir, stamps).catch((e: unknown) => log(`Не вдалося оновити targets.json: ${e instanceof Error ? e.message : String(e)}`));
   }
   return s;
 }
@@ -171,11 +178,11 @@ async function record(
   slug: string,
   input: EnrichmentInput,
   status: "done" | "failed",
-  extra: { errors: string[]; fieldErrors?: { field: string; message: string }[]; result?: NonNullable<ArtistState["export"]>["result"] },
+  extra: { rejected?: boolean; errors: string[]; fieldErrors?: { field: string; message: string }[]; result?: NonNullable<ArtistState["export"]>["result"] },
 ): Promise<void> {
   const state = (await readState(id, dataDir)) ?? emptyState(id, slug);
   const result = extra.result ?? state.export?.result;
-  state.export = { at: new Date().toISOString(), contentHash: input.contentHash, status, errors: extra.errors, ...(extra.fieldErrors?.length ? { fieldErrors: extra.fieldErrors } : {}), ...(result ? { result } : {}) };
+  state.export = { at: new Date().toISOString(), contentHash: input.contentHash, status, errors: extra.errors, ...(extra.fieldErrors?.length ? { fieldErrors: extra.fieldErrors } : {}), ...(extra.rejected ? { rejectedHash: input.contentHash } : {}), ...(result ? { result } : {}) };
   await writeState(state, dataDir);
 }
 
@@ -228,7 +235,7 @@ export async function removeProfiles(cfg: { dataDir: string }, client: AdminClie
       log(`${t.name}: збагачення прибрано`);
     }
   } finally {
-    await updateTargets(dataDir, stamps);
+    await updateTargets(dataDir, stamps).catch((e: unknown) => log(`Не вдалося оновити targets.json: ${e instanceof Error ? e.message : String(e)}`));
   }
   return out;
 }

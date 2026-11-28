@@ -33,6 +33,8 @@ export interface ArtistState {
     errors: string[];
     /** The server's per-field complaints of a 400. */
     fieldErrors?: { field: string; message: string }[];
+    /** Set when the profile with this hash was rejected (400 or our own validation): it is not sent again until it changes. */
+    rejectedHash?: string;
     /** What the server said about the photos; kept across a later failure so a DOWNLOAD_FAILED still triggers a re-send. */
     result?: { storedImages: number; linkedImages: number; skippedImages: { url: string; reason: string }[] };
   };

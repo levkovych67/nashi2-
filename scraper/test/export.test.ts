@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
@@ -249,5 +250,69 @@ describe("removeProfiles", () => {
     const r = await removeProfiles({ dataDir: dir }, admin, ["a1", "a2", "a3"]);
     expect(r).toMatchObject({ notOnServer: ["a1"], unauthorized: true, removed: [] });
     expect(admin.deletes).toEqual(["a1", "a2"]);
+  });
+});
+
+describe("export: rejected profiles, targets.json failure, lock", () => {
+  it("does not re-send a profile the server rejected until it changes or is named", async () => {
+    await seed(["a1", "a2"]);
+    const admin = new FakeAdmin();
+    admin.onPut = (id) => {
+      if (id === "a1") throw new AdminApiError(400, "VALIDATION", "x", [{ field: "images[0].url", message: "погано" }]);
+      return result(id);
+    };
+    await exportProfiles({ dataDir: dir }, admin, {});
+    expect((await readState("a1", dir))?.export?.rejectedHash).toBeTruthy();
+    const again = new FakeAdmin();
+    const s = await exportProfiles({ dataDir: dir }, again, {});
+    expect(again.puts).toEqual([]);
+    expect(s.rejected).toBe(1);
+    const named = new FakeAdmin();
+    await exportProfiles({ dataDir: dir }, named, { ids: ["a1"] });
+    expect(named.puts).toEqual(["a1"]);
+    // a changed profile goes out again
+    await seed(["a1"], { a1: { input: (i) => ({ ...i, contentHash: "f".repeat(64) }) } });
+    const changed = new FakeAdmin();
+    await exportProfiles({ dataDir: dir }, changed, {});
+    expect(changed.puts).toEqual(["a1"]);
+  });
+
+  it("a 5xx failure is not remembered as a rejection", async () => {
+    await seed(["a1"]);
+    const admin = new FakeAdmin();
+    admin.onPut = () => {
+      throw new AdminApiError(503, "HTTP_503", "x");
+    };
+    await exportProfiles({ dataDir: dir }, admin, {});
+    const again = new FakeAdmin();
+    await exportProfiles({ dataDir: dir }, again, {});
+    expect(again.puts).toEqual(["a1"]);
+  });
+
+  it("an updateTargets failure does not mask the original error", async () => {
+    await seed(["a1", "a2"]);
+    const admin = new FakeAdmin();
+    admin.onPut = async (id) => {
+      if (id === "a2") {
+        await rm(targetsPath(dir));
+        await mkdir(targetsPath(dir)); // reading it now fails
+        throw new Error("boom");
+      }
+      return result(id);
+    };
+    await expect(exportProfiles({ dataDir: dir }, admin, {})).rejects.toThrow("boom");
+  });
+
+  it("a second concurrent export or run is refused by the lock", async () => {
+    await seed(["a1"]);
+    await writeJsonAtomic(join(dir, ".lock"), { pid: process.pid, startedAt: new Date().toISOString(), command: "run" });
+    const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("ANTHROPIC_") && !k.startsWith("SCRAPER_") && !k.startsWith("NASHI_")));
+    Object.assign(env, { SCRAPER_DATA_DIR: dir, NASHI_ADMIN_API_TOKEN: "t", NASHI_API_BASE: "http://127.0.0.1:9/api" });
+    for (const args of [["export"], ["run", "--mode", "direct"], ["remove", "--ids", "a1"]]) {
+      const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", join(import.meta.dirname, "..", "src", "cli.ts"), ...args], { env, encoding: "utf8" });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/Інший запуск скрейпера вже працює/);
+    }
+    expect((await readState("a1", dir))?.export).toBeUndefined();
   });
 });

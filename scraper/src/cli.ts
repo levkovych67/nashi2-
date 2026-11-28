@@ -95,6 +95,7 @@ function printExport(s: ExportSummary, dryRun: boolean): void {
   info(`Без змін (хеш збігається з сервером): ${s.unchanged}`);
   info(`На перевірці (needsReview, потрібен --include-flagged): ${s.flagged}`);
   info(`Помилок: ${s.failed}`);
+  if (s.rejected > 0) info(`Відхилено раніше й не змінено (не надсилаю повторно): ${s.rejected}`);
   if (s.removed > 0) info(`Прибрано командою remove (потрібен --ids): ${s.removed}`);
   if (s.notInTargets > 0) info(`Немає в targets.json (виконайте sync): ${s.notInTargets}`);
   if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);

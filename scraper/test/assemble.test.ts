@@ -106,6 +106,40 @@ describe("assemble", () => {
     expect(r.input.images).toHaveLength(1);
   });
 
+  it("treats UNSURE like DIFFERENT for candidates of that document's source, but keeps document-less sources", () => {
+    const b = makeBundle("a1");
+    b.documents.push({ id: "mb", kind: "MUSICBRAINZ", title: "MB", url: "https://musicbrainz.org/artist/9", lang: null, license: null, text: "?" });
+    b.candidates.photos.push({ ...b.candidates.photos[0]!, id: "photo-mb", url: "https://upload.wikimedia.org/mb.jpg", sourceId: "mb" });
+    const d = draftWith({
+      sourceChecks: [...validDraft().sourceChecks, { documentId: "mb", verdict: "UNSURE" }],
+      photos: [{ candidateId: "photo-mb", alt: "x" }, { candidateId: "photo-commons-1", alt: "y" }],
+      works: [{ candidateId: "work-mb-1" }, { candidateId: "work-dz-2" }],
+      projects: [{ candidateId: "project-mb-2", name: "Денис Глінін", role: null, years: null, url: null, documentIds: ["wp-uk"] }, { candidateId: "project-wd-Q2622781", name: "В", role: null, years: null, url: null, documentIds: ["wp-uk"] }],
+    });
+    const r = run(b, d);
+    expect(r.input.images.map((i) => i.alt)).toEqual(["y"]);
+    expect(r.input.works.map((w) => w.title)).toEqual(["Янанебібув"]);
+    expect(r.input.projects.map((p) => p.name)).toEqual(["В"]);
+  });
+
+  it("does not accept a product url that appears only in an UNSURE document or in an excluded candidate", () => {
+    const b = makeBundle("a1");
+    b.documents.push({ id: "other", kind: "MUSICBRAINZ", title: "MB", url: "https://musicbrainz.org/artist/9", lang: null, license: null, text: "Див. https://shop.example.com/x" });
+    const d = draftWith({
+      sourceChecks: [...validDraft().sourceChecks, { documentId: "other", verdict: "UNSURE" }],
+      products: [
+        { title: "Крамниця", kind: "MERCH", year: null, url: "https://shop.example.com/x", documentIds: ["wp-uk"] },
+        { title: "Реліз", kind: "RELEASE", year: null, url: "https://musicbrainz.org/release-group/1", documentIds: ["wp-uk"] },
+      ],
+    });
+    expect(run(b, d).input.products.map((p) => p.url)).toEqual([null, "https://musicbrainz.org/release-group/1"]);
+    const excludedSrc = makeBundle("a1");
+    excludedSrc.documents.push({ id: "mb", kind: "MUSICBRAINZ", title: "MB", url: "https://musicbrainz.org/artist/9", lang: null, license: null, text: "?" });
+    excludedSrc.candidates.works[0]!.sourceId = "mb"; // its url is no longer vouched for
+    const d2 = draftWith({ sourceChecks: [...validDraft().sourceChecks, { documentId: "mb", verdict: "DIFFERENT" }], products: [{ title: "Реліз", kind: "RELEASE", year: null, url: "https://musicbrainz.org/release-group/1", documentIds: ["wp-uk"] }] });
+    expect(run(excludedSrc, d2).input.products[0]!.url).toBeNull();
+  });
+
   it("caps every list at 20 (25 photos give 20)", () => {
     const b = makeBundle("a1");
     const photos: PhotoCandidate[] = Array.from({ length: 25 }, (_, i) => ({ ...b.candidates.photos[0]!, id: `p${i}`, url: `https://upload.wikimedia.org/p${i}.jpg` }));

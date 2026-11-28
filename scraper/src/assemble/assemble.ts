@@ -62,15 +62,21 @@ export function normalizeUrl(raw: string): string | null {
   return `${u.hostname.replace(/^www\./, "")}${path}${query}`;
 }
 
-/** Every URL the bundle itself contains: documents, candidates, the artist's own links, and URLs written in document texts. */
-function bundleUrlKeys(bundle: ArtistBundle): Set<string> {
+/** Every URL the bundle itself vouches for: SAME documents, candidates of non-excluded sources, the artist's own links, and URLs written in document texts. */
+function bundleUrlKeys(bundle: ArtistBundle, citable: Set<string>, excluded: Set<string>): Set<string> {
   const keys = new Set<string>();
   const add = (raw: string | null | undefined) => {
     const k = raw ? normalizeUrl(raw) : null;
     if (k) keys.add(k);
   };
-  const c = bundle.candidates;
-  for (const d of bundle.documents) {
+  const c = {
+    photos: bundle.candidates.photos.filter((x) => !excluded.has(x.sourceId)),
+    works: bundle.candidates.works.filter((x) => !excluded.has(x.sourceId)),
+    projects: bundle.candidates.projects.filter((x) => !excluded.has(x.sourceId)),
+    music: bundle.candidates.music.filter((x) => !excluded.has(x.sourceId)),
+    links: bundle.candidates.links.filter((x) => !excluded.has(x.sourceId)),
+  };
+  for (const d of bundle.documents.filter((x) => citable.has(x.id))) {
     add(d.url);
     for (const m of d.text.match(/https?:\/\/[^\s<>"'()[\]]+/g) ?? []) add(m.replace(/[.,;:!?]+$/, ""));
   }
@@ -97,11 +103,11 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
   const dropped: Dropped[] = [];
   const drop = (kind: string, reason: string) => void dropped.push({ kind, reason });
 
-  // verdicts: only SAME documents may be cited; DIFFERENT also takes its candidates away
+  // verdicts: only SAME documents may be cited; a document that is not SAME (DIFFERENT, UNSURE) also takes its candidates away
   const verdict = new Map(draft.sourceChecks.map((c) => [c.documentId, c.verdict]));
   const docs = new Map(bundle.documents.map((d) => [d.id, d]));
   const citable = new Set(bundle.documents.filter((d) => verdict.get(d.id) === "SAME").map((d) => d.id));
-  const different = new Set(bundle.documents.filter((d) => verdict.get(d.id) === "DIFFERENT").map((d) => d.id));
+  const different = new Set(bundle.documents.filter((d) => !citable.has(d.id)).map((d) => d.id));
 
   /** Document ids Claude cited that exist and may be cited, first occurrence only. */
   const citedDocs = (ids: string[]): string[] => [...new Set(ids)].filter((id) => citable.has(id));
@@ -115,7 +121,7 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
       const c = byId.get(p.candidateId);
       if (!c) drop(kind, "невідомий candidateId");
       else if (seen.has(c.id)) drop(kind, "повтор");
-      else if (different.has(c.sourceId)) drop(kind, "джерело з вердиктом DIFFERENT");
+      else if (different.has(c.sourceId)) drop(kind, "джерело з вердиктом не SAME");
       else {
         seen.add(c.id);
         const item = build(c, out.length);
@@ -209,7 +215,7 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
   });
 
   // projects and products without a candidate: their url must come from the bundle, and they need a citable source
-  const known = bundleUrlKeys(bundle);
+  const known = bundleUrlKeys(bundle, citable, different);
   const ownUrl = (raw: string | null): string | null => {
     const key = raw && parseHttp(raw) ? normalizeUrl(raw) : null;
     return key && known.has(key) ? raw!.trim() : null;
@@ -222,7 +228,7 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
     const name = collapseWhitespace(p.name) || (cand ? collapseWhitespace(cand.name) : "");
     let reason: string | null = null;
     if (cand === undefined) reason = "невідомий candidateId";
-    else if (cand && different.has(cand.sourceId)) reason = "джерело з вердиктом DIFFERENT";
+    else if (cand && different.has(cand.sourceId)) reason = "джерело з вердиктом не SAME";
     else if (!cand && citedDocs(p.documentIds).length === 0) reason = "немає джерела з вердиктом SAME";
     else if (!name) reason = "порожня назва";
     else if (seenProjects.has(cand ? cand.id : name.toLowerCase())) reason = "повтор";
