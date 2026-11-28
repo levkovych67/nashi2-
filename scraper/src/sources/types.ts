@@ -54,6 +54,8 @@ export interface ProjectCandidate {
   years: string | null;
   url: string | null;
   wikidataId: string | null;
+  /** Set by `collect` when `wikidataId` belongs to an artist already on the site. */
+  musicianSlug?: string | null;
   sourceId: string;
 }
 

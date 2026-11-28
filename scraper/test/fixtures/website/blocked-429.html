@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+	<title>Перевірка безпеки</title>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light">
+	<style>
+        *{box-sizing: border-box;}
+        :root{font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;color: #0f172a;background: #f7f9fc;}
+        body {margin: 0;min-height: 100vh;display: flex;flex-direction: column;}
+        main {flex: 1;display: grid;place-items: center;padding: 0 20px}
+        footer {border-top: 1px solid #e2e8f0;color: #94a3b8;font-size: 13px;gap: 12px;}
+        header {border-bottom: 1px solid #e2e8f0; padding: 15px clamp(20px, 5vw, 72px) !important}
+        .brand{display: flex;align-items: center;gap: 11px;font-weight: 650;color: #17233b;}
+        .brand a {text-decoration: none;}
+        .brand a:hover {text-decoration: underline;}
+        header, footer {display: flex;align-items: center;justify-content: space-between;padding: 20px clamp(20px, 5vw, 72px);}
+        #checks {display: flex;width: 100%;flex-flow: column;justify-content: center;align-items: center;}
+        #check-content{height: 80vh; display: flex;width: 100%;justify-content: center;align-items: center;}
+        #container.disabled-cookie #accept-cookie {display: block}
+        #noscript p {font-size: 140%;margin-top: 100px;}
+        #accept-cookie{display: none;color: #c54545; font-size: 1.3em;}
+        #invalid-request{display: none;color: #c54545; font-size: 1.3em;}
+        form {width:100%; max-width:410px; background:white; border:1px solid #e2e8f0; border-radius:20px; padding:30px; box-shadow:0 12px 36px rgba(15,23,42,.035);}
+        h1 {font-size: 23px;letter-spacing: -.65px;margin: 0 0 12px;line-height: 1.25;}
+        #button-start {padding: 0.5em 0;width: 180px;text-align:center;outline: none;color: #ffffff;position: relative;background-color: #e6e6e6;border-radius: 0.3em;}
+        #button-start .bar {height: 100%;background-color: #2563eb;position: absolute;top: 0;left: 0;border-radius: 0.3em;z-index: 0;transition: .5s ease-out;}
+        #button-start .text {z-index: 1;position: relative;-webkit-touch-callout: none;-webkit-user-select: none;-moz-user-select: none;-ms-user-select: none;user-select: none;}
+        .description{color: #64748b;font-size: 14px;line-height: 1.65;margin: 0 0 25px;}
+        .hosting-button {display: flex;align-items: center;justify-content: center;gap: 10px;width: 100%;height: 46px;margin-top: 15px;border: 0;border-radius: 9px;background: #2563eb;color: white;font: inherit;font-size: 14px;font-weight: 600;cursor: pointer;}
+        .hosting-button:hover {background-color: #1d4ed8;cursor: pointer;}
+        .hosting-button:disabled {background-color: #c7d4db;border-color: #b5d2e1;cursor: progress;}
+        #response {width: 100%;height: 46px;border: 1px solid #dce3ed;border-radius: 9px;padding: 0 14px;font: inherit;font-size: 14px;outline: none;letter-spacing: 1px;text-align: center;}
+        #response:focus {border-color: #2563eb}
+        .logo {display: grid;place-items: center;width: 40px;height: 40px;border-radius: 6px;background: #2563eb;color: white;}
+        .emblem {display: grid;place-items: center;width: 52px;height: 52px;border-radius: 14px;background: #eff6ff;color: #2563eb;margin-bottom: 22px;}
+        .secure{display: flex;justify-content: center;align-items: center;gap: 7px;color: #94a3b8;font-size: 12px;margin-top: 24px;}
+	</style>
+</head>
+<body>
+<header>
+	<div class="brand">
+		<div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg></div>
+		<div>
+			<div>Захищено</div>
+			<div>
+				<a href="https://adm.tools/" target="_blank">adm.tools</a>
+			</div>
+		</div>
+	</div>
+</header>
+<main>
+	<div id="checks">
+		<div id="accept-cookie">Ваш браузер має приймати cookie.</div>
+		<div id="invalid-request">Не вдалося відобразити сторінку. Повторіть спробу через кілька хвилин.</div>
+		<noscript>
+			<div>Щоб переглянути сайт, увімкніть JavaScript у своєму браузері</div>
+
+			<div><strong>Навіщо включати JavaScript?</strong></div>
+			<div>З вашої IP-адреси було зафіксовано діяльність шкідливих програм. Увімкнення JavaScript дозволить нам переконатися, що запит зроблено людиною, і відобразити сторінку на сайті.</div>
+		</noscript>
+	</div>
+
+	<div id="check-content">
+		<div id="button-start">
+			<div class="text">Перевіряємо</div>
+			<div class="bar"></div>
+		</div>
+	</div>
+</main>
+<footer>
+	<div><span class="site"></span></div>
+	<div id="remote-addr"></div>
+	<div><span class="time"></span></div>
+</footer>
+<script>
+	try {
+		document.querySelector('.time').innerText = new Date().toLocaleString();
+		document.querySelector('.site').innerText = location.hostname;
+	} catch (e) {}
+
+
+	var name = `cookie_test_${Date.now()}`;
+
+	var intervalElement = document.querySelector('#button-start .bar');
+	var intervalPercent = 0;
+	var interval = setInterval(() => {
+		if(!intervalElement){
+			clearInterval(interval);
+			return;
+		}
+
+		intervalPercent++
+		intervalPercent = Math.min(20, intervalPercent);
+		intervalElement.style.width = intervalPercent + '%';
+	}, 50)
+
+	try {
+		document.cookie = `${name}=1; Path=/; SameSite=Lax`;
+
+		var available = document.cookie
+			.split('; ')
+			.some(cookie => cookie.startsWith(`${name}=`));
+
+		// Удаляем тестовую cookie
+		document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+
+		if(!available){
+			throw new Error();
+		}
+
+		var xhr = new XMLHttpRequest();
+		xhr.open('POST', location.href);
+		xhr.setRequestHeader('Content-type', 'application/json');
+		xhr.setRequestHeader('X-Secure-Link', '1');
+		xhr.send(JSON.stringify({
+			action: 'fetch',
+			host: location.host,
+			auto: !!(window.Promise && window.fetch && window.Worker && window.crypto)
+		}))
+
+		xhr.onloadend = function(e) {
+			if(e.target) {
+				if(e.target.response && e.target.response.length) {
+					const element = document.getElementById('check-content');
+					element.style.display = 'flex';
+					element.innerHTML = e.target.response;
+
+					for (const oldScript of element.querySelectorAll('script')) {
+						const newScript = document.createElement('script');
+						newScript.textContent = oldScript.textContent;
+						oldScript.replaceWith(newScript);
+					}
+
+					return;
+				}
+
+				if(e.target.redirect) {
+					location.reload();
+				}
+			}
+
+			showError();
+		}
+
+	} catch (e) {
+		var cookieElement = document.getElementById('container');
+		cookieElement.classList.add('disabled-cookie');
+	}
+
+	function showError() {
+		document.getElementById('invalid-request').style.display = 'block';
+		document.getElementById('check-content').innerHTML = '';
+		const element = document.getElementById('check-content');
+		element.style.display = 'none';
+		element.innerHTML = '';
+	}
+</script>
+</body>

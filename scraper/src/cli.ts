@@ -1,6 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { NashiAdminClient } from "./backend/client.ts";
 import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
+import type { EnrichmentTarget } from "./backend/types.ts";
+import { runCollect } from "./collect/collect.ts";
 import { runSync, targetsPath } from "./sync.ts";
 import { countStates } from "./store/state.ts";
 
@@ -64,8 +67,23 @@ async function sync(): Promise<void> {
   info(`Збережено: ${targetsPath(config.dataDir)}`);
 }
 
+async function collectCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  let targets: EnrichmentTarget[];
+  try {
+    targets = JSON.parse(await readFile(targetsPath(config.dataDir), "utf8")) as EnrichmentTarget[];
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Немає targets.json: спочатку виконайте `sync`");
+    throw e;
+  }
+  const s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, log: info });
+  info(`Зібрано: ${s.processed}`);
+  info(`Пропущено (пакет свіжий або митця не обрано): ${s.skipped}`);
+  info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
+}
+
 async function main(): Promise<void> {
-  const { command } = parseArgs(process.argv.slice(2));
+  const { command, options } = parseArgs(process.argv.slice(2));
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
     info(USAGE);
     if (command) process.exitCode = 1;
@@ -73,6 +91,7 @@ async function main(): Promise<void> {
   }
   if ((command as Command) === "status") return status();
   if ((command as Command) === "sync") return sync();
+  if ((command as Command) === "collect") return collectCommand(options);
   info(`Команда «${command}» ще не реалізовано.`);
 }
 
