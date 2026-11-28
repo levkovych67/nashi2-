@@ -469,3 +469,35 @@
   outline-offset: 2px;
 }
 
+
+/* biography, project and product lines */
+.n-musician__biography {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-3);
+  min-width: 0;
+}
+
+.n-musician__biography h2,
+.n-musician__biography h3 {
+  margin: 0;
+  font-family: var(--n-font-family-display);
+  font-weight: var(--n-font-weight-bold);
+}
+
+.n-musician__biography h2 {
+  font-size: var(--n-font-size-xl);
+}
+
+.n-musician__biography h3 {
+  font-size: var(--n-font-size-md);
+}
+
+.n-musician__paragraph {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.n-musician__meta {
+  color: var(--n-color-text-muted);
+}

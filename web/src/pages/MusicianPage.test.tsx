@@ -22,6 +22,9 @@ const t = createCopy({})
 const FULL: Musician = {
   ...(okean as Musician),
   tagline: 'Український рок-гурт зі Львова',
+  biography: null,
+  projects: [],
+  products: [],
   materials: {
     clips: (okean as Musician).materials.clips,
     works: [{ title: 'Земля', year: 2013, type: 'ALBUM', url: 'https://example.com/zemlya' }],
@@ -29,6 +32,7 @@ const FULL: Musician = {
     music: [],
   },
 }
+const DEMO = okean as Musician // the fixture carries a full enrichment
 const NO_IMAGES = noImages as Musician
 
 function fakeEngine() {
@@ -146,6 +150,70 @@ describe('MusicianPage', () => {
     expect(credit.textContent).toContain('Alexander Khanin')
     expect(credit.textContent).toContain('CC BY-SA 4.0')
     expect(within(credit).getAllByRole('link').every((a) => a.getAttribute('rel') === 'noopener noreferrer' && a.getAttribute('target') === '_blank')).toBe(true)
+  })
+
+  it('shows the biography with the AI note, the sources and the licence instead of the plain text', async () => {
+    serve(DEMO)
+    renderPage(DEMO.slug)
+    const bio = await screen.findByTestId('musician-biography')
+    expect(within(bio).getByRole('heading', { name: t('musician.biography.title') })).toBeTruthy()
+    expect(bio.querySelectorAll('p.n-musician__paragraph')).toHaveLength(3)
+    expect(within(bio).getByText(t('musician.biography.aiNote'))).toBeTruthy()
+    const sources = within(bio).getAllByRole('link')
+    expect(sources).toHaveLength(2)
+    expect(sources.every((a) => a.getAttribute('rel') === 'noopener noreferrer')).toBe(true)
+    expect(within(bio).getByText(t('musician.biography.license', { license: 'CC BY-SA 4.0' }))).toBeTruthy()
+    expect(screen.queryByTestId('musician-summary')).toBeNull()
+    expect(screen.queryByTestId('text-source')).toBeNull()
+  })
+
+  it('without a biography keeps the plain text and its source note', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    expect(await screen.findByTestId('musician-summary')).toBeTruthy()
+    expect(screen.getByTestId('text-source')).toBeTruthy()
+    expect(screen.queryByTestId('musician-biography')).toBeNull()
+    expect(screen.queryByTestId('musician-projects')).toBeNull()
+    expect(screen.queryByTestId('musician-products')).toBeNull()
+  })
+
+  it('links a project that has its own page to /m/<slug> and others outside', async () => {
+    serve(DEMO)
+    renderPage(DEMO.slug)
+    const block = await screen.findByTestId('musician-projects')
+    expect(within(block).getByRole('link', { name: 'Вакарчук' }).getAttribute('href')).toBe('/m/sviatoslav-vakarchuk')
+    const outer = within(block).getByRole('link', { name: 'Скрябін' })
+    expect(outer.getAttribute('target')).toBe('_blank')
+    expect(within(block).getByText('Благодійний тур «Рок для України»').closest('a')).toBeNull()
+    expect(block.textContent).toContain('вокаліст')
+    expect(block.textContent).toContain('2007–2009')
+  })
+
+  it('lists products with their kind', async () => {
+    serve(DEMO)
+    renderPage(DEMO.slug)
+    const block = await screen.findByTestId('musician-products')
+    expect(within(block).getByRole('link', { name: 'Земля' }).getAttribute('href')).toBe('https://okeanelzy.com/music/zemlia')
+    expect(block.textContent).toContain(t('musician.product.kind.RELEASE'))
+    expect(block.textContent).toContain(t('musician.product.kind.TICKETS'))
+    expect(block.textContent).toContain('2013')
+  })
+
+  it('shows the kind of a work next to it', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    expect((await screen.findByTestId('musician-materials')).textContent).toContain(t('musician.work.type.ALBUM'))
+  })
+
+  it('shows four videos and the rest after "show more"', async () => {
+    const ids = ['dQw4w9WgXcQ', '9bZkp7q19f0', 'kJQP7kiw5Fk', 'aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc']
+    serve({ ...FULL, materials: { ...FULL.materials, videos: ids.map((youtubeId, i) => ({ youtubeId, title: `Відео ${i + 1}` })) } })
+    renderPage(FULL.slug)
+    const block = await screen.findByTestId('musician-youtube')
+    expect(within(block).getAllByRole('button', { name: /Дивитися відео/ })).toHaveLength(4)
+    fireEvent.click(within(block).getByRole('button', { name: t('musician.videos.showMore', { count: 2 }) }))
+    expect(within(block).getAllByRole('button', { name: /Дивитися відео/ })).toHaveLength(6)
+    expect(within(block).queryByRole('button', { name: /Показати ще/ })).toBeNull()
   })
 
   it('renders without images', async () => {

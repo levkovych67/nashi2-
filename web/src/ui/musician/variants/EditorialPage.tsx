@@ -1,10 +1,13 @@
 import type { components } from '../../../api/types.gen'
+import { BiographySection } from '../BiographySection'
 import { ImageGallery } from '../ImageGallery'
 import { LikeButton } from '../LikeButton'
 import { LinksSection } from '../LinksSection'
 import { MaterialsSection } from '../MaterialsSection'
 import { MusicianHeader } from '../MusicianHeader'
 import { OriginSection } from '../OriginSection'
+import { ProductsSection } from '../ProductsSection'
+import { ProjectsSection } from '../ProjectsSection'
 import { TextSourceNote } from '../TextSourceNote'
 import '../musician.css'
 
@@ -20,19 +23,28 @@ export function EditorialPage({ musician }: MusicianPageSkinProps) {
       <div className="n-musician__lead">
         <div className="n-musician__text">
           <MusicianHeader musician={musician} />
-          {text && (
-            <p className="n-musician__summary" data-testid="musician-summary">
-              {text}
-            </p>
+          {musician.biography ? (
+            <BiographySection biography={musician.biography} />
+          ) : (
+            <>
+              {text && (
+                <p className="n-musician__summary" data-testid="musician-summary">
+                  {text}
+                </p>
+              )}
+              <TextSourceNote source={musician.textSource} />
+            </>
           )}
-          <TextSourceNote source={musician.textSource} />
         </div>
         <ImageGallery images={musician.images} name={musician.name} />
       </div>
       <LikeButton musicianId={musician.id} serverCount={musician.likesCount} />
       <div className="n-musician__columns">
         {musician.origin && <OriginSection origin={musician.origin} />}
+        {/* the Music section (official players) is inserted here before Materials */}
         <MaterialsSection musician={musician} />
+        <ProjectsSection projects={musician.projects} />
+        <ProductsSection products={musician.products} />
       </div>
       <div className="n-musician__columns">
         <LinksSection links={musician.links} />
