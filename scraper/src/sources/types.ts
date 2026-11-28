@@ -15,6 +15,8 @@ export interface SourceDocument {
   license: string | null;
   /** At most MAX_DOCUMENT_CHARS characters. */
   text: string;
+  /** RESEARCH only: the pages the notes rely on; the biography lists these instead of `url`. */
+  sources?: { title: string; url: string }[];
 }
 
 export interface PhotoCandidate {

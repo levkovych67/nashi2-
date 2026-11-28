@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { usageCost, type CallUsage } from "./claude/cost.ts";
+import { usageCost, WEB_SEARCH_USD, type CallUsage } from "./claude/cost.ts";
 import { readDraft } from "./claude/drafts.ts";
 import { readState, type ArtistState } from "./store/state.ts";
 import { writeFile, mkdir } from "node:fs/promises";
@@ -16,8 +16,12 @@ export interface ReportData {
   exported: number;
   exportFailed: number;
   removed: number;
+  /** Artists whose last web research found facts. */
+  researched: number;
+  /** Claude calls (synthesis and research), their cost and the web searches among them. */
   calls: number;
   usd: number;
+  searches: number;
   tokens: { input: number; output: number; cacheWrite: number; cacheRead: number };
   byModel: Record<string, { calls: number; usd: number }>;
   needsReview: { id: string; slug: string; status: string; notes: string[] }[];
@@ -47,32 +51,40 @@ const num = (n: number) => n.toLocaleString("uk-UA");
 export async function collectReport(dataDir: string): Promise<ReportData> {
   const d: ReportData = {
     artists: 0, collected: 0, collectedWithErrors: 0, synthesized: 0, synthFailed: {}, pending: 0, assembled: 0, exported: 0, exportFailed: 0, removed: 0,
-    calls: 0, usd: 0, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, byModel: {}, needsReview: [], dropReasons: [], exportErrors: [],
+    researched: 0, calls: 0, usd: 0, searches: 0, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, byModel: {}, needsReview: [], dropReasons: [], exportErrors: [],
   };
   const drops = new Map<string, number>();
+  const addUsage = (usages: CallUsage[]) => {
+    for (const u of usages) {
+      const cost = usageCost([u]);
+      d.calls++;
+      d.usd += cost;
+      d.searches += u.webSearches ?? 0;
+      d.tokens.input += u.inputTokens;
+      d.tokens.output += u.outputTokens;
+      d.tokens.cacheWrite += u.cacheCreationInputTokens;
+      d.tokens.cacheRead += u.cacheReadInputTokens;
+      const m = (d.byModel[u.model] ??= { calls: 0, usd: 0 });
+      m.calls++;
+      m.usd += cost;
+    }
+  };
   for (const s of await readAllStates(dataDir)) {
     d.artists++;
     if (s.collect) {
       d.collected++;
       if (s.collect.errors.length > 0) d.collectedWithErrors++;
     }
+    if (s.research) {
+      if (s.research.status === "OK") d.researched++;
+      addUsage(s.research.usage ?? []);
+    }
     const syn = s.synthesize;
     if (syn) {
       if (syn.status === "done") d.synthesized++;
       else if (syn.status === "PENDING") d.pending++;
       else d.synthFailed[syn.status] = (d.synthFailed[syn.status] ?? 0) + 1;
-      for (const u of (syn.usage ?? []) as CallUsage[]) {
-        const cost = usageCost([u]);
-        d.calls++;
-        d.usd += cost;
-        d.tokens.input += u.inputTokens;
-        d.tokens.output += u.outputTokens;
-        d.tokens.cacheWrite += u.cacheCreationInputTokens;
-        d.tokens.cacheRead += u.cacheReadInputTokens;
-        const m = (d.byModel[u.model] ??= { calls: 0, usd: 0 });
-        m.calls++;
-        m.usd += cost;
-      }
+      addUsage((syn.usage ?? []) as CallUsage[]);
       if (syn.needsReview) {
         const draft = syn.status === "done" ? await readDraft(dataDir, s.id) : null;
         d.needsReview.push({ id: s.id, slug: s.slug, status: syn.status, notes: draft?.draft.reviewNotes ?? (syn.error ? [syn.error] : []) });
@@ -104,6 +116,7 @@ export function renderReport(d: ReportData, at: string): string {
     ``,
     `- Митців зі станом: ${d.artists}`,
     `- Зібрано матеріали (collect): ${d.collected}${d.collectedWithErrors ? `, з помилками джерел: ${d.collectedWithErrors}` : ""}`,
+    `- Веб-дослідження (collect --research): ${d.researched}`,
     `- Біографії складено (synthesize): ${d.synthesized}`,
     `- Очікують на batch: ${d.pending}`,
     `- Невдалих synthesize: ${failed.reduce((n, [, c]) => n + c, 0)}${failed.length ? ` (${failed.map(([k, c]) => `${k}: ${c}`).join(", ")})` : ""}`,
@@ -116,6 +129,7 @@ export function renderReport(d: ReportData, at: string): string {
     ``,
     `- Запитів: ${d.calls}`,
     `- Токени: вхід ${num(d.tokens.input)}, вихід ${num(d.tokens.output)}, запис кешу ${num(d.tokens.cacheWrite)}, читання кешу ${num(d.tokens.cacheRead)}`,
+    `- Веб-пошуків: ${d.searches} (${usd(d.searches * WEB_SEARCH_USD)})`,
     `- Разом: ${usd(d.usd)}`,
     ...Object.entries(d.byModel).sort(([a], [b]) => (a < b ? -1 : 1)).map(([m, v]) => `  - ${m}: ${v.calls} запитів, ${usd(v.usd)}`),
     ``,

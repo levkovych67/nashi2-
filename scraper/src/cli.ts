@@ -3,7 +3,7 @@ import { NashiAdminClient } from "./backend/client.ts";
 import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
 import type { EnrichmentTarget } from "./backend/types.ts";
-import { runCollect } from "./collect/collect.ts";
+import { runCollect, type CollectSummary, type ResearchSummary } from "./collect/collect.ts";
 import { createClaudeClient, describeClaudeError } from "./claude/client.ts";
 import { runSynthesize } from "./claude/synthesize.ts";
 import { runSync, targetsPath } from "./sync.ts";
@@ -50,12 +50,24 @@ async function collectCommand(options: CliOptions): Promise<void> {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Немає targets.json: спочатку виконайте `sync`");
       throw e;
     }
-    const s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, log: info });
+    const research = options.research ? { cfg: config, client: () => createClaudeClient(config), yes: options.yes } : null;
+    let s: CollectSummary;
+    try {
+      s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, research, log: info });
+    } catch (e) {
+      throw new Error(describeClaudeError(e));
+    }
     info(`Зібрано: ${s.processed}`);
     info(`Пропущено: пакет ще свіжий: ${s.skipped}`);
     if (s.notFound.length > 0) info(`Не знайдено за --ids: ${s.notFound.join(", ")}`);
     info(`Митців із помилками джерел: ${s.withErrors} (помилок: ${s.errors})`);
+    printResearch(s.research);
   });
+}
+
+function printResearch(r: ResearchSummary | null): void {
+  if (!r || r.eligible === 0) return;
+  info(`Веб-дослідження: з фактами ${r.done}, без фактів ${r.empty}, помилок ${r.failed}; витрачено ≈ $${r.usd.toFixed(2)}`);
 }
 
 async function synthesizeCommand(options: CliOptions): Promise<void> {
@@ -132,6 +144,7 @@ async function runCommand(options: CliOptions): Promise<void> {
       const s = await runPipeline(config, { admin, claude: () => createClaudeClient(config) }, { ...options, log: info });
       info("— Підсумок —");
       info(`Зібрано: ${s.collect.processed}; чернеток складено: ${s.synthesize.done}; невдалих: ${s.synthesize.failed}; незібраних batch: ${s.synthesize.pendingBatches}`);
+      printResearch(s.collect.research);
       printExport(s.export, false);
     } catch (e) {
       throw new Error(describeClaudeError(e));

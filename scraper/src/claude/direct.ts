@@ -42,7 +42,7 @@ const toUsage = (mode: Mode, model: string, u: TokenCounts): CallUsage => ({
  * Billed usage. With `usage.iterations` (e.g. a declined attempt followed by a server-side fallback) every attempt is
  * counted at its own model; a `message` entry without a model ran on the requested one.
  */
-function usageOf(message: Message | BetaMessage, mode: Mode, requestedModel: string): CallUsage[] {
+export function usageOf(message: Message | BetaMessage, mode: Mode, requestedModel: string): CallUsage[] {
   const u = message.usage as (TokenCounts & { iterations?: (TokenCounts & { model?: string | null })[] | null }) | undefined;
   if (!u) return [];
   if (u.iterations?.length) return u.iterations.map((it) => toUsage(mode, it.model ?? requestedModel, it));

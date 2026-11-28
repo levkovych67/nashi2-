@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Щотижня, у неділю о 04:00: нові митці (без збагачення), витрати на Claude до $30 за запуск без питань.
+  Замініть /ABSOLUTE/PATH/TO/nashi2- на шлях до репозиторію, а /ABSOLUTE/PATH/TO/node — на вивід `command -v node`.
+  Ключі (ANTHROPIC_API_KEY, NASHI_ADMIN_API_TOKEN) — у scraper/.env, не тут. Як увімкнути й вимкнути — scraper/README.md, «Розклад».
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>now.nashi.scraper.weekly</string>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/ABSOLUTE/PATH/TO/node</string>
+    <string>--disable-warning=ExperimentalWarning</string>
+    <string>src/cli.ts</string>
+    <string>run</string>
+    <string>--new-only</string>
+    <string>--yes</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SCRAPER_CONFIRM_USD</key>
+    <string>30</string>
+  </dict>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>0</integer>
+    <key>Hour</key>
+    <integer>4</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper/.data/logs/weekly.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper/.data/logs/weekly.err.log</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

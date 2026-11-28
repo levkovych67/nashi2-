@@ -169,4 +169,34 @@ describe("run", () => {
     expect(markdown).toContain("Разом: $6.00");
     expect(data.dropReasons).toEqual([{ reason: "works: невідомий candidateId", count: 1 }]);
   });
+
+  it("--research researches an artist with little text before synthesis, and the report counts its cost and searches", async () => {
+    const { go, claude } = setup([target("a1", { wikiTitle: null }), target("a2")]);
+    const A = "https://lviv.example.ua/band";
+    const found = fakeMessage({
+      content: [
+        { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "Артист a1" } },
+        { type: "web_search_tool_result", tool_use_id: "s1", content: [{ type: "web_search_result", url: A, title: "Історія", encrypted_content: "e", page_age: null }] },
+        { type: "text", text: `- Гурт заснували 1994 року. <${A}>`, citations: null },
+      ],
+      usage: { input_tokens: 100_000, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, server_tool_use: { web_search_requests: 3, web_fetch_requests: 0 } as unknown as number },
+    });
+    claude.directReply = (params) => (params.tools ? found : fakeMessage({ text: JSON.stringify(draft) }));
+    const s = await go({ research: true });
+    expect(s.collect.research).toMatchObject({ eligible: 1, done: 1 }); // a2 has a long Wikipedia article
+    const research = claude.direct.filter((d) => d.params.tools);
+    const synthesis = claude.direct.filter((d) => !d.params.tools);
+    expect(research).toHaveLength(1);
+    expect(synthesis).toHaveLength(2);
+    expect(JSON.stringify(synthesis[0]!.params.messages)).toContain("Гурт заснували 1994 року.");
+
+    const { data, markdown } = await writeReport(dir, new Date(NOW()));
+    expect(data.researched).toBe(1);
+    expect(data.searches).toBe(3);
+    expect(data.calls).toBe(3);
+    const synthesisUsd = (1200 * 4 + 3400 * 20 + 2500 * 0.2) / 1e6;
+    expect(data.usd).toBeCloseTo(0.4 + 3 * 0.01 + 2 * synthesisUsd, 6);
+    expect(markdown).toContain("Веб-дослідження (collect --research): 1");
+    expect(markdown).toContain("Веб-пошуків: 3");
+  });
 });

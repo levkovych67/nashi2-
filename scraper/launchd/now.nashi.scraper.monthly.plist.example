@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Щомісяця, 1-го числа о 04:30: нові митці й профілі, старші за 90 днів. Без параметра yes: якщо оцінка витрат на
+  Claude більша за SCRAPER_CONFIRM_USD (scraper/.env, за замовчуванням $5), запуск зупиняється перед Claude, і його
+  продовжують вручну з yes після перевірки оцінки (див. scraper/README.md).
+  Замініть /ABSOLUTE/PATH/TO/nashi2- на шлях до репозиторію, а /ABSOLUTE/PATH/TO/node — на вивід `command -v node`.
+  Ключі (ANTHROPIC_API_KEY, NASHI_ADMIN_API_TOKEN) — у scraper/.env, не тут. Як увімкнути й вимкнути — scraper/README.md, «Розклад».
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>now.nashi.scraper.monthly</string>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/ABSOLUTE/PATH/TO/node</string>
+    <string>--disable-warning=ExperimentalWarning</string>
+    <string>src/cli.ts</string>
+    <string>run</string>
+    <string>--stale-days</string>
+    <string>90</string>
+  </array>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Day</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>4</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper/.data/logs/monthly.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/nashi2-/scraper/.data/logs/monthly.err.log</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

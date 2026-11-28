@@ -105,7 +105,8 @@ function fileOf(url: string): string {
   }
 }
 
-function artistBlock(bundle: ArtistBundle): string {
+/** The artist as the site knows it (also the subject of web research). */
+export function artistBlock(bundle: ArtistBundle): string {
   const a = bundle.artist;
   const d = a.dates;
   const lines = [

@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { EnrichmentTarget } from "../backend/types.ts";
+import { classifyError, type ClaudeClient } from "../claude/client.ts";
+import { usageCost } from "../claude/cost.ts";
+import { estimateResearch, needsResearch, readResearch, RESEARCH_MAX_AGE_DAYS, runResearch, writeResearch, type ResearchConfig, type ResearchOutcome } from "../claude/research.ts";
+import type { Config } from "../config.ts";
 import { deezerData } from "../sources/deezer.ts";
 import { commonsPhotos } from "../sources/commons.ts";
 import { errorMessage, type SourceOptions } from "../sources/fetch.ts";
@@ -16,7 +20,7 @@ import { wikidataIds, wikidataProjects, type WikidataResult } from "../sources/w
 import { wikipediaDocuments } from "../sources/wikipedia.ts";
 import { youtubeData } from "../sources/youtube.ts";
 import { writeJsonAtomic } from "../store/files.ts";
-import { emptyState, readState, writeState } from "../store/state.ts";
+import { emptyState, readState, writeState, type ArtistState } from "../store/state.ts";
 
 const DAY_MS = 86_400_000;
 /** A bundle older than this is collected again. */
@@ -189,12 +193,35 @@ export function bundlePath(dataDir: string, id: string): string {
   return join(dataDir, "bundles", `${id}.json`);
 }
 
+/** `--research`: web research by Claude for artists with little document text. */
+export interface CollectResearchOptions {
+  cfg: ResearchConfig & Pick<Config, "confirmUsd">;
+  /** Called only when there is someone to research and the estimate passed the guard. */
+  client: () => ClaudeClient | Promise<ClaudeClient>;
+  /** Go on even when the estimate is above `confirmUsd`. */
+  yes?: boolean;
+}
+
 export interface RunCollectOptions extends CollectOptions {
   limit?: number | null;
   /** Artist ids or slugs. */
   ids?: string[] | null;
+  /** Collect again even fresh bundles (and, with `research`, research again). */
   force?: boolean;
+  research?: CollectResearchOptions | null;
   log?: (message: string) => void;
+}
+
+export interface ResearchSummary {
+  /** Artists selected for research (little text, no research younger than 90 days). */
+  eligible: number;
+  estimateUsd: number;
+  done: number;
+  /** Researched, but nothing verifiable found (or refused, cut off). */
+  empty: number;
+  /** The API rejected the request (400). */
+  failed: number;
+  usd: number;
 }
 
 export interface CollectSummary {
@@ -204,6 +231,8 @@ export interface CollectSummary {
   errors: number;
   /** `--ids` entries that matched no artist. */
   notFound: string[];
+  /** Null without `--research`. */
+  research: ResearchSummary | null;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -215,12 +244,98 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** Collects artists that have no bundle or one older than 30 days (all selected ones with `force`) and writes `bundles/<id>.json` plus the state. */
+async function readBundle(dataDir: string, id: string): Promise<ArtistBundle> {
+  return JSON.parse(await readFile(bundlePath(dataDir, id), "utf8")) as ArtistBundle;
+}
+
+/** Writes the bundle and points the state's `collect.bundleHash` at it, so synthesis sees the change. */
+async function saveBundle(dataDir: string, t: EnrichmentTarget, bundle: ArtistBundle, edit: (state: ArtistState) => void): Promise<void> {
+  await writeJsonAtomic(bundlePath(dataDir, t.id), bundle);
+  const state = (await readState(t.id, dataDir)) ?? emptyState(t.id, t.slug);
+  state.slug = t.slug;
+  state.collect = { at: state.collect?.at ?? bundle.collectedAt, bundleHash: bundleHash(bundle), errors: state.collect?.errors ?? bundle.errors.map((e) => `${e.source}: ${e.message}`) };
+  edit(state);
+  await writeState(state, dataDir);
+}
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/**
+ * `--research`: researches the selected artists that have a bundle with too little text and no research younger than
+ * 90 days (any age with `force`). The estimate goes through the cost guard first; above `confirmUsd` nothing is sent
+ * without `yes`. A rejected request (400) is noted in the artist's state and tried again next time; any other API
+ * error stops the stage (the next run continues).
+ */
+async function researchStage(
+  selected: EnrichmentTarget[],
+  opts: CollectResearchOptions,
+  ctx: { dataDir: string; now: () => number; limit?: number | null; force?: boolean; log: (m: string) => void },
+): Promise<ResearchSummary> {
+  const { dataDir, now, log } = ctx;
+  const due: EnrichmentTarget[] = [];
+  for (const t of selected) {
+    if (!(await exists(bundlePath(dataDir, t.id)))) continue;
+    if (!needsResearch(await readBundle(dataDir, t.id))) continue;
+    const at = Date.parse((await readResearch(dataDir, t.id))?.at ?? "");
+    if (!ctx.force && Number.isFinite(at) && now() - at < RESEARCH_MAX_AGE_DAYS * DAY_MS) continue;
+    due.push(t);
+  }
+  const chosen = ctx.limit ? due.slice(0, ctx.limit) : due;
+  const estimate = estimateResearch(chosen.length, opts.cfg);
+  const summary: ResearchSummary = { eligible: chosen.length, estimateUsd: estimate.usd, done: 0, empty: 0, failed: 0, usd: 0 };
+  if (chosen.length === 0) {
+    log("Веб-дослідження: немає митців з малою кількістю тексту, яких ще не досліджено.");
+    return summary;
+  }
+  log(`Веб-дослідження: митців ${chosen.length} (${opts.cfg.model}, effort ${opts.cfg.effort}, web_search і web_fetch до 5 разів). Оцінка: ≈ ${usd(estimate.usd)}.`);
+  if (estimate.usd > opts.cfg.confirmUsd && !opts.yes) {
+    throw new Error(`Оцінка веб-дослідження ≈ ${usd(estimate.usd)} більша за SCRAPER_CONFIRM_USD (${usd(opts.cfg.confirmUsd)}). Щоб продовжити, додайте --yes або зменште вибір (--limit, --ids).`);
+  }
+  const client = await opts.client();
+  let n = 0;
+  for (const t of chosen) {
+    n++;
+    const bundle = await readBundle(dataDir, t.id);
+    const previous = bundle.documents.find((d) => d.kind === "RESEARCH") ?? null;
+    bundle.documents = bundle.documents.filter((d) => d.kind !== "RESEARCH");
+    let outcome: Omit<ResearchOutcome, "status"> & { status: ResearchOutcome["status"] | "ERRORED" };
+    try {
+      outcome = await runResearch(bundle, opts.cfg, client);
+    } catch (e) {
+      if (classifyError(e) !== "rejected") throw e; // stop: the next run continues with the artists left
+      outcome = { status: "ERRORED", document: null, usage: [], facts: 0, dropped: 0, detail: e instanceof Error ? e.message : String(e) };
+    }
+    // a failed or empty new attempt does not throw away an earlier result
+    const document = outcome.document ?? previous;
+    if (document) bundle.documents.push(document);
+    const at = new Date(now()).toISOString();
+    const detail = outcome.detail ? { detail: outcome.detail } : {};
+    // a rejected request (400) is not billed and may be our own fault, fixed later: no record, so it is tried again
+    if (outcome.status !== "ERRORED") await writeResearch(dataDir, t.id, { at, status: outcome.status, document, facts: outcome.facts, usage: outcome.usage, ...detail });
+    await saveBundle(dataDir, t, bundle, (state) => {
+      state.research = { at, status: outcome.status, facts: outcome.facts, usage: outcome.usage, ...(outcome.detail ? { error: outcome.detail } : {}) };
+    });
+    summary.usd += usageCost(outcome.usage);
+    if (outcome.status === "OK") summary.done++;
+    else if (outcome.status === "ERRORED") summary.failed++;
+    else summary.empty++;
+    const what = outcome.status === "OK" ? `фактів: ${outcome.facts}` : outcome.status === "EMPTY" ? "перевірюваних фактів не знайдено" : `${outcome.status}${outcome.detail ? ` (${outcome.detail})` : ""}`;
+    log(`[дослідження ${n}/${chosen.length}] ${t.name} — ${what}`);
+  }
+  return summary;
+}
+
+/**
+ * Collects artists that have no bundle or one older than 30 days (all selected ones with `force`) and writes
+ * `bundles/<id>.json` plus the state. A stored research document goes back into a re-collected bundle while the
+ * artist still has little text (research is paid for once, not lost on the next collect). With `research`, the
+ * research stage follows.
+ */
 export async function runCollect(targets: EnrichmentTarget[], opts: RunCollectOptions): Promise<CollectSummary> {
-  const { limit, ids, force, log = () => {}, ...sourceOpts } = opts; // only source options go on to the adapters
+  const { limit, ids, force, research, log = () => {}, ...sourceOpts } = opts; // only source options go on to the adapters
   const dataDir = sourceOpts.dataDir!;
   const now = sourceOpts.now ?? Date.now;
-  const summary: CollectSummary = { processed: 0, skipped: 0, withErrors: 0, errors: 0, notFound: [] };
+  const summary: CollectSummary = { processed: 0, skipped: 0, withErrors: 0, errors: 0, notFound: [], research: null };
   const wanted = ids ? new Set(ids) : null;
   if (ids) summary.notFound = ids.filter((id) => !targets.some((t) => t.id === id || t.slug === id));
   const selected = wanted ? targets.filter((t) => wanted.has(t.id) || wanted.has(t.slug)) : targets;
@@ -240,6 +355,8 @@ export async function runCollect(targets: EnrichmentTarget[], opts: RunCollectOp
     n++;
     log(`[${n}/${batch.length}] ${t.name}`);
     const bundle = await collect(t, { ...sourceOpts, targets });
+    const stored = (await readResearch(dataDir, t.id))?.document;
+    if (stored && needsResearch(bundle)) bundle.documents.push(stored);
     await writeJsonAtomic(bundlePath(dataDir, t.id), bundle);
     const state = (await readState(t.id, dataDir)) ?? emptyState(t.id, t.slug);
     state.slug = t.slug;
@@ -252,5 +369,6 @@ export async function runCollect(targets: EnrichmentTarget[], opts: RunCollectOp
       log(`  помилок джерел: ${bundle.errors.length}`);
     }
   }
+  if (research) summary.research = await researchStage(selected, research, { dataDir, now, limit, force, log });
   return summary;
 }

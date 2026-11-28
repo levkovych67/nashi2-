@@ -192,6 +192,23 @@ describe("assemble", () => {
     expect(run(makeBundle("a1"), d).input.biography?.sources.map((s) => s.title)).toEqual(["Офіційний сайт", "Гурт a1"]);
   });
 
+  it("lists the pages of a cited research document as sources, not the document itself, without repeats", () => {
+    const b = makeBundle("a1");
+    b.documents.push({
+      id: "research", kind: "RESEARCH", title: "Веб-дослідження Claude", url: "https://festival.example.com/2019", lang: "uk", license: null,
+      text: "- Факт. Джерело: https://festival.example.com/2019",
+      sources: [{ title: "Лайнап 2019", url: "https://festival.example.com/2019" }, { title: "Офіційний сайт", url: "https://a1.example.com/" }],
+    });
+    const d = draftWith({
+      sourceChecks: [...validDraft().sourceChecks, { documentId: "research", verdict: "SAME" }],
+      biography: { paragraphs: [{ text: "Один.", documentIds: ["site"] }, { text: "Два.", documentIds: ["research"] }], usesWikipediaText: false },
+    });
+    expect(run(b, d).input.biography?.sources).toEqual([
+      { title: "Офіційний сайт", url: "https://a1.example.com/" },
+      { title: "Лайнап 2019", url: "https://festival.example.com/2019" },
+    ]);
+  });
+
   it("photos: store comes from the candidate, alt is cut to 200, a non-https photo is dropped", () => {
     const b = makeBundle("a1");
     b.candidates.photos.push({ ...b.candidates.photos[0]!, id: "p-http", url: "http://example.com/x.jpg" });

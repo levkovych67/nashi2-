@@ -8,6 +8,8 @@ export interface ArtistState {
   id: string;
   slug: string;
   collect?: { at: string; bundleHash: string; errors: string[] };
+  /** The last web research (`collect --research`); its document is in `research/<id>.json`. */
+  research?: { at: string; status: string; facts: number; usage: CallUsage[]; error?: string };
   synthesize?: {
     at: string;
     /** Hash of the bundle Claude was given. */

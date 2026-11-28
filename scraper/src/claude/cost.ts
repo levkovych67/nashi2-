@@ -22,8 +22,10 @@ export const PRICES: Record<string, { input: number; output: number; cacheRead: 
   "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
 };
 const DEFAULT_MODEL = "claude-opus-5-5";
+/** Web search is billed per search on top of tokens: $10 per 1000 searches (web fetch costs only tokens). */
+export const WEB_SEARCH_USD = 0.01;
 
-function priceOf(model: string): { input: number; output: number; cacheRead: number } {
+export function priceOf(model: string): { input: number; output: number; cacheRead: number } {
   return PRICES[model] ?? PRICES[DEFAULT_MODEL]!;
 }
 
@@ -38,6 +40,8 @@ export interface CallUsage {
   outputTokens: number;
   cacheCreationInputTokens: number;
   cacheReadInputTokens: number;
+  /** Web searches made by the server-side tool during this call (research only). */
+  webSearches?: number;
 }
 
 export interface CostEstimate {
@@ -70,13 +74,13 @@ export function estimateCost(bundles: ArtistBundle[], cfg: Pick<Config, "model">
   return { artists: bundles.length, inputTokens, outputTokens, usd };
 }
 
-/** What the recorded calls cost, at each answering model's prices. */
+/** What the recorded calls cost, at each answering model's prices, plus web searches. */
 export function usageCost(usages: CallUsage[]): number {
   let usd = 0;
   for (const u of usages) {
     const p = priceOf(u.model);
     const full = u.inputTokens * p.input + u.cacheCreationInputTokens * p.input * CACHE_WRITE_FACTOR + u.cacheReadInputTokens * p.cacheRead + u.outputTokens * p.output;
-    usd += (full / 1e6) * (u.mode === "batch" ? BATCH_DISCOUNT : 1);
+    usd += (full / 1e6) * (u.mode === "batch" ? BATCH_DISCOUNT : 1) + (u.webSearches ?? 0) * WEB_SEARCH_USD;
   }
   return usd;
 }

@@ -19,6 +19,8 @@ export interface RunOptions {
   mode: Mode;
   yes?: boolean;
   includeFlagged?: boolean;
+  /** Web research by Claude during collect, for artists with little text. */
+  research?: boolean;
   log?: (message: string) => void;
 }
 
@@ -57,7 +59,8 @@ export async function runPipeline(cfg: SynthesizeConfig, deps: RunDeps, opts: Ru
   log(`Митців: ${sync.total}; до обробки: ${wanted.length}${opts.newOnly ? " (лише нові)" : ""}.`);
 
   log("2/5 Збір матеріалів…");
-  const collect = await runCollect(targets, { ...deps.source, dataDir: cfg.dataDir, targets, limit: opts.limit, ids: wanted, log });
+  const research = opts.research ? { cfg, client: deps.claude, yes: opts.yes } : null;
+  const collect = await runCollect(targets, { ...deps.source, dataDir: cfg.dataDir, targets, limit: opts.limit, ids: wanted, research, log });
 
   log("3/5 Складання біографій Claude…");
   const newIds = targets.filter(isNew).map((t) => t.id);

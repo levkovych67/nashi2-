@@ -156,10 +156,14 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
       const sources: { title: string; url: string }[] = [];
       for (const id of cited) {
         const d = docs.get(id)!;
-        const url = parseHttp(d.url) ? d.url.trim() : null;
-        if (!url) drop("biography", "джерело без http(s) URL");
-        else if (sources.length >= MAX_ITEMS) drop("biography", `понад ${MAX_ITEMS} джерел`);
-        else sources.push({ title: collapseWhitespace(d.title) || url, url });
+        // a research document stands for the pages its notes came from
+        for (const s of d.sources?.length ? d.sources : [{ title: d.title, url: d.url }]) {
+          const url = parseHttp(s.url) ? s.url.trim() : null;
+          if (!url) drop("biography", "джерело без http(s) URL");
+          else if (sources.some((x) => x.url === url)) continue;
+          else if (sources.length >= MAX_ITEMS) drop("biography", `понад ${MAX_ITEMS} джерел`);
+          else sources.push({ title: collapseWhitespace(s.title) || url, url });
+        }
       }
       const wikipedia = draft.biography.usesWikipediaText || cited.some((id) => docs.get(id)!.kind === "WIKIPEDIA");
       biography = { paragraphs, sources, license: wikipedia ? WIKIPEDIA_LICENSE : null };
