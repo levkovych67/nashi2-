@@ -55,14 +55,28 @@ function parseHttp(raw: string | null | undefined, httpsOnly = false): URL | nul
 /** Why an item (or an optional URL) was dropped: the URL is http(s), but the server's `java.net.URI` would refuse it. */
 export const UNSAFE_URL = "URL із символами, яких не приймає сервер";
 
+/** Characters `java.net.URI` refuses but that may legally appear percent-encoded in a path, query or fragment. */
+const JDK_ENCODE = /[\p{Cc} "<>\\^`{|}]/gu;
+
 /**
- * `raw` in the form sent to the server: `new URL(raw).href` (punycode host, percent-encoded spaces and non-ASCII).
+ * Percent-encodes what `java.net.URI` refuses in the path, query and fragment of a `new URL().href`, whatever the
+ * Node version (WHATWG encodes `^` only in newer ones). The `scheme://authority` part and existing `%XX` stay as is.
+ */
+export function encodeForJdk(href: string): string {
+  const m = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)([\s\S]*)$/i.exec(href);
+  if (!m) return href;
+  return m[1]! + m[2]!.replace(JDK_ENCODE, (c) => [...new TextEncoder().encode(c)].map((b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`).join(""));
+}
+
+/**
+ * `raw` in the form sent to the server: `new URL(raw).href` (punycode host, percent-encoded spaces and non-ASCII), then `^|{}` and the like percent-encoded by `encodeForJdk`.
  * `url` is null when `raw` is no http(s) URL, or, with `unsafe`, when even that form is refused by the backend.
  */
 export function wireUrl(raw: string | null | undefined, httpsOnly = false): { url: string | null; unsafe: boolean } {
   const u = parseHttp(raw, httpsOnly);
   if (!u) return { url: null, unsafe: false };
-  return isWireUrl(u.href, httpsOnly) ? { url: u.href, unsafe: false } : { url: null, unsafe: true };
+  const href = encodeForJdk(u.href);
+  return isWireUrl(href, httpsOnly) ? { url: href, unsafe: false } : { url: null, unsafe: true };
 }
 
 /** Key for comparing URLs: no scheme difference, `www.`, fragment, trailing slash or utm parameters. */

@@ -25,7 +25,7 @@ const JDK_HOST = new RegExp(`^(?:\\d{1,3}(?:\\.\\d{1,3}){3}|\\[[0-9a-f:.]+\\]|${
 /**
  * True when both WHATWG `URL` and the backend's `java.net.URI` check (EnrichmentValidator.isUrl: absolute http(s) with a
  * host, at most 2048 characters) accept `value` as is. `new URL(raw).href` (punycode host, percent-encoded spaces and
- * non-ASCII) passes unless it still has `|^{}\`, a malformed `%`, `_` in the host, `[]` in the path or a second `#`.
+ * non-ASCII) (plus `encodeForJdk` for `|^{}\``) passes unless it has a malformed `%`, `_` in the host, `[]` in the path or a second `#`.
  */
 export function isWireUrl(value: string, httpsOnly = false): boolean {
   if (value.length > MAX_URL_CHARS || JDK_REFUSED.test(value)) return false;

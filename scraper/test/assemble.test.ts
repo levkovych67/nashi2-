@@ -321,9 +321,14 @@ describe("URL parity with the backend validator", () => {
   const NORMALIZED: Record<string, string> = {
     "https://океанельзи.укр/": "https://xn--80ajbifhkof0m.xn--j1amh/",
     "https://a.com/a b": "https://a.com/a%20b",
+    "https://a.com/^x": "https://a.com/%5Ex",
+    "https://a.com/x|y": "https://a.com/x%7Cy",
+    "https://a.com/?q={x}": "https://a.com/?q=%7Bx%7D",
+    'https://a.com/`"<>': "https://a.com/%60%22%3C%3E",
+    "https://a.com/%41^%7C": "https://a.com/%41%5E%7C",
   };
   /** Refused by the JDK even after `new URL().href`. */
-  const REFUSED = ["https://my_band.example.com/", "https://a.com/x|y", "https://a.com/^x", "https://a.com/?q={x}", "https://a.com/%zz"];
+  const REFUSED = ["https://my_band.example.com/", "https://a.com/%zz", "https://a.1com/^x"];
 
   it("isWireUrl refuses the raw forms and accepts the normalized ones", () => {
     for (const [raw, href] of Object.entries(NORMALIZED)) {
@@ -345,7 +350,7 @@ describe("URL parity with the backend validator", () => {
     const b = makeBundle("a1");
     const raws = [...Object.keys(NORMALIZED), ...REFUSED];
     b.candidates.links = raws.map((url, i) => ({ id: `l${i}`, platform: "WEBSITE" as const, url, sourceId: "mb" }));
-    b.candidates.photos[0] = { ...b.candidates.photos[0]!, url: "https://upload.wikimedia.org/a/Band live.jpg", thumbUrl: "https://upload.wikimedia.org/x|y.jpg" };
+    b.candidates.photos[0] = { ...b.candidates.photos[0]!, url: "https://upload.wikimedia.org/a/Band live.jpg", thumbUrl: "https://my_cdn.wikimedia.org/x.jpg" };
     b.documents.push({
       id: "research", kind: "RESEARCH", title: "Дослідження", url: "https://a1.example.com/", lang: "uk", license: null, text: "-",
       sources: [{ title: "Сайт", url: "https://океанельзи.укр/" }, { title: "Погане", url: "https://my_band.example.com/" }],

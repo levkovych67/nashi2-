@@ -182,14 +182,18 @@ class EnrichmentValidatorTest {
         String[][] normalized = {
                 {"https://океанельзи.укр/", "https://xn--80ajbifhkof0m.xn--j1amh/"},
                 {"https://a.com/a b", "https://a.com/a%20b"},
+                {"https://a.com/^x", "https://a.com/%5Ex"},
+                {"https://a.com/x|y", "https://a.com/x%7Cy"},
+                {"https://a.com/?q={x}", "https://a.com/?q=%7Bx%7D"},
+                {"https://a.com/`\"<>", "https://a.com/%60%22%3C%3E"},
+                {"https://a.com/%41^%7C", "https://a.com/%41%5E%7C"},
         };
         for (String[] pair : normalized) {
             assertThat(EnrichmentValidator.isUrl(pair[0], false)).as(pair[0]).isFalse();
             assertThat(EnrichmentValidator.isUrl(pair[1], false)).as(pair[1]).isTrue();
         }
         // still refused after normalization: the scraper drops these
-        for (String raw : new String[] {"https://my_band.example.com/", "https://a.com/x|y", "https://a.com/^x",
-                "https://a.com/?q={x}", "https://a.com/%zz", "https://a.com/[x]", "https://a.com/#a#b",
+        for (String raw : new String[] {"https://my_band.example.com/", "https://a.com/%zz", "https://a.com/[x]", "https://a.com/#a#b",
                 "https://-a.com/", "https://a.1com/", "https:a.com"}) {
             assertThat(EnrichmentValidator.isUrl(raw, false)).as(raw).isFalse();
         }
