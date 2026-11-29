@@ -1,0 +1,21 @@
+name: Scraper
+on:
+  push:
+    branches: [main]
+    paths: ['scraper/**', 'contracts/**', 'package*.json', '.github/workflows/scraper.yml']
+  pull_request:
+    paths: ['scraper/**', 'contracts/**', 'package*.json', '.github/workflows/scraper.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w scraper
+      - run: npm test -w scraper

@@ -44,8 +44,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck -w scraper
-      - run: npm test -w scraper
       - run: npm test -w contracts
       - run: npm run typecheck -w web
       - run: npm test -w web
