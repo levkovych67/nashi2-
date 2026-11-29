@@ -12,7 +12,7 @@ describe('musicEmbedSrc', () => {
     [e('SPOTIFY', 'ALBUM', SP), `https://open.spotify.com/embed/album/${SP}`],
     [e('SPOTIFY', 'TRACK', SP), `https://open.spotify.com/embed/track/${SP}`],
     [e('SPOTIFY', 'PLAYLIST', SP), `https://open.spotify.com/embed/playlist/${SP}`],
-    [e('DEEZER', 'ARTIST', '796042'), 'https://widget.deezer.com/widget/auto/artist/796042'],
+    [e('DEEZER', 'ARTIST', '796042'), 'https://widget.deezer.com/widget/auto/artist/796042/top_tracks'],
     [e('DEEZER', 'PLAYLIST', '1'), 'https://widget.deezer.com/widget/auto/playlist/1'],
     [e('APPLE_MUSIC', 'ALBUM', '1033595614'), 'https://embed.music.apple.com/ua/album/1033595614'],
     [e('APPLE_MUSIC', 'TRACK', '1033595614:1033596607'), 'https://embed.music.apple.com/ua/album/1033595614?i=1033596607'],

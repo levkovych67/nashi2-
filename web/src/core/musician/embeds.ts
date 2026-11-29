@@ -19,7 +19,9 @@ export function musicEmbedSrc(e: MusicEmbed): string | null {
     case 'SPOTIFY':
       return SPOTIFY.test(id) ? `https://open.spotify.com/embed/${k}/${id}` : null
     case 'DEEZER':
-      return NUMERIC.test(id) ? `https://widget.deezer.com/widget/auto/${k}/${id}` : null
+      if (!NUMERIC.test(id)) return null
+      // The bare artist widget is empty; top_tracks makes it play the artist's popular songs
+      return kind === 'ARTIST' ? `https://widget.deezer.com/widget/auto/artist/${id}/top_tracks` : `https://widget.deezer.com/widget/auto/${k}/${id}`
     case 'APPLE_MUSIC': {
       if (kind === 'ALBUM') return NUMERIC.test(id) ? `https://embed.music.apple.com/ua/album/${id}` : null
       if (kind === 'TRACK') {

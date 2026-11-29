@@ -294,7 +294,8 @@ infra/.env.example, infra/DEPLOY.md, docs/01-decisions.md, docs/02-contracts.md 
     | Провайдер | `src` |
     |---|---|
     | SPOTIFY | `https://open.spotify.com/embed/{artist\|album\|track\|playlist}/{id}` |
-    | DEEZER | `https://widget.deezer.com/widget/auto/{artist\|album\|track\|playlist}/{id}` |
+    | DEEZER ARTIST | `https://widget.deezer.com/widget/auto/artist/{id}/top_tracks` |
+    | DEEZER ALBUM/TRACK/PLAYLIST | `https://widget.deezer.com/widget/auto/{album\|track\|playlist}/{id}` |
     | APPLE_MUSIC ALBUM | `https://embed.music.apple.com/ua/album/{albumId}` |
     | APPLE_MUSIC TRACK | `https://embed.music.apple.com/ua/album/{albumId}?i={trackId}` |
     | APPLE_MUSIC PLAYLIST | `https://embed.music.apple.com/ua/playlist/{id}` |
