@@ -11,7 +11,7 @@ import { collapseWhitespace, truncateText } from "../sources/text.ts";
 import type { ArtistBundle } from "../sources/types.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { readState, writeState } from "../store/state.ts";
-import { MAX_AI_MODEL_CHARS, MAX_ALT_CHARS, MAX_BIOGRAPHY_CHARS, MAX_ITEMS, MAX_PARAGRAPH_CHARS, MAX_PARAGRAPHS, MAX_URL_CHARS } from "./schema.ts";
+import { isWireUrl, MAX_AI_MODEL_CHARS, MAX_ALT_CHARS, MAX_BIOGRAPHY_CHARS, MAX_ITEMS, MAX_PARAGRAPH_CHARS, MAX_PARAGRAPHS, MAX_URL_CHARS } from "./schema.ts";
 
 export interface Dropped {
   kind: string;
@@ -50,6 +50,19 @@ function parseHttp(raw: string | null | undefined, httpsOnly = false): URL | nul
   } catch {
     return null;
   }
+}
+
+/** Why an item (or an optional URL) was dropped: the URL is http(s), but the server's `java.net.URI` would refuse it. */
+export const UNSAFE_URL = "URL із символами, яких не приймає сервер";
+
+/**
+ * `raw` in the form sent to the server: `new URL(raw).href` (punycode host, percent-encoded spaces and non-ASCII).
+ * `url` is null when `raw` is no http(s) URL, or, with `unsafe`, when even that form is refused by the backend.
+ */
+export function wireUrl(raw: string | null | undefined, httpsOnly = false): { url: string | null; unsafe: boolean } {
+  const u = parseHttp(raw, httpsOnly);
+  if (!u) return { url: null, unsafe: false };
+  return isWireUrl(u.href, httpsOnly) ? { url: u.href, unsafe: false } : { url: null, unsafe: true };
 }
 
 /** Key for comparing URLs: no scheme difference, `www.`, fragment, trailing slash or utm parameters. */
@@ -102,6 +115,12 @@ const cut = (text: string, max: number) => truncateText(text.trim(), max).trimEn
 export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: string): AssembleResult {
   const dropped: Dropped[] = [];
   const drop = (kind: string, reason: string) => void dropped.push({ kind, reason });
+  /** An optional URL in its wire form; one the server would refuse becomes null, and that is said in `dropped`. */
+  const optionalUrl = (kind: string, raw: string | null | undefined, httpsOnly = false): string | null => {
+    const w = wireUrl(raw, httpsOnly);
+    if (w.unsafe) drop(kind, `${UNSAFE_URL} (замінено на null)`);
+    return w.url;
+  };
 
   // verdicts: only SAME documents may be cited; a document that is not SAME (DIFFERENT, UNSURE) also takes its candidates away
   const verdict = new Map(draft.sourceChecks.map((c) => [c.documentId, c.verdict]));
@@ -158,8 +177,8 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
         const d = docs.get(id)!;
         // a research document stands for the pages its notes came from
         for (const s of d.sources?.length ? d.sources : [{ title: d.title, url: d.url }]) {
-          const url = parseHttp(s.url) ? s.url.trim() : null;
-          if (!url) drop("biography", "джерело без http(s) URL");
+          const { url, unsafe } = wireUrl(s.url);
+          if (!url) drop("biography", unsafe ? UNSAFE_URL : "джерело без http(s) URL");
           else if (sources.some((x) => x.url === url)) continue;
           else if (sources.length >= MAX_ITEMS) drop("biography", `понад ${MAX_ITEMS} джерел`);
           else sources.push({ title: collapseWhitespace(s.title) || url, url });
@@ -176,32 +195,34 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
 
   const seenPhotoUrls = new Set<string>();
   const images = pick("photos", draft.photos, c.photos, (p): EnrichmentInput["images"][number] | string => {
-    const url = parseHttp(p.url, true) ? p.url.trim() : null;
-    const sourceUrl = parseHttp(p.credit.sourceUrl) ? p.credit.sourceUrl.trim() : null;
-    if (!url) return "URL фото не https";
-    if (!sourceUrl) return "немає credit.sourceUrl";
+    const { url, unsafe } = wireUrl(p.url, true);
+    const source = wireUrl(p.credit.sourceUrl);
+    const sourceUrl = source.url;
+    if (!url) return unsafe ? UNSAFE_URL : "URL фото не https";
+    if (!sourceUrl) return source.unsafe ? UNSAFE_URL : "немає credit.sourceUrl";
     const key = normalizeUrl(url)!;
     if (seenPhotoUrls.has(key)) return "повтор";
     seenPhotoUrls.add(key);
     const alt = draft.photos.find((x) => x.candidateId === p.id)?.alt ?? "";
     return {
       url,
-      thumbUrl: parseHttp(p.thumbUrl, true) ? p.thumbUrl!.trim() : null,
+      thumbUrl: optionalUrl("photos", p.thumbUrl, true),
       alt: cut(collapseWhitespace(alt), MAX_ALT_CHARS),
-      credit: { author: p.credit.author, license: p.credit.license, licenseUrl: parseHttp(p.credit.licenseUrl) ? p.credit.licenseUrl!.trim() : null, sourceUrl },
+      credit: { author: p.credit.author, license: p.credit.license, licenseUrl: optionalUrl("photos", p.credit.licenseUrl), sourceUrl },
       store: p.storeAllowed,
     };
   });
 
   const works = pick("works", draft.works, c.works, (w): EnrichmentInput["works"][number] | string => {
     const title = collapseWhitespace(w.title);
-    return title ? { title, year: w.year, type: w.type, url: parseHttp(w.url) ? w.url!.trim() : null } : "порожня назва";
+    return title ? { title, year: w.year, type: w.type, url: optionalUrl("works", w.url) } : "порожня назва";
   });
 
   const music = pick("music", draft.music, c.music, (m): EnrichmentInput["music"][number] | string => {
     if (!isValidEmbed(m.provider, m.kind, m.externalId)) return "недійсний externalId плеєра";
-    if (!parseHttp(m.url)) return "URL плеєра не http(s)";
-    return { provider: m.provider, kind: m.kind, externalId: m.externalId, title: m.title === null ? null : collapseWhitespace(m.title) || null, url: m.url.trim() };
+    const { url, unsafe } = wireUrl(m.url);
+    if (!url) return unsafe ? UNSAFE_URL : "URL плеєра не http(s)";
+    return { provider: m.provider, kind: m.kind, externalId: m.externalId, title: m.title === null ? null : collapseWhitespace(m.title) || null, url };
   });
 
   const videos = pick("videos", draft.videos, c.videos, (v): EnrichmentInput["videos"][number] | string => {
@@ -211,18 +232,24 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
 
   const seenLinks = new Set<string>();
   const links = pick("links", draft.links, c.links, (l): EnrichmentInput["links"][number] | string => {
-    const key = parseHttp(l.url) ? normalizeUrl(l.url) : null;
-    if (!key) return "URL посилання не http(s)";
+    const { url, unsafe } = wireUrl(l.url);
+    const key = url ? normalizeUrl(url) : null;
+    if (!url || !key) return unsafe ? UNSAFE_URL : "URL посилання не http(s)";
     if (seenLinks.has(key)) return "повтор за URL";
     seenLinks.add(key);
-    return { platform: l.platform, url: l.url.trim() };
+    return { platform: l.platform, url };
   });
 
   // projects and products without a candidate: their url must come from the bundle, and they need a citable source
   const known = bundleUrlKeys(bundle, citable, different);
-  const ownUrl = (raw: string | null): string | null => {
-    const key = raw && parseHttp(raw) ? normalizeUrl(raw) : null;
-    return key && known.has(key) ? raw!.trim() : null;
+  const ownUrl = (kind: string, raw: string | null): string | null => {
+    if (!raw) return null;
+    const key = parseHttp(raw) ? normalizeUrl(raw) : null;
+    if (!key || !known.has(key)) {
+      drop(kind, "url не знайдено в пакеті (замінено на null)");
+      return null;
+    }
+    return optionalUrl(kind, raw);
   };
   const projectsById = new Map(c.projects.map((p) => [p.id, p]));
   const projects: EnrichmentInput["projects"] = [];
@@ -243,11 +270,8 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
     }
     seenProjects.add(cand ? cand.id : name.toLowerCase());
     let url: string | null;
-    if (cand) url = parseHttp(cand.url) ? cand.url!.trim() : null;
-    else {
-      url = ownUrl(p.url);
-      if (p.url && !url) drop("projects", "url не знайдено в пакеті (замінено на null)");
-    }
+    if (cand) url = optionalUrl("projects", cand.url);
+    else url = ownUrl("projects", p.url);
     projects.push({
       name,
       role: cut(collapseWhitespace(p.role ?? ""), 200) || (cand?.role ?? null),
@@ -264,9 +288,7 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
     else if (citedDocs(p.documentIds).length === 0) drop("products", "немає джерела з вердиктом SAME");
     else if (products.length >= MAX_ITEMS) drop("products", `понад ${MAX_ITEMS}`);
     else {
-      const url = ownUrl(p.url);
-      if (p.url && !url) drop("products", "url не знайдено в пакеті (замінено на null)");
-      products.push({ title, kind: p.kind, year: p.year, url });
+      products.push({ title, kind: p.kind, year: p.year, url: ownUrl("products", p.url) });
     }
   }
 

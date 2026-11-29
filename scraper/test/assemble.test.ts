@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { assemble, contentHashOf, normalizeUrl, outPath, runAssemble } from "../src/assemble/assemble.ts";
-import { validateEnrichmentInput } from "../src/assemble/schema.ts";
+import { assemble, contentHashOf, normalizeUrl, outPath, runAssemble, UNSAFE_URL, wireUrl } from "../src/assemble/assemble.ts";
+import { isWireUrl, validateEnrichmentInput } from "../src/assemble/schema.ts";
 import type { EnrichmentInput } from "../src/backend/types.ts";
 import { bundleHash } from "../src/collect/collect.ts";
 import { draftPath, recordOutcome } from "../src/claude/drafts.ts";
@@ -306,6 +306,72 @@ describe("EnrichmentInput schema", () => {
     expect(problems((i) => (i.biography!.paragraphs = Array.from({ length: 11 }, () => "б".repeat(2000))))).toContain("biography.paragraphs");
     expect(problems((i) => (i.aiModel = "m".repeat(101)))).toContain("aiModel");
     expect(problems((i) => ((i as Record<string, unknown>).extra = 1))).toContain("");
+  });
+
+  it("rejects a blank biography source title, like the server", () => {
+    expect(problems((i) => (i.biography!.sources[0]!.title = ""))).toContain("biography.sources[0].title");
+    expect(problems((i) => (i.biography!.sources[0]!.title = "  \t"))).toContain("biography.sources[0].title");
+    expect(problems((i) => (i.biography!.sources[0]!.title = " Вікіпедія "))).toEqual([]);
+  });
+});
+
+/** The backend checks URLs with `java.net.URI` + `getHost() != null` (EnrichmentValidator.isUrl); Node's URL is laxer. */
+describe("URL parity with the backend validator", () => {
+  /** Raw forms the JDK refuses but whose `new URL().href` it accepts (EnrichmentValidatorTest mirrors these). */
+  const NORMALIZED: Record<string, string> = {
+    "https://океанельзи.укр/": "https://xn--80ajbifhkof0m.xn--j1amh/",
+    "https://a.com/a b": "https://a.com/a%20b",
+  };
+  /** Refused by the JDK even after `new URL().href`. */
+  const REFUSED = ["https://my_band.example.com/", "https://a.com/x|y", "https://a.com/^x", "https://a.com/?q={x}", "https://a.com/%zz"];
+
+  it("isWireUrl refuses the raw forms and accepts the normalized ones", () => {
+    for (const [raw, href] of Object.entries(NORMALIZED)) {
+      expect(isWireUrl(raw), raw).toBe(false);
+      expect(wireUrl(raw)).toEqual({ url: href, unsafe: false });
+      expect(isWireUrl(href), href).toBe(true);
+    }
+    for (const raw of REFUSED) {
+      expect(isWireUrl(raw), raw).toBe(false);
+      expect(wireUrl(raw), raw).toEqual({ url: null, unsafe: true });
+    }
+    for (const bad of ["https://a.com/[x]", "https://a.com/#a#b", "https://-a.com/", "https://a.1com/", "https:a.com", "https:///a.com", " https://a.com/"]) expect(isWireUrl(bad), bad).toBe(false);
+    for (const ok of ["https://a.com/?q=[1]", "https://a1.bandcamp.com", "http://127.0.0.1:8080/x", "https://user@a.com:443/шлях?q=a%20b#frag", "https://a.com./"]) expect(isWireUrl(ok), ok).toBe(true);
+    expect(isWireUrl("http://a.com/", true)).toBe(false);
+    expect(isWireUrl(`https://a.com/${"x".repeat(2048)}`)).toBe(false);
+  });
+
+  it("assemble sends the normalized form and drops what the server would still refuse, saying why", () => {
+    const b = makeBundle("a1");
+    const raws = [...Object.keys(NORMALIZED), ...REFUSED];
+    b.candidates.links = raws.map((url, i) => ({ id: `l${i}`, platform: "WEBSITE" as const, url, sourceId: "mb" }));
+    b.candidates.photos[0] = { ...b.candidates.photos[0]!, url: "https://upload.wikimedia.org/a/Band live.jpg", thumbUrl: "https://upload.wikimedia.org/x|y.jpg" };
+    b.documents.push({
+      id: "research", kind: "RESEARCH", title: "Дослідження", url: "https://a1.example.com/", lang: "uk", license: null, text: "-",
+      sources: [{ title: "Сайт", url: "https://океанельзи.укр/" }, { title: "Погане", url: "https://my_band.example.com/" }],
+    });
+    const d = draftWith({
+      sourceChecks: [...validDraft().sourceChecks, { documentId: "research", verdict: "SAME" }],
+      biography: { paragraphs: [{ text: "Текст.", documentIds: ["research"] }], usesWikipediaText: false },
+      links: raws.map((_, i) => ({ candidateId: `l${i}` })),
+    });
+    const r = run(b, d);
+    expect(r.input.links.map((l) => l.url)).toEqual(Object.values(NORMALIZED));
+    expect(r.dropped.filter((x) => x.kind === "links")).toEqual(REFUSED.map(() => ({ kind: "links", reason: UNSAFE_URL })));
+    expect(r.input.biography?.sources).toEqual([{ title: "Сайт", url: "https://xn--80ajbifhkof0m.xn--j1amh/" }]);
+    expect(r.dropped).toContainEqual({ kind: "biography", reason: UNSAFE_URL });
+    expect(r.input.images[0]).toMatchObject({ url: "https://upload.wikimedia.org/a/Band%20live.jpg", thumbUrl: null });
+    expect(r.dropped).toContainEqual({ kind: "photos", reason: `${UNSAFE_URL} (замінено на null)` });
+    expect(validateEnrichmentInput(r.input)).toBeNull();
+  });
+
+  it("the schema rejects every raw form, so such a profile is never sent", () => {
+    for (const raw of [...Object.keys(NORMALIZED), ...REFUSED]) {
+      const i = run(makeBundle("a1"), validDraft()).input;
+      i.links[0]!.url = raw;
+      i.images[0]!.url = raw;
+      expect(validateEnrichmentInput(i)?.map((p) => p.field), raw).toEqual(["images[0].url", "links[0].url"]);
+    }
   });
 });
 

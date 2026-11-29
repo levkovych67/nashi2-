@@ -156,7 +156,10 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
         }
         s.failed++;
         log(`${target.name}: ${e.message}`);
-        await record(dataDir, id, slug, input, "failed", { errors: [e.message], ...(e.status === 400 ? { fieldErrors: e.fieldErrors, rejected: true } : {}) });
+        // too large is decided here, before any request: the profile's fault, not the server's, and it fails the same way until it changes
+        const tooLarge = e.code === "BODY_TOO_LARGE";
+        await record(dataDir, id, slug, input, "failed", { errors: [e.message], ...(e.status === 400 || tooLarge ? { fieldErrors: e.fieldErrors, rejected: true } : {}) });
+        if (tooLarge) continue;
         if (e.status === 400 || e.status === 404) infraFailures = 0;
         else if (++infraFailures >= MAX_CONSECUTIVE_INFRA_FAILURES) {
           s.serverDown = true;

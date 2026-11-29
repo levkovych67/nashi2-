@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assemble, outPath } from "../src/assemble/assemble.ts";
-import { AdminApiError } from "../src/backend/client.ts";
+import { AdminApiError, NashiAdminClient } from "../src/backend/client.ts";
 import type { EnrichmentInput, EnrichmentResult, EnrichmentTarget } from "../src/backend/types.ts";
 import { exportProfiles, removeProfiles, type AdminClient } from "../src/export/export.ts";
 import { writeJsonAtomic } from "../src/store/files.ts";
@@ -275,6 +275,30 @@ describe("export: rejected profiles, targets.json failure, lock", () => {
     const changed = new FakeAdmin();
     await exportProfiles({ dataDir: dir }, changed, {});
     expect(changed.puts).toEqual(["a1"]);
+  });
+
+  it("a body too large is recorded as rejected for that hash and does not count toward the stop after 3 failures", async () => {
+    const big = (i: EnrichmentInput): EnrichmentInput => ({ ...i, images: [{ ...i.images[0]!, credit: { ...i.images[0]!.credit, author: "ж".repeat(300_000) } }] });
+    await seed(["a1", "a2", "a3", "a4", "a5"], { a1: { input: big }, a2: { input: big }, a3: { input: big } });
+    const real = new NashiAdminClient("http://127.0.0.1:9/api", "t", async () => {
+      throw new Error("the client must refuse a too-large body before any request");
+    });
+    const admin = new FakeAdmin();
+    admin.onPut = (id, input) => {
+      if (id === "a4") throw new AdminApiError(0, "NETWORK", "немає відповіді");
+      return id === "a5" ? result(id) : real.putEnrichment(id, input);
+    };
+    const s = await exportProfiles({ dataDir: dir }, admin, {});
+    expect(admin.puts).toEqual(["a1", "a2", "a3", "a4", "a5"]);
+    expect(s).toMatchObject({ serverDown: false, failed: 4, exported: 1 });
+    expect((await readState("a1", dir))?.export).toMatchObject({ status: "failed", rejectedHash: (await readState("a1", dir))?.export?.contentHash });
+    expect((await readState("a1", dir))?.export?.errors[0]).toMatch(/завелике/);
+    expect((await readState("a4", dir))?.export?.rejectedHash).toBeUndefined();
+    // not sent again until the profile changes or is named
+    const again = new FakeAdmin();
+    const s2 = await exportProfiles({ dataDir: dir }, again, {});
+    expect(again.puts).toEqual(["a4"]);
+    expect(s2.rejected).toBe(3);
   });
 
   it("a 5xx failure is not remembered as a rejection", async () => {

@@ -16,16 +16,34 @@ const MUSIC_KINDS = ["ARTIST", "ALBUM", "TRACK", "PLAYLIST"] as const;
 const WORK_TYPES = ["ALBUM", "SINGLE", "SONG", "COMPOSITION", "OTHER"] as const;
 const PRODUCT_KINDS = ["RELEASE", "BOOK", "MERCH", "TICKETS", "OTHER"] as const;
 
-function isUrl(value: string, protocols: string[]): boolean {
+/** What `java.net.URI` refuses anywhere: control and space characters, `"<>\^`{|}`, and a `%` without two hex digits after it. */
+const JDK_REFUSED = /[\p{Cc}\p{Z}"<>\\^`{|}]|%(?![0-9A-Fa-f]{2})/u;
+const LABEL = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
+/** A host `java.net.URI` parses as a server host (else `getHost()` is null): IPv4, IPv6, or ASCII labels without `_` whose last label starts with a letter. */
+const JDK_HOST = new RegExp(`^(?:\\d{1,3}(?:\\.\\d{1,3}){3}|\\[[0-9a-f:.]+\\]|${LABEL}\\.?|(?:${LABEL}\\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?\\.?)$`, "i");
+
+/**
+ * True when both WHATWG `URL` and the backend's `java.net.URI` check (EnrichmentValidator.isUrl: absolute http(s) with a
+ * host, at most 2048 characters) accept `value` as is. `new URL(raw).href` (punycode host, percent-encoded spaces and
+ * non-ASCII) passes unless it still has `|^{}\`, a malformed `%`, `_` in the host, `[]` in the path or a second `#`.
+ */
+export function isWireUrl(value: string, httpsOnly = false): boolean {
+  if (value.length > MAX_URL_CHARS || JDK_REFUSED.test(value)) return false;
+  let u: URL;
   try {
-    return protocols.includes(new URL(value).protocol);
+    u = new URL(value);
   } catch {
     return false;
   }
+  if (u.protocol !== "https:" && (httpsOnly || u.protocol !== "http:")) return false;
+  const m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)([^?#]*)[^#]*(#.*)?$/i.exec(value);
+  if (!m) return false;
+  const host = m[1]!.replace(/^[^@]*@/, "").replace(/:\d*$/, "");
+  return JDK_HOST.test(host) && !/[[\]]/.test(m[2]!) && !(m[3] ?? "").slice(1).includes("#");
 }
 
-const httpUrl = z.string().max(MAX_URL_CHARS).refine((v) => isUrl(v, ["http:", "https:"]), { message: "має бути абсолютним http(s) URL" });
-const httpsUrl = z.string().max(MAX_URL_CHARS).refine((v) => isUrl(v, ["https:"]), { message: "має бути абсолютним https URL" });
+const httpUrl = z.string().max(MAX_URL_CHARS).refine((v) => isWireUrl(v), { message: "має бути абсолютним http(s) URL, який приймає сервер" });
+const httpsUrl = z.string().max(MAX_URL_CHARS).refine((v) => isWireUrl(v, true), { message: "має бути абсолютним https URL, який приймає сервер" });
 const text = z.string().min(1);
 
 const list = <T extends z.ZodType>(item: T) => z.array(item).max(MAX_ITEMS);
@@ -49,7 +67,7 @@ const Biography = z.strictObject({
     .min(1)
     .max(MAX_PARAGRAPHS)
     .refine((p) => p.reduce((n, s) => n + s.length, 0) <= MAX_BIOGRAPHY_CHARS, { message: `разом не більше ${MAX_BIOGRAPHY_CHARS} символів` }),
-  sources: z.array(z.strictObject({ title: z.string(), url: httpUrl })).max(MAX_ITEMS),
+  sources: z.array(z.strictObject({ title: z.string().refine((t) => t.trim().length > 0, { message: "порожня назва джерела" }), url: httpUrl })).max(MAX_ITEMS),
   license: z.string().nullable(),
 });
 

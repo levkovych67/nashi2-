@@ -172,6 +172,43 @@ class EnrichmentValidatorTest {
                 .containsExactly("products[0].url", "links[0].url", "links[1].url", "links[3].url");
     }
 
+    /**
+     * Parity with the scraper (scraper/src/assemble/schema.ts isWireUrl, assemble.ts wireUrl): it sends
+     * {@code new URL(raw).href} and drops what is still refused. Raw forms Node's URL accepts are refused here; their
+     * normalized forms are accepted.
+     */
+    @Test
+    void rawUrlsNodeAcceptsAreRejectedButTheScrapersNormalizedFormsAreAccepted() {
+        String[][] normalized = {
+                {"https://океанельзи.укр/", "https://xn--80ajbifhkof0m.xn--j1amh/"},
+                {"https://a.com/a b", "https://a.com/a%20b"},
+        };
+        for (String[] pair : normalized) {
+            assertThat(EnrichmentValidator.isUrl(pair[0], false)).as(pair[0]).isFalse();
+            assertThat(EnrichmentValidator.isUrl(pair[1], false)).as(pair[1]).isTrue();
+        }
+        // still refused after normalization: the scraper drops these
+        for (String raw : new String[] {"https://my_band.example.com/", "https://a.com/x|y", "https://a.com/^x",
+                "https://a.com/?q={x}", "https://a.com/%zz", "https://a.com/[x]", "https://a.com/#a#b",
+                "https://-a.com/", "https://a.1com/", "https:a.com"}) {
+            assertThat(EnrichmentValidator.isUrl(raw, false)).as(raw).isFalse();
+        }
+        for (String ok : new String[] {"https://a.com/?q=[1]", "https://a1.bandcamp.com", "http://127.0.0.1:8080/x",
+                "https://user@a.com:443/шлях?q=a%20b#frag", "https://a.com./"}) {
+            assertThat(EnrichmentValidator.isUrl(ok, false)).as(ok).isTrue();
+        }
+        List<LinkInput> links = List.of(new LinkInput(LinkPlatform.WEBSITE, "https://океанельзи.укр/"),
+                new LinkInput(LinkPlatform.WEBSITE, "https://xn--80ajbifhkof0m.xn--j1amh/"));
+        assertThat(fields(valid().links(links).build())).containsExactly("links[0].url");
+    }
+
+    @Test
+    void biographySourceTitleMustNotBeBlank() {
+        assertThat(fields(valid().biography(bio -> new BiographyInput(bio.paragraphs(),
+                List.of(new BiographySource(" ", "https://uk.wikipedia.org/wiki/Hurt")), bio.license())).build()))
+                .containsExactly("biography.sources[0].title");
+    }
+
     @Test
     void contentHashMustBeLowerCaseSha256Hex() {
         for (String bad : new String[] {null, "", "a".repeat(63), "A".repeat(64), "g".repeat(64)}) {
