@@ -31,7 +31,7 @@ class NashiPropertiesTest {
         NashiProperties props = bind(Map.of());
 
         assertNull(props.admin().apiToken());
-        assertEquals(List.of("upload.wikimedia.org"), props.enrichment().storeImageHosts());
+        assertEquals(List.of("upload.wikimedia.org", "thumb.wikimedia.org"), props.enrichment().storeImageHosts());
         assertEquals(15_728_640L, props.enrichment().maxImageBytes());
         assertEquals(524_288L, props.enrichment().maxBodyBytes());
 

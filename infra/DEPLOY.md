@@ -186,7 +186,7 @@ docker compose -f infra/docker-compose.prod.yml up -d --wait     # переза�
   На хості потрібен блок `location /api/v2/admin/` з розділу 4 (900 с). Скрейпер теж має ставити довгий таймаут запиту.
 
 **Налаштування** (`infra/.env`, усі необов'язкові, значення за замовчуванням у `infra/.env.example`):
-`NASHI_ENRICHMENT_STORE_IMAGE_HOSTS` (за замовчуванням `upload.wikimedia.org`), `NASHI_ENRICHMENT_MAX_IMAGE_BYTES`
+`NASHI_ENRICHMENT_STORE_IMAGE_HOSTS` (за замовчуванням `upload.wikimedia.org,thumb.wikimedia.org` — Вікісховище віддає мініатюри з обох), `NASHI_ENRICHMENT_MAX_IMAGE_BYTES`
 (15728640). Збережені фото лежать у S3 за ключами `artists/{id}/e-<16 hex>.jpg` (поруч мініатюра), тож
 бекапляться разом з рештою фото (розділ 8).
 

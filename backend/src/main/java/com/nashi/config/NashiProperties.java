@@ -95,7 +95,7 @@ public record NashiProperties(
      * @param maxBodyBytes    largest {@code PUT} body of the admin API
      */
     public record EnrichmentProps(
-            @DefaultValue("upload.wikimedia.org") List<String> storeImageHosts,
+            @DefaultValue({"upload.wikimedia.org", "thumb.wikimedia.org"}) List<String> storeImageHosts,
             @DefaultValue("15728640") long maxImageBytes,
             @DefaultValue("524288") long maxBodyBytes) {
     }
