@@ -437,6 +437,13 @@ describe("runAssemble: which drafts are used", () => {
     expect(await runAssemble({ dataDir: dir })).toMatchObject({ assembled: 0, withoutDraft: 1 });
   });
 
+  it("keeps using the draft when the re-collected bundle differs only in the server stamp", async () => {
+    const b = await seed();
+    const stamped = { ...b, collectedAt: "2026-12-06T10:00:00.000Z", artist: { ...b.artist, enrichment: { contentHash: "a".repeat(64), updatedAt: "2026-12-01T10:00:00Z" } } };
+    await writeJsonAtomic(bundlePath(dir, "a1"), stamped);
+    expect(await runAssemble({ dataDir: dir })).toMatchObject({ assembled: 1, withoutDraft: 0 });
+  });
+
   it("ignores a draft made for another bundle hash", async () => {
     const other = makeBundle("a1", { name: "Інший" });
     await seed({ bundleHashOf: other });

@@ -30,8 +30,10 @@ export interface ArtistState {
   export?: {
     at: string;
     contentHash: string;
-    /** `done`, `failed`, or `removed` (taken off the site by `remove`: not exported again unless named with `--ids`). */
+    /** `done`, `failed`, or `removed` (taken off the site: not exported again unless named with `--ids`). */
     status: string;
+    /** With `removed`: `remove` (the command) or `server` (removed outside the scraper, e.g. `DELETE` from infra/DEPLOY.md §5a). */
+    reason?: "remove" | "server";
     errors: string[];
     /** The server's per-field complaints of a 400. */
     fieldErrors?: { field: string; message: string }[];

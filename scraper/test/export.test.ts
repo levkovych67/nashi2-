@@ -240,6 +240,42 @@ describe("removeProfiles", () => {
     expect(named.puts).toEqual(["a1"]);
   });
 
+  it("a profile removed outside the scraper (sent before, server stamp now null) is marked removed and not sent again unless named", async () => {
+    await seed(["a1", "a2"]);
+    expect((await exportProfiles({ dataDir: dir }, new FakeAdmin(), {})).exported).toBe(2);
+    // DELETE from infra/DEPLOY.md §5a, then a sync: a1's stamp is null again
+    const targets = JSON.parse(await readFile(targetsPath(dir), "utf8")) as EnrichmentTarget[];
+    await writeJsonAtomic(targetsPath(dir), targets.map((t) => (t.id === "a1" ? { ...t, enrichment: null } : t)));
+
+    const logs: string[] = [];
+    const dry = new FakeAdmin();
+    expect(await exportProfiles({ dataDir: dir }, dry, { dryRun: true, log: (m) => logs.push(m) })).toMatchObject({ removed: 1, wouldExport: 0 });
+    expect((await readState("a1", dir))?.export?.status).toBe("done"); // --dry-run changes nothing
+
+    const next = new FakeAdmin();
+    const s = await exportProfiles({ dataDir: dir }, next, { log: (m) => logs.push(m) });
+    expect(next.puts).toEqual([]);
+    expect(s).toMatchObject({ removed: 1, unchanged: 1, exported: 0 });
+    expect((await readState("a1", dir))?.export).toMatchObject({ status: "removed", reason: "server" });
+    expect(logs.some((m) => m.includes("не скрейпером") && m.includes("export --ids slug-a1"))).toBe(true);
+    expect((await exportProfiles({ dataDir: dir }, new FakeAdmin(), {})).removed).toBe(1);
+
+    const named = new FakeAdmin();
+    await exportProfiles({ dataDir: dir }, named, { ids: ["slug-a1"] });
+    expect(named.puts).toEqual(["a1"]);
+    expect((await readState("a1", dir))?.export?.status).toBe("done");
+  });
+
+  it("a never-sent or only-rejected profile with a null stamp is still sent", async () => {
+    await seed(["a1", "a2"]);
+    const s2 = (await readState("a2", dir))!;
+    s2.export = { at: "x", contentHash: "old", status: "failed", errors: ["HTTP 503"] };
+    await writeState(s2, dir);
+    const admin = new FakeAdmin();
+    expect(await exportProfiles({ dataDir: dir }, admin, {})).toMatchObject({ exported: 2, removed: 0 });
+    expect(admin.puts).toEqual(["a1", "a2"]);
+  });
+
   it("treats a 404 as already removed and stops on a 401", async () => {
     await seed(["a1", "a2", "a3"]);
     const admin = new FakeAdmin();

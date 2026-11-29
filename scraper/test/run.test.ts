@@ -138,6 +138,27 @@ describe("run", () => {
     expect((await readState("ok", dir))?.collect).toBeUndefined();
   });
 
+  it("a profile removed outside the scraper is not new: not collected, synthesized or sent again, with or without --new-only", async () => {
+    const { server, claude, go } = setup([target("a1"), target("a2")]);
+    await go();
+    expect(server.puts).toEqual(["a1", "a2"]);
+    server.store.delete("a1"); // DELETE from infra/DEPLOY.md §5a
+    const logs: string[] = [];
+    const calls = claude.calls.length;
+    const s = await go({ newOnly: true, log: (m) => logs.push(m) });
+    expect(server.puts).toEqual(["a1", "a2"]);
+    expect(s.collect.processed).toBe(0);
+    expect(s.synthesize.selected).toBe(0);
+    expect(claude.calls.length).toBe(calls);
+    expect((await readState("a1", dir))?.export).toMatchObject({ status: "removed", reason: "server" });
+    expect(logs.some((m) => m.includes("не скрейпером"))).toBe(true);
+    expect(logs).toContain("Митців: 2; до обробки: 0 (лише нові); прибраних із сайту (пропущено): 1.");
+    const later: string[] = [];
+    await go({ log: (m) => later.push(m) });
+    expect(later).toContain("Митців: 2; до обробки: 0; прибраних із сайту (пропущено): 1.");
+    expect(server.puts).toEqual(["a1", "a2"]);
+  });
+
   it("--limit caps the artists taken per run; the next run goes on", async () => {
     const { go, server } = setup([target("a1"), target("a2"), target("a3")]);
     await go({ limit: 2 });

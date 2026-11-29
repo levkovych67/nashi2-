@@ -169,6 +169,23 @@ describe("collect", () => {
     const reordered = JSON.parse(JSON.stringify({ ...a, externalIds: Object.fromEntries(Object.entries(a.externalIds).reverse()) }));
     expect(bundleHash(reordered)).toBe(bundleHash(a));
   });
+
+  it("gives the same bundleHash when only the server stamp, the status or error wording changed", async () => {
+    const { fetchImpl } = fakeFetch(all);
+    const a = await collect(band(), src(fetchImpl));
+    const stamped = { ...a, artist: { ...a.artist, enrichment: { contentHash: "f".repeat(64), updatedAt: "2026-11-29T10:00:00Z" } } };
+    expect(bundleHash(stamped)).toBe(bundleHash(a));
+    const restamped = { ...stamped, artist: { ...stamped.artist, enrichment: { contentHash: "e".repeat(64), updatedAt: "2026-12-06T10:00:00Z" } } };
+    expect(bundleHash(restamped)).toBe(bundleHash(a));
+    expect(bundleHash({ ...a, artist: { ...a.artist, status: "HIDDEN" as const } })).toBe(bundleHash(a));
+    const withError = { ...a, errors: [{ source: "deezer", message: "HTTP 503 at 10:00" }] };
+    expect(bundleHash({ ...withError, errors: [{ source: "deezer", message: "HTTP 503 at 11:00" }] })).toBe(bundleHash(withError));
+    // what the synthesis reads still counts
+    expect(bundleHash(withError)).not.toBe(bundleHash(a));
+    const doc = a.documents[0]!;
+    expect(bundleHash({ ...a, documents: [{ ...doc, text: `${doc.text} more` }, ...a.documents.slice(1)] })).not.toBe(bundleHash(a));
+    expect(bundleHash({ ...a, artist: { ...a.artist, name: "Інша назва" } })).not.toBe(bundleHash(a));
+  });
 });
 
 describe("runCollect", () => {

@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Щотижня, у неділю о 04:00: нові митці (без збагачення), витрати на Claude до $30 за запуск без питань.
+  Без параметра yes: SCRAPER_CONFIRM_USD=30 тут стеля. Якщо оцінка більша, запуск зупиняється перед Claude й нічого
+  не витрачає; оцінка лишається в weekly.log, причина зупинки в weekly.err.log. Першу чергу (усі митці без
+  збагачення) проходять вручну за згодою власника: спершу synthesize з dry-run, потім run з yes (scraper/README.md).
   Замініть /ABSOLUTE/PATH/TO/nashi2- на шлях до репозиторію, а /ABSOLUTE/PATH/TO/node — на вивід `command -v node`.
   Ключі (ANTHROPIC_API_KEY, NASHI_ADMIN_API_TOKEN) — у scraper/.env, не тут. Як увімкнути й вимкнути — scraper/README.md, «Розклад».
 -->
@@ -20,7 +23,6 @@
     <string>src/cli.ts</string>
     <string>run</string>
     <string>--new-only</string>
-    <string>--yes</string>
   </array>
 
   <key>EnvironmentVariables</key>

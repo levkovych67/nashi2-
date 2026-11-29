@@ -17,7 +17,7 @@ export interface ExportOptions {
   dryRun?: boolean;
   /** At most this many PUTs. */
   limit?: number | null;
-  /** Artist ids or slugs. A profile taken off the site by `remove` is exported again only when named here. */
+  /** Artist ids or slugs. A profile taken off the site (by `remove` or outside the scraper) is exported again only when named here. */
   ids?: string[] | null;
   log?: (message: string) => void;
 }
@@ -32,7 +32,7 @@ export interface ExportSummary {
   failed: number;
   /** Rejected before with this very content: not sent again until it changes or is named with `--ids`. */
   rejected: number;
-  /** Taken off the site by `remove`. */
+  /** Taken off the site by `remove`, or outside the scraper (sent before, server stamp now null). */
   removed: number;
   /** Has an out file but is not in `targets.json` (hidden or gone). */
   notInTargets: number;
@@ -70,6 +70,26 @@ export async function outIds(dataDir: string): Promise<string[]> {
   }
 }
 
+/**
+ * True when the scraper put this artist's profile on the site (last export `done`, or a photo result kept from an
+ * earlier successful PUT) but the server stamp in `targets.json` is now null: someone removed it outside the scraper
+ * (`DELETE` from infra/DEPLOY.md §5a). Such a profile is treated like one taken off by `remove`.
+ */
+export function removedOnServer(target: EnrichmentTarget, state: ArtistState | null): boolean {
+  const e = state?.export;
+  return !target.enrichment && !!e && e.status !== "removed" && (e.status === "done" || !!e.result);
+}
+
+/** Notes in the state that the profile is off the site, so no later run sends it again unless named with `--ids`. */
+export async function markRemoved(dataDir: string, target: EnrichmentTarget, reason: "remove" | "server"): Promise<void> {
+  const state = (await readState(target.id, dataDir)) ?? emptyState(target.id, target.slug);
+  state.export = { at: new Date().toISOString(), contentHash: "", status: "removed", reason, errors: [] };
+  await writeState(state, dataDir);
+}
+
+export const removedOnServerMessage = (t: EnrichmentTarget) =>
+  `${t.name}: збагачення прибрано з сайту не скрейпером — більше не надсилаю (повернути: export --ids ${t.slug}).`;
+
 /** True when the server dropped photos it was asked to store because the download failed: worth sending again. */
 function hasFailedDownloads(state: ArtistState | null): boolean {
   return !!state?.export?.result?.skippedImages.some((s) => s.reason === "DOWNLOAD_FAILED");
@@ -106,6 +126,12 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
       }
       if (state?.export?.status === "removed" && !named) {
         s.removed++;
+        continue;
+      }
+      if (removedOnServer(target, state) && !named) {
+        s.removed++;
+        log(removedOnServerMessage(target));
+        if (!opts.dryRun) await markRemoved(dataDir, target, "server");
         continue;
       }
       if (state?.synthesize?.needsReview && !opts.includeFlagged) {
@@ -231,9 +257,7 @@ export async function removeProfiles(cfg: { dataDir: string }, client: AdminClie
           break;
         } else throw e;
       }
-      const state = (await readState(t.id, dataDir)) ?? emptyState(t.id, t.slug);
-      state.export = { at: new Date().toISOString(), contentHash: "", status: "removed", errors: [] };
-      await writeState(state, dataDir);
+      await markRemoved(dataDir, t, "remove");
       stamps.set(t.id, null);
       log(`${t.name}: збагачення прибрано`);
     }

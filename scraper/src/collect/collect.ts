@@ -42,10 +42,17 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-/** SHA-256 of the bundle's canonical JSON without `collectedAt`, so a re-run with the same sources gives the same hash. */
+/**
+ * SHA-256 of the bundle's canonical JSON without what changes while the sources stay the same: `collectedAt`, the
+ * server stamp `artist.enrichment` (new after every export), `artist.status` and the wording of `errors[].message`.
+ * A re-collect with the same sources gives the same hash, so no paid synthesis runs again. `runAssemble` checks
+ * drafts with this same function.
+ */
 export function bundleHash(bundle: ArtistBundle): string {
-  const { collectedAt: _ignored, ...rest } = bundle;
-  return createHash("sha256").update(JSON.stringify(canonical(rest))).digest("hex");
+  const { collectedAt: _c, artist, errors, ...rest } = bundle;
+  const { enrichment: _e, status: _s, ...identity } = artist;
+  const stable = { ...rest, artist: identity, errors: (errors ?? []).map((e) => ({ source: e.source })) };
+  return createHash("sha256").update(JSON.stringify(canonical(stable))).digest("hex");
 }
 
 function unique<T>(items: T[], keys: (item: T) => (string | null | undefined)[]): T[] {

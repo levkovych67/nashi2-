@@ -4,8 +4,9 @@ import type { ClaudeClient } from "./claude/client.ts";
 import type { Mode } from "./claude/cost.ts";
 import { runSynthesize, type SynthesizeConfig, type SynthesizeSummary } from "./claude/synthesize.ts";
 import { runCollect, type CollectSummary } from "./collect/collect.ts";
-import { exportProfiles, readTargets, type AdminClient, type ExportSummary } from "./export/export.ts";
+import { exportProfiles, markRemoved, readTargets, removedOnServer, removedOnServerMessage, type AdminClient, type ExportSummary } from "./export/export.ts";
 import type { SourceOptions } from "./sources/fetch.ts";
+import { readState } from "./store/state.ts";
 import { runSync, STALE_DAYS, type SyncSummary } from "./sync.ts";
 
 const DAY_MS = 86_400_000;
@@ -53,10 +54,22 @@ export async function runPipeline(cfg: SynthesizeConfig, deps: RunDeps, opts: Ru
   log("1/5 Список митців…");
   const sync = await runSync(deps.admin, cfg.dataDir, now());
   const targets = await readTargets(cfg.dataDir);
-  const isNew = (t: EnrichmentTarget) => !t.enrichment;
+  // a profile off the site (by `remove`, or removed outside the scraper) is not new: not collected, synthesized or sent again
+  const removed = new Set<string>();
+  for (const t of targets) {
+    if (t.enrichment) continue;
+    const state = await readState(t.id, cfg.dataDir);
+    if (state?.export?.status === "removed") removed.add(t.id);
+    else if (removedOnServer(t, state)) {
+      removed.add(t.id);
+      log(removedOnServerMessage(t));
+      await markRemoved(cfg.dataDir, t, "server");
+    }
+  }
+  const isNew = (t: EnrichmentTarget) => !t.enrichment && !removed.has(t.id);
   const isStale = (t: EnrichmentTarget) => !!t.enrichment && now() - Date.parse(t.enrichment.updatedAt) > staleDays * DAY_MS;
   const wanted = targets.filter((t) => isNew(t) || (!opts.newOnly && isStale(t))).map((t) => t.id);
-  log(`Митців: ${sync.total}; до обробки: ${wanted.length}${opts.newOnly ? " (лише нові)" : ""}.`);
+  log(`Митців: ${sync.total}; до обробки: ${wanted.length}${opts.newOnly ? " (лише нові)" : ""}${removed.size ? `; прибраних із сайту (пропущено): ${removed.size}` : ""}.`);
 
   log("2/5 Збір матеріалів…");
   const research = opts.research ? { cfg, client: deps.claude, yes: opts.yes } : null;

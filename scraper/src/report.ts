@@ -123,7 +123,7 @@ export function renderReport(d: ReportData, at: string): string {
     `- Профілі складено (assemble): ${d.assembled}`,
     `- Експортовано (export): ${d.exported}`,
     `- З помилкою експорту: ${d.exportFailed}`,
-    `- Прибрано з сайту (remove): ${d.removed}`,
+    `- Прибрано з сайту (remove або не скрейпером): ${d.removed}`,
     ``,
     `## Витрати на Claude`,
     ``,
