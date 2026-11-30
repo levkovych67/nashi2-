@@ -42,7 +42,8 @@ import java.util.stream.Collectors;
  * ({@link FreeLicense}) and whose URL is on {@code nashi.enrichment.store-image-hosts} is downloaded
  * ({@link ImageDownloader}: at most {@code nashi.enrichment.max-image-bytes}, 30 s), checked by its magic bytes and
  * stored like an uploaded photo ({@link ImageProcessor}: at most 1600 px, a 400 px square thumbnail, no metadata)
- * under {@code artists/{artistId}/e-{16 hex of sha256(credit.sourceUrl)}.jpg} and {@code ...-thumb.jpg}. The key
+ * under {@code artists/{artistId}/e-{16 hex of sha256(credit.sourceUrl)}.jpg} and {@code ...-thumb.jpg} (the pin's
+ * avatar, {@code ...-thumb_a96.jpg}, is added later by {@code AvatarBackfillJob} and goes with the photo). The key
  * follows the photo's source page, so the next export of the same photo finds the stored copy in the previous
  * enrichment and is not downloaded again. Every other photo is a link to its original; one that was asked to be
  * stored but could not be is reported in {@code skippedImages}, and dropped when the download itself failed.
@@ -137,8 +138,10 @@ public class EnrichmentImages {
                 ImageAsset known = storedByKey.get(key);
                 if (known != null && known.credit() != null
                         && Objects.equals(known.credit().sourceUrl(), in.credit().sourceUrl())) {
-                    // the same source page: the stored copy, with the caption and credit of this export
-                    assets.add(new ImageAsset(known.key(), null, known.thumbKey(), null, in.alt(), in.credit()));
+                    // the same source page: the stored copy and its avatar, with the caption and credit of this
+                    // export
+                    assets.add(new ImageAsset(known.key(), null, known.thumbKey(), null, in.alt(), in.credit(),
+                            known.avatarKey()));
                     stored++;
                     continue;
                 }
@@ -219,6 +222,9 @@ public class EnrichmentImages {
             }
             if (i.thumbKey() != null) {
                 keys.add(i.thumbKey());
+            }
+            if (i.avatarKey() != null) {
+                keys.add(i.avatarKey());
             }
         }
         return keys;

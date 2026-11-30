@@ -5,8 +5,9 @@ import com.nashi.artist.MusicianKind;
 import com.nashi.geo.Region;
 
 /**
- * One pin of {@code GET /map/pins}; {@code thumbUrl} is absent when the artist has no photo. {@code hasTrack}: the
- * profile has a Deezer track the map's random music can play (D-98).
+ * One pin of {@code GET /map/pins}; {@code thumbUrl} is the small avatar of the portrait
+ * ({@code ImageUrls.portraitAvatar}), absent when the artist has no photo. {@code hasTrack}: the profile has a Deezer
+ * track the map's random music can play (D-98).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MapPin(String id, String slug, String name, MusicianKind kind, double lat, double lon, Region region,

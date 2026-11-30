@@ -84,6 +84,17 @@ class MusicianMapperTest {
     }
 
     @Test
+    void theListShowsTheAvatarWhileTheProfileKeepsThePhotoAndItsThumbnail() {
+        Artist a = base().images(List.of(new ImageAsset("artists/1/a.jpg", null, "artists/1/a_t.jpg", null, "alt",
+                null, "artists/1/a_t_a96.jpg"))).build();
+
+        assertThat(mapper.toListItem(a).thumbUrl()).isEqualTo("https://cdn.test/artists/1/a_t_a96.jpg");
+        MusicianDetails.Image profile = mapper.toDetails(a).images().get(0);
+        assertThat(profile.url()).isEqualTo("https://cdn.test/artists/1/a.jpg");
+        assertThat(profile.thumbUrl()).isEqualTo("https://cdn.test/artists/1/a_t.jpg");
+    }
+
+    @Test
     void originUsesPinCoordinates() {
         Origin o = new Origin("Q1", "Львів", Region.LVIV, OriginBasis.BIRTH, PinPrecision.CITY,
                 new GeoJsonPoint(24.0, 49.8));

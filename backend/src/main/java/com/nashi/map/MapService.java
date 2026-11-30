@@ -114,7 +114,7 @@ public class MapService {
         for (Artist a : artists) {
             Origin o = a.getOrigin();
             pins.add(new MapPin(a.getId(), a.getSlug(), a.getName(), a.getKind(), round(a.getPin().getY()), round(a.getPin().getX()),
-                    o.region(), o.placeId(), ImageUrls.portraitThumb(a, storage), audioPolicy.hasAudio(a),
+                    o.region(), o.placeId(), ImageUrls.portraitAvatar(a, storage), audioPolicy.hasAudio(a),
                     hasTrack(a.getEnrichment())));
             regionCounts.merge(o.region(), 1L, Long::sum);
             placeCounts.computeIfAbsent(o.placeId(), id -> new PlaceAcc(o)).count++;

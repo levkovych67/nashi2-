@@ -363,6 +363,32 @@ class EnrichmentImagesIT extends MongoIT {
     }
 
     @Test
+    void aRepeatedPutKeepsThePhotosAvatarAndAPutWithoutThePhotoDeletesIt() {
+        servePhoto("/band.jpg");
+        servePhoto("/new.jpg");
+        Artist artist = save();
+        put(artist, photo("/band.jpg"));
+        // what AvatarBackfillJob adds to a stored photo
+        String avatarKey = thumbKey(artist, "/band.jpg").replace(".jpg", "_a96.jpg");
+        storage.put(avatarKey, jpeg(), "image/jpeg");
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(artist.getId())),
+                new Update().set("enrichment.images.0.avatarKey", avatarKey), Artist.class);
+
+        put(artist, new ImageInput(url("/band.jpg"), null, "Гурт на сцені, 2005", photo("/band.jpg").credit(), true));
+
+        assertThat(storedImages(artist)).singleElement().extracting(ImageAsset::avatarKey).isEqualTo(avatarKey);
+        assertStoredJpeg(avatarKey);
+
+        put(artist, photo("/new.jpg"));
+
+        assertThat(storedImages(artist)).singleElement().extracting(ImageAsset::avatarKey).isNull();
+        assertMissing(key(artist, "/band.jpg"));
+        assertMissing(avatarKey);
+        storage.delete(key(artist, "/new.jpg"));
+        storage.delete(thumbKey(artist, "/new.jpg"));
+    }
+
+    @Test
     void deletingTheEnrichmentDeletesItsStoredPhotos() {
         servePhoto("/band.jpg");
         Artist artist = save();

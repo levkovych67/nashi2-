@@ -29,8 +29,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * Turns an uploaded JPEG/PNG/WebP into a display JPEG and a thumbnail. The pixels are decoded, rotated by the EXIF
- * Orientation and re-encoded from a {@link BufferedImage} with no metadata, so EXIF, GPS and XMP never reach storage.
+ * Turns an uploaded JPEG/PNG/WebP into a display JPEG and a thumbnail, and a stored photo into the small avatar of
+ * the map pins and the lists ({@link #avatar}). The pixels are decoded, rotated by the EXIF Orientation and
+ * re-encoded from a {@link BufferedImage} with no metadata, so EXIF, GPS and XMP never reach storage.
  * <p>
  * Memory is bounded because the form is public: a canvas over {@value #MAX_PIXELS} pixels is refused from its header,
  * a larger one is decoded subsampled so its longer side is at most {@value #MAX_DECODE_SIDE} (about 40 MB per copy),
@@ -43,6 +44,10 @@ public class ImageProcessor {
     static final int MAX_SIDE = 1600;
     static final int THUMB_SIDE = 400;
     static final float JPEG_QUALITY = 0.85f;
+    /** Shorter side of an avatar: twice the 44 px pin circle, for 2x screens. */
+    public static final int AVATAR_SIDE = 96;
+    /** An avatar is only ever seen at 44 px, so it can be compressed harder than a photo (3-5 KB). */
+    static final float AVATAR_QUALITY = 0.8f;
     /** Refuses decompression bombs: a small file can declare a huge canvas. */
     static final long MAX_PIXELS = 40_000_000L;
     /** Longest side decoded into memory; twice {@link #MAX_SIDE}, so the downscale still has detail to work with. */
@@ -74,6 +79,22 @@ public class ImageProcessor {
         return withPermit(() -> processNow(input, field));
     }
 
+    /**
+     * The avatar of a stored photo: a JPEG without metadata whose shorter side is {@value #AVATAR_SIDE} px (never
+     * scaled up), orientation applied and nothing cropped; the pin crops it to a circle itself
+     * ({@code object-fit: cover}). Holds a processing slot like an upload.
+     *
+     * @throws IllegalArgumentException when the bytes are not a JPEG, PNG or WebP that can be decoded, or the canvas
+     *                                  is over {@value #MAX_PIXELS} pixels
+     * @throws UnavailableException     when no processing slot frees up within {@link #PERMIT_WAIT}
+     */
+    public byte[] avatar(byte[] image) {
+        if (ImageFormat.sniff(image).isEmpty()) {
+            throw new IllegalArgumentException("not a JPEG, PNG or WebP");
+        }
+        return withPermit(() -> avatarNow(image));
+    }
+
     /** Runs {@code work} holding one of the {@value #PERMITS} processing slots (fair, so uploads go in order). */
     <T> T withPermit(Supplier<T> work) {
         try {
@@ -96,22 +117,40 @@ public class ImageProcessor {
     }
 
     private ProcessedImage processNow(byte[] input, String field) {
+        BufferedImage oriented = decodeOriented(input);
+        if (oriented == null) {
+            throw new UnsupportedMediaException(field);
+        }
+        try {
+            BufferedImage full = fitWithin(oriented, MAX_SIDE);
+            return new ProcessedImage(encodeJpeg(full, JPEG_QUALITY), encodeJpeg(thumbnail(full), JPEG_QUALITY),
+                    full.getWidth(), full.getHeight());
+        } catch (IOException e) {
+            throw new IllegalStateException("JPEG encoding failed", e);
+        }
+    }
+
+    private byte[] avatarNow(byte[] input) {
+        BufferedImage oriented = decodeOriented(input);
+        if (oriented == null) {
+            throw new IllegalArgumentException("cannot be decoded or is over " + MAX_PIXELS + " pixels");
+        }
+        try {
+            return encodeJpeg(shorterSideWithin(oriented, AVATAR_SIDE), AVATAR_QUALITY);
+        } catch (IOException e) {
+            throw new IllegalStateException("JPEG encoding failed", e);
+        }
+    }
+
+    /** Opaque RGB pixels with the EXIF Orientation applied; null when they cannot be decoded ({@link #decode}). */
+    private static BufferedImage decodeOriented(byte[] input) {
         BufferedImage source;
         try {
             source = decode(input);
         } catch (IOException | RuntimeException e) {
-            throw new UnsupportedMediaException(field);
+            return null;
         }
-        if (source == null) {
-            throw new UnsupportedMediaException(field);
-        }
-        try {
-            BufferedImage oriented = applyOrientation(toRgb(source), orientationOf(input));
-            BufferedImage full = fitWithin(oriented, MAX_SIDE);
-            return new ProcessedImage(encodeJpeg(full), encodeJpeg(thumbnail(full)), full.getWidth(), full.getHeight());
-        } catch (IOException e) {
-            throw new IllegalStateException("JPEG encoding failed", e);
-        }
+        return source == null ? null : applyOrientation(toRgb(source), orientationOf(input));
     }
 
     /**
@@ -212,6 +251,20 @@ public class ImageProcessor {
         return Thumbnails.of(img).size(maxSide, maxSide).asBufferedImage();
     }
 
+    /** Scales down so the shorter side is at most {@code side}, keeping the aspect ratio; never scales up. */
+    private static BufferedImage shorterSideWithin(BufferedImage img, int side) throws IOException {
+        int w = img.getWidth();
+        int h = img.getHeight();
+        if (Math.min(w, h) <= side) {
+            return img;
+        }
+        // forceSize: exactly `side` on the shorter side (fitting into a box could round it down to side - 1)
+        int longer = (int) Math.round((double) Math.max(w, h) * side / Math.min(w, h));
+        return w <= h
+                ? Thumbnails.of(img).forceSize(side, longer).asBufferedImage()
+                : Thumbnails.of(img).forceSize(longer, side).asBufferedImage();
+    }
+
     /** Centre-cropped square, at most {@value #THUMB_SIDE} per side. */
     private static BufferedImage thumbnail(BufferedImage img) throws IOException {
         int side = Math.min(img.getWidth(), img.getHeight());
@@ -219,12 +272,12 @@ public class ImageProcessor {
         return fitWithin(square, THUMB_SIDE);
     }
 
-    private static byte[] encodeJpeg(BufferedImage img) throws IOException {
+    private static byte[] encodeJpeg(BufferedImage img, float quality) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         try {
             ImageWriteParam param = writer.getDefaultWriteParam();
             param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(JPEG_QUALITY);
+            param.setCompressionQuality(quality);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(out)) {
                 writer.setOutput(stream);

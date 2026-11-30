@@ -39,7 +39,7 @@ public class MusicianMapper {
     public MusicianListItem toListItem(Artist a) {
         Origin origin = a.getOrigin();
         return new MusicianListItem(a.getId(), a.getSlug(), a.getName(), a.getKind(),
-                ImageUrls.portraitThumb(a, storage),
+                ImageUrls.portraitAvatar(a, storage),
                 origin == null ? null : origin.placeName(), origin == null ? null : origin.region(),
                 a.getLikesCount(), audioPolicy.hasAudio(a),
                 a.getPublishedAt() != null ? a.getPublishedAt() : a.getCreatedAt());

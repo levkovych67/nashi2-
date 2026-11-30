@@ -196,6 +196,94 @@ class ImageProcessorTest {
     }
 
     @Test
+    void avatarOfASquareThumbnailIs96SquareJpegOfAFewKilobytes() throws IOException {
+        byte[] thumb = processor.process(encode(portraitLike(1200, 1600), "jpg"), "images[0]").thumb();
+
+        byte[] avatar = processor.avatar(thumb);
+
+        assertThat(ImageFormat.sniff(avatar)).contains(ImageFormat.JPEG);
+        BufferedImage decoded = decode(avatar);
+        assertThat(decoded.getWidth()).isEqualTo(96);
+        assertThat(decoded.getHeight()).isEqualTo(96);
+        assertThat(avatar.length).isLessThan(6 * 1024);
+    }
+
+    @Test
+    void avatarScalesTheShorterSideTo96WithoutCroppingAndAppliesOrientation() throws Exception {
+        byte[] input = fixture("rotated-gps.jpg");
+
+        byte[] avatar = processor.avatar(input);
+
+        // stored 2000x1500 with Orientation=6: a 1500x2000 portrait, so 96x128
+        BufferedImage decoded = decode(avatar);
+        assertThat(decoded.getWidth()).isEqualTo(96);
+        assertThat(decoded.getHeight()).isEqualTo(128);
+        // not cropped: the red corner marker (top-right after rotating) is still there
+        assertThat(isRed(decoded.getRGB(decoded.getWidth() - 3, 2))).isTrue();
+        assertThat(isRed(decoded.getRGB(2, 2))).isFalse();
+        Metadata after = ImageMetadataReader.readMetadata(new ByteArrayInputStream(avatar));
+        assertThat(after.getFirstDirectoryOfType(GpsDirectory.class)).isNull();
+        ExifIFD0Directory ifd0 = after.getFirstDirectoryOfType(ExifIFD0Directory.class);
+        assertThat(ifd0 == null || !ifd0.containsTag(ExifIFD0Directory.TAG_ORIENTATION)).isTrue();
+    }
+
+    @Test
+    void avatarDecodesPngAndWebpAndLandscapeKeepsItsWidth() throws IOException {
+        for (String name : new String[] {"photo.png", "photo.webp"}) {
+            BufferedImage decoded = decode(processor.avatar(fixture(name)));
+            assertThat(decoded.getWidth()).as(name).isEqualTo(128);
+            assertThat(decoded.getHeight()).as(name).isEqualTo(96);
+        }
+        BufferedImage tiny = decode(processor.avatar(fixture("tiny.jpg")));
+        assertThat(tiny.getWidth()).isEqualTo(144);
+        assertThat(tiny.getHeight()).isEqualTo(96);
+    }
+
+    @Test
+    void avatarNeverUpscales() throws IOException {
+        BufferedImage decoded = decode(processor.avatar(encode(portraitLike(60, 80), "png")));
+        assertThat(decoded.getWidth()).isEqualTo(60);
+        assertThat(decoded.getHeight()).isEqualTo(80);
+    }
+
+    @Test
+    void avatarRefusesWhatIsNotAnImageAndDecompressionBombs() throws IOException {
+        byte[] pdf = fixture("fake.jpg");
+        byte[] corrupt = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 1, 2, 3};
+        byte[] overLimit = encode(new BufferedImage(8000, 5001, BufferedImage.TYPE_BYTE_BINARY), "png");
+
+        for (byte[] bad : new byte[][] {pdf, corrupt, overLimit}) {
+            assertThatThrownBy(() -> processor.avatar(bad)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void avatarWaitsForAProcessingSlot() throws IOException {
+        ImageProcessor oneSlot = new ImageProcessor(1, Duration.ofMillis(50));
+        byte[] tiny = fixture("tiny.jpg");
+        oneSlot.withPermit(() -> {
+            assertThatThrownBy(() -> oneSlot.avatar(tiny)).isInstanceOf(UnavailableException.class);
+            return null;
+        });
+        assertThat(decode(oneSlot.avatar(tiny)).getHeight()).isEqualTo(96);
+    }
+
+    /** A photo-like picture: soft gradients and a few shapes, so the JPEG size is close to a real portrait's. */
+    private static BufferedImage portraitLike(int w, int h) {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setPaint(new java.awt.GradientPaint(0, 0, new Color(40, 60, 90), w, h, new Color(220, 180, 140)));
+        g.fillRect(0, 0, w, h);
+        java.util.Random rnd = new java.util.Random(7);
+        for (int i = 0; i < 40; i++) {
+            g.setColor(new Color(rnd.nextInt(256), rnd.nextInt(256), rnd.nextInt(256)));
+            g.fillOval(rnd.nextInt(w), rnd.nextInt(h), 10 + rnd.nextInt(w / 3), 10 + rnd.nextInt(h / 3));
+        }
+        g.dispose();
+        return img;
+    }
+
+    @Test
     void answersUnavailableWhenNoProcessingSlotFreesUpInTime() throws IOException {
         ImageProcessor oneSlot = new ImageProcessor(1, Duration.ofMillis(50));
         byte[] tiny = fixture("tiny.jpg");
