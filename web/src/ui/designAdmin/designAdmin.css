@@ -1,0 +1,217 @@
+/* /design-admin (D-117), a development page in the site's Diia language: document cards, round buttons, --n-* tokens
+   only (D-68). Not in the production build. */
+
+.n-design-admin {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  color: var(--n-color-text);
+}
+
+.n-design-admin__page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-6);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--n-space-6) var(--n-space-4) var(--n-space-12);
+}
+
+.n-design-admin__header h1 {
+  margin: 0 0 var(--n-space-2);
+  font: var(--n-font-weight-heading, var(--n-font-weight-regular)) var(--n-font-size-2xl) / var(--n-font-line-height-tight) var(--n-font-family-display);
+  letter-spacing: var(--n-letter-spacing-tight);
+}
+
+.n-design-admin__header p,
+.n-design-admin__lead p {
+  margin: 0;
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-light) var(--n-font-size-md) / var(--n-font-line-height-normal) var(--n-font-family-body);
+}
+
+/* a notice card: an accent outline says it is not the site as everyone sees it */
+.n-design-admin__banner {
+  margin: 0;
+  border-color: var(--n-color-accent);
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / var(--n-font-line-height-normal) var(--n-font-family-body);
+}
+
+.n-design-admin__section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--n-space-4);
+}
+
+.n-design-admin__lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--n-space-3);
+  max-width: 720px;
+}
+
+.n-design-admin__lead h2 {
+  margin: 0;
+  font: var(--n-font-weight-heading, var(--n-font-weight-regular)) var(--n-font-size-xl) / var(--n-font-line-height-tight) var(--n-font-family-display);
+}
+
+.n-design-admin__note {
+  padding: var(--n-space-3) var(--n-space-4);
+  border-radius: var(--n-radius-md);
+  background: var(--n-color-surface-raised);
+}
+
+/* three cards side by side; one under another on a phone */
+.n-design-admin__morphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--n-space-4);
+  align-self: stretch;
+}
+
+.n-design-admin__morph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-3);
+  padding: var(--n-space-4);
+}
+
+.n-design-admin__morph[data-chosen] {
+  border-color: var(--n-color-accent);
+  box-shadow: 0 0 0 2px var(--n-color-accent), var(--n-shadow-md);
+}
+
+.n-design-admin__morph p {
+  margin: 0;
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / var(--n-font-line-height-normal) var(--n-font-family-body);
+}
+
+.n-design-admin__morph > .n-button:last-child {
+  margin-top: auto;
+}
+
+.n-design-admin__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--n-space-2);
+  margin: 0;
+  font: var(--n-font-weight-medium) var(--n-font-size-lg) / 1.3 var(--n-font-family-body);
+}
+
+.n-design-admin__name code,
+.n-design-admin code {
+  font-size: 0.85em;
+  color: var(--n-color-text-muted);
+}
+
+.n-design-admin__tag {
+  padding: 2px var(--n-space-2);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-pill);
+  font: var(--n-font-weight-medium) var(--n-font-size-xs) / 1.4 var(--n-font-family-body);
+}
+
+.n-design-admin__tag--accent {
+  border-color: var(--n-color-accent);
+  background: var(--n-color-accent);
+  color: var(--n-color-on-accent);
+}
+
+.n-design-admin__pros {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / var(--n-font-line-height-normal) var(--n-font-family-body);
+}
+
+.n-design-admin__pros b {
+  color: var(--n-color-text);
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-design-admin__play {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--n-space-2);
+}
+
+/* the preview: the map's land with dots and real pins on it */
+.n-design-admin__stage {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  border-radius: var(--n-radius-md);
+  background: var(--n-color-map-land);
+  box-shadow: inset 0 0 0 1px var(--n-color-border);
+}
+
+.n-design-admin__dot {
+  position: absolute;
+  width: var(--n-preview-dot);
+  height: var(--n-preview-dot);
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-accent);
+  box-shadow: 0 0 0 1px var(--n-color-surface);
+  transform: translate(-50%, -50%);
+}
+
+/* like MapLibre's marker element: it centres the pin's button on its point and never moves itself */
+.n-design-admin__marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.n-design-admin__table-card {
+  align-self: stretch;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.n-design-admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / 1.4 var(--n-font-family-body);
+}
+
+.n-design-admin__table th,
+.n-design-admin__table td {
+  padding: var(--n-space-2) var(--n-space-4);
+  border-bottom: 1px solid var(--n-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.n-design-admin__table thead th {
+  color: var(--n-color-text-muted);
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-design-admin__table tbody th {
+  font-weight: var(--n-font-weight-regular);
+}
+
+.n-design-admin__table tbody th .n-design-admin__tag {
+  margin-left: var(--n-space-2);
+}
+
+.n-design-admin__table tr[data-overridden] {
+  background: var(--n-color-surface-raised);
+}
+
+.n-design-admin__select {
+  min-width: 220px;
+  min-height: var(--n-size-touch-min);
+  padding-block: var(--n-space-2);
+}
+
+.n-design-admin__muted {
+  color: var(--n-color-text-muted);
+}

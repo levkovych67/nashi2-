@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useDesignAdmin } from '../core/design/AdminDesignRoot'
+import { loadDesignConfig, useDesign } from '../core/design/config'
+import { DEFAULT_VARIANTS, SUPPORTED_VARIANTS } from '../core/design/defaults'
+import type { DecisionId } from '../core/design/types'
+import { PIN_MORPHS, type PinMorph } from '../core/map/pinMorph'
+import { MorphPreview } from '../ui/designAdmin/MorphPreview'
+import { MORPH_INFO } from '../ui/designAdmin/morphs'
+import { prefersReducedMotion } from '../ui/map/viewport'
+import '../ui/designAdmin/designAdmin.css'
+
+/** How long the preview shows the pins, then the dots, when it repeats by itself. */
+const AUTOPLAY_MS = 1800
+const DECISIONS = Object.keys(DEFAULT_VARIANTS) as DecisionId[]
+
+/** Keeps the page out of search engines while it is open (D-110). */
+function useNoIndex() {
+  useEffect(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'robots'
+    meta.content = 'noindex, nofollow'
+    document.head.appendChild(meta)
+    const title = document.title
+    document.title = 'Дизайн-адмінка — Наші'
+    return () => {
+      meta.remove()
+      document.title = title
+    }
+  }, [])
+}
+
+function MorphCard({ morph, chosen, reduced, onChoose }: { morph: PinMorph; chosen: boolean; reduced: boolean; onChoose(): void }) {
+  const info = MORPH_INFO[morph]
+  const [pins, setPins] = useState(true)
+  const [auto, setAuto] = useState(!reduced)
+  useEffect(() => {
+    if (!auto || reduced) return
+    const timer = setInterval(() => setPins((p) => !p), AUTOPLAY_MS)
+    return () => clearInterval(timer)
+  }, [auto, reduced])
+  const titleId = `morph-${morph.toLowerCase()}-title`
+  return (
+    <article className="n-card n-design-admin__morph" aria-labelledby={titleId} data-testid={`morph-${morph.toLowerCase()}`} data-chosen={chosen || undefined}>
+      <MorphPreview morph={morph} pins={reduced || pins} reduced={reduced} />
+      {!reduced && (
+        <div className="n-design-admin__play">
+          <button type="button" className="n-button n-button--compact" onClick={() => setPins((p) => !p)}>
+            {pins ? 'Програти: назад у цяточки' : 'Програти: цяточки в піни'}
+          </button>
+          <button type="button" className="n-button n-button--compact" aria-pressed={auto} onClick={() => setAuto((a) => !a)}>
+            Автоповтор
+          </button>
+        </div>
+      )}
+      <h3 id={titleId} className="n-design-admin__name">
+        {info.name} <code>{morph}</code>
+        {info.recommended && <span className="n-design-admin__tag n-design-admin__tag--accent">Рекомендую</span>}
+        {chosen && <span className="n-design-admin__tag">Зараз на карті</span>}
+      </h3>
+      <p>{info.description}</p>
+      <ul className="n-design-admin__pros">
+        <li>
+          <b>Плюс.</b> {info.plus}
+        </li>
+        <li>
+          <b>Мінус.</b> {info.minus}
+        </li>
+      </ul>
+      <button
+        type="button"
+        className={chosen ? 'n-button' : 'n-button n-button--primary'}
+        aria-pressed={chosen}
+        data-testid={`choose-${morph.toLowerCase()}`}
+        onClick={onChoose}
+      >
+        {chosen ? 'Обрано' : 'Обрати'}
+      </button>
+    </article>
+  )
+}
+
+/**
+ * /design-admin (D-110…D-117), on in development only (D-111): previews of the three ways a dot flows into its pin,
+ * with a choice that applies to the whole app in this browser at once, and an override for every other decision of
+ * the registry. A local experiment, not an approval: the studio approves (studio/handoff/decisions.json).
+ */
+export default function DesignAdminPage() {
+  useNoIndex()
+  const admin = useDesignAdmin()
+  const design = useDesign()
+  const [reduced] = useState(prefersReducedMotion)
+  // the app without the overrides: what «Без підміни» means for each decision
+  const base = useMemo(() => (admin ? loadDesignConfig(admin.base) : null), [admin])
+  if (!admin || !base) return null
+  const current = design.variant('map.pin-morph')
+  const overridden = Object.keys(admin.overrides).length
+  return (
+    <div className="n-design-admin" data-testid="design-admin">
+      <div className="n-design-admin__page">
+        <header className="n-design-admin__header">
+          <h1>Дизайн-адмінка</h1>
+          <p>Тут можна випробувати дизайнерські рішення наживо, не змінюючи сайту для інших.</p>
+        </header>
+        <p className="n-card n-design-admin__banner" role="note">
+          Це локальна підміна лише в цьому браузері, а не затвердження. Затверджує рішення студія:{' '}
+          <code>studio/handoff/decisions.json</code>. Сторінка є лише в режимі розробки.
+        </p>
+
+        <section className="n-design-admin__section" aria-labelledby="design-admin-morph">
+          <div className="n-design-admin__lead">
+            <h2 id="design-admin-morph">Перетікання цяточки в пін</h2>
+            <p>
+              Як цяточка стає піном з аватаркою, коли наближаєшся до міста, і як пін повертається в цяточку. Превʼю — справжні
+              піни карти з тими самими класами й ключовими кадрами.
+            </p>
+            {reduced && (
+              <p className="n-design-admin__note" role="status">
+                У системі ввімкнено «Зменшити рух»: превʼю показують кінцевий стан без анімації, і на карті цяточки й піни
+                просто міняються.
+              </p>
+            )}
+            <Link className="n-button n-button--compact" to="/">
+              Відкрити карту
+            </Link>
+          </div>
+          <div className="n-design-admin__morphs">
+            {PIN_MORPHS.map((morph) => (
+              <MorphCard key={morph} morph={morph} chosen={current === morph} reduced={reduced} onChoose={() => admin.set('map.pin-morph', morph)} />
+            ))}
+          </div>
+        </section>
+
+        <section className="n-design-admin__section" aria-labelledby="design-admin-all">
+          <div className="n-design-admin__lead">
+            <h2 id="design-admin-all">Усі рішення</h2>
+            <p>Затверджене значення з decisions.json і підміна для цього браузера. Лише варіанти, які підтримує продукт.</p>
+          </div>
+          <div className="n-card n-design-admin__table-card">
+            <table className="n-design-admin__table">
+              <thead>
+                <tr>
+                  <th scope="col">Рішення</th>
+                  <th scope="col">У decisions.json</th>
+                  <th scope="col">Підміна</th>
+                </tr>
+              </thead>
+              <tbody>
+                {DECISIONS.map((id) => {
+                  const entry = admin.base.decisions[id]
+                  const options = SUPPORTED_VARIANTS[id]
+                  const override = admin.overrides[id]
+                  return (
+                    <tr key={id} data-testid={`decision-${id}`} data-overridden={override ? true : undefined}>
+                      <th scope="row">
+                        <code>{id}</code>
+                        {override && <span className="n-design-admin__tag n-design-admin__tag--accent">підмінено</span>}
+                      </th>
+                      <td>
+                        {entry ? (
+                          <>
+                            <code>{entry.variant}</code> · {entry.status === 'APPROVED' ? 'затверджено' : 'пропозиція'}
+                          </>
+                        ) : (
+                          <>
+                            — · типово <code>{DEFAULT_VARIANTS[id]}</code>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        {options ? (
+                          <select
+                            className="n-field n-design-admin__select"
+                            aria-label={`Підміна ${id}`}
+                            value={override ?? ''}
+                            onChange={(e) => admin.set(id, e.target.value || null)}
+                          >
+                            <option value="">Без підміни ({base.variant(id)})</option>
+                            {options.map((v) => (
+                              <option key={v} value={v}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="n-design-admin__muted">вільний ID: читається з файлів дизайну</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" className="n-button" disabled={overridden === 0} onClick={admin.reset} data-testid="design-admin-reset">
+            Скинути все{overridden > 0 ? ` (${overridden})` : ''}
+          </button>
+        </section>
+      </div>
+    </div>
+  )
+}
