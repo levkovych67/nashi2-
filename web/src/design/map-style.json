@@ -14,7 +14,7 @@
     "openmaptiles": {
       "type": "vector",
       "url": "{{TILES_URL}}",
-      "attribution": "© OpenStreetMap · OpenMapTiles · OpenFreeMap"
+      "attribution": "© OpenStreetMap · OpenMapTiles"
     }
   },
   "layers": [

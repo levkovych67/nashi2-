@@ -93,7 +93,7 @@ export function studyMapStyle(
     sources.openmaptiles = {
       type: 'vector',
       url: tileUrl,
-      attribution: '© OpenStreetMap · OpenMapTiles · OpenFreeMap',
+      attribution: '© OpenStreetMap · OpenMapTiles',
     }
     layers.push(
       {

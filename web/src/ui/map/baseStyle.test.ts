@@ -18,6 +18,17 @@ describe('baseMapStyle', () => {
     expect(custom).toContain('https://g.example/{fontstack}/{range}.pbf')
   })
 
+  // OpenStreetMap (ODbL) and OpenMapTiles must be credited on the map; OpenFreeMap says its own name is optional, so
+  // the map does not show it (the About page still thanks it)
+  it('credits OpenStreetMap and OpenMapTiles on the map, without the optional OpenFreeMap', () => {
+    const attribution = Object.values(baseMapStyle({}).sources)
+      .map((s) => ('attribution' in s ? s.attribution : ''))
+      .join(' ')
+    expect(attribution).toContain('OpenStreetMap')
+    expect(attribution).toContain('OpenMapTiles')
+    expect(attribution).not.toContain('OpenFreeMap')
+  })
+
   it('leaves the Ukraine outline, region lines and region fill to MapOverlays', () => {
     const style = baseMapStyle({})
     const ids = style.layers.map((l) => l.id)
