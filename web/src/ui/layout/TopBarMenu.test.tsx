@@ -45,6 +45,19 @@ afterEach(() => {
 })
 
 describe('TopBarMenu', () => {
+  it('«Меню» and «Останні» are round icon buttons named by aria-label and title, with no visible text', () => {
+    renderBar()
+    for (const [button, name] of [[menuButton(), 'Меню'], [recentButton(), 'Останні — є нове']] as const) {
+      expect(button.getAttribute('aria-label')).toBe(name)
+      expect(button.getAttribute('title')).toBe(name)
+      expect(button.textContent).toBe('')
+      expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+      expect(button.classList.contains('n-button--icon')).toBe(true)
+    }
+    expect(screen.getByRole('button', { name: 'Меню' })).toBe(menuButton())
+    expect(menuButton().getAttribute('aria-controls')).toBeTruthy()
+  })
+
   it('opens a menu with the map, the suggestion form and the about page', () => {
     renderBar()
     const button = menuButton()
@@ -75,13 +88,14 @@ describe('TopBarMenu', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('the slot is the last control of the bar and starts at the menu, which opens the same menu', () => {
+  it('the right side is the bell, the menu and the slot, which starts at Цибуля and has no menu phase', () => {
     renderBar()
     const slot = screen.getByTestId('nav-slot')
-    expect(slot.dataset.phase).toBe('menu')
-    fireEvent.click(slot.querySelector('[data-active="true"]')!)
-    expect(screen.getByRole('link', { name: 'Карта' })).toBeTruthy()
-    expect(menuButton().getAttribute('aria-expanded')).toBe('true')
+    const actions = slot.parentElement!
+    const part = (el: Element) => (el.contains(recentButton()) ? 'bell' : el.contains(menuButton()) ? 'menu' : el === slot ? 'slot' : el.tagName)
+    expect([...actions.children].map(part)).toEqual(['bell', 'menu', 'slot'])
+    expect(slot.dataset.phase).toBe('tsybulia')
+    expect(slot.querySelector('[data-slot="menu"]')).toBeNull()
   })
 })
 

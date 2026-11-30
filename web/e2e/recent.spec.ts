@@ -77,13 +77,35 @@ test('musicians that fail to load leave the news and a retry', async ({ page }) 
   await expect(error).toBeHidden()
 })
 
-test('the slot turns from the menu to Цибуля, and only its active action takes focus', async ({ page }) => {
+test('the slot turns from Цибуля to «Написати нам», and only its active action takes focus', async ({ page }) => {
   await page.goto('/about')
   const slot = page.getByTestId('nav-slot')
-  await expect(slot).toHaveAttribute('data-phase', 'menu')
-  await expect(slot).toHaveAttribute('data-phase', 'tsybulia', { timeout: 3_000 })
+  await expect(slot).toHaveAttribute('data-phase', 'tsybulia')
+  await expect(slot).toHaveAttribute('data-phase', 'chat', { timeout: 3_000 })
   await expect(slot.locator('a, button').and(page.locator(':not([inert])'))).toHaveCount(1)
-  // the bar stays within a 320 px phone without a horizontal scroll
+})
+
+test('the bell, the menu and the slot are round 44 × 44 icon buttons named by their labels', async ({ page }) => {
+  await page.goto('/about')
+  const bell = page.getByRole('button', { name: text('nav.recentUnread') })
+  const menu = page.getByRole('button', { name: text('nav.menu'), exact: true })
+  await expect(menu).toHaveAttribute('title', text('nav.menu'))
+  await expect(menu).toHaveText('')
+  await expect(bell).toHaveText('')
+  const slot = page.getByTestId('nav-slot')
+  const boxes = await Promise.all([bell, menu, slot].map(async (el) => (await el.boundingBox())!))
+  for (const b of boxes) expect([Math.round(b.width), Math.round(b.height)]).toEqual([44, 44])
+  // in this order, evenly spaced
+  expect(boxes[1].x - (boxes[0].x + 44)).toBeCloseTo(boxes[2].x - (boxes[1].x + 44), 0)
+  expect(boxes[0].x).toBeLessThan(boxes[1].x)
+  await menu.click()
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('link', { name: text('nav.about') })).toBeVisible()
+  // the bar stays within a 320 px phone without a horizontal scroll, with the full logo
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  const logo = (await page.locator('.n-topbar__logo').boundingBox())!
+  expect(logo.width).toBeGreaterThan(60)
+  expect(logo.x + logo.width).toBeLessThan((await bell.boundingBox())!.x)
 })

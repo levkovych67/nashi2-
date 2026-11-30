@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type R
 import { Link } from 'react-router-dom'
 import { useCopy, type CopyKey } from '../../core/i18n/copy'
 import { PhaseTimer } from '../../core/navSlot/phaseTimer'
-import { BellIcon, ChatIcon, GalychynaIcon, MenuIcon, MotoIcon, TsybuliaIcon } from './navIcons'
+import { BellIcon, ChatIcon, GalychynaIcon, MotoIcon, TsybuliaIcon } from './navIcons'
 
 declare global {
   interface Window {
@@ -14,7 +14,7 @@ declare global {
 // Never read in a production build: the condition is false there and the lookup is dropped.
 const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_API_MOCK === '1'
 
-export type SlotPhaseId = 'menu' | 'tsybulia' | 'chat' | 'moto' | 'galychyna' | 'yedril' | 'news'
+export type SlotPhaseId = 'tsybulia' | 'chat' | 'moto' | 'galychyna' | 'yedril' | 'news'
 
 export interface SlotPhase {
   id: SlotPhaseId
@@ -24,19 +24,19 @@ export interface SlotPhase {
   href?: string
   /** A page of this app. */
   to?: string
-  /** Opens a panel of the top bar. */
-  action?: 'menu' | 'news'
+  /** Opens «Останні» in the top bar. */
+  action?: 'news'
   icon: ReactNode
   /** Only in the cycle while «Останні» has rows. */
   withNews?: true
 }
 
 /**
- * The one place with the order, addresses and names of the slot's phases (D-82): Меню → Цибуля → Звернення → Дріл Мото
- * → Галичина → Є, and while «Останні» has rows a second Меню and Останні in the same cycle.
+ * The one place with the order, addresses and names of the slot's phases (D-82): Цибуля → Написати нам → Дріл Мото →
+ * Галичина → Є, and while «Останні» has rows Останні at the end of the same cycle. No menu phase: the menu button sits
+ * right before the slot.
  */
 export const SLOT_PHASES: readonly SlotPhase[] = [
-  { id: 'menu', label: 'nav.menu', action: 'menu', icon: <MenuIcon /> },
   { id: 'tsybulia', label: 'navSlot.tsybulia', href: 'https://tsybulia.radio.fm/', icon: <TsybuliaIcon /> },
   // «Звернення до адміністрації» is the existing suggestion form, read by the moderators (D-82)
   { id: 'chat', label: 'navSlot.chat', to: '/suggest', icon: <ChatIcon /> },
@@ -52,13 +52,12 @@ export const SLOT_PHASES: readonly SlotPhase[] = [
       </span>
     ),
   },
-  { id: 'menu', label: 'nav.menu', action: 'menu', icon: <MenuIcon />, withNews: true },
   { id: 'news', label: 'nav.recent', action: 'news', icon: <BellIcon />, withNews: true },
 ]
 
 const CYCLE = SLOT_PHASES.filter((p) => !p.withNews)
 
-/** One full cycle of the slot: without news six phases, with news eight. */
+/** One full cycle of the slot: without news five phases, with news six. */
 export const slotCycle = (hasNews: boolean): readonly SlotPhase[] => (hasNews ? SLOT_PHASES : CYCLE)
 
 /** Only keyboard focus holds the phase: a link clicked with the mouse keeps a focus without a ring. */
@@ -78,11 +77,8 @@ export interface NavSlotProps {
   unread: boolean
   /** A panel of the top bar is open: the phase holds. */
   paused: boolean
-  menuOpen: boolean
   recentOpen: boolean
-  menuId: string
   recentId: string
-  onMenu(trigger: HTMLElement): void
   onNews(trigger: HTMLElement): void
 }
 
@@ -92,10 +88,10 @@ export interface NavSlotProps {
  * a finger on it, a hidden tab and an open panel pause it. Only the active action is focusable and clickable; the others
  * are inert. No live region: the automatic changes are not announced.
  */
-export function NavSlot({ hasNews, unread, paused, menuOpen, recentOpen, menuId, recentId, onMenu, onNews }: NavSlotProps) {
+export function NavSlot({ hasNews, unread, paused, recentOpen, recentId, onNews }: NavSlotProps) {
   const t = useCopy()
   const phases = slotCycle(hasNews)
-  // the first render is the same on every load: phase 0, the menu
+  // the first render is the same on every load: phase 0, Цибуля
   const [index, setIndex] = useState(0)
   const active = index < phases.length ? index : 0
   const root = useRef<HTMLDivElement>(null)
@@ -189,18 +185,17 @@ export function NavSlot({ hasNews, unread, paused, menuOpen, recentOpen, menuId,
             </Link>
           )
         }
-        const open = news ? recentOpen : menuOpen
         return (
           <button
             key={key}
             {...common}
             type="button"
-            aria-expanded={open}
-            aria-controls={news ? recentId : menuId}
-            onClick={(e) => (news ? onNews : onMenu)(e.currentTarget)}
+            aria-expanded={recentOpen}
+            aria-controls={recentId}
+            onClick={(e) => onNews(e.currentTarget)}
           >
             {phase.icon}
-            {news && unread && <span className="n-slot__dot" aria-hidden="true" />}
+            {unread && <span className="n-slot__dot" aria-hidden="true" />}
           </button>
         )
       })}

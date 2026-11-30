@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCopy } from '../../../core/i18n/copy'
-import { BellIcon } from '../navIcons'
+import { BellIcon, MenuIcon } from '../navIcons'
 import { NavSlot } from '../NavSlot'
 import { RecentPanel } from '../RecentPanel'
 import { useRecent } from '../useRecent'
@@ -13,9 +13,9 @@ type Panel = 'menu' | 'recent'
 const focusable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]')
 
 /**
- * nav.structure = TOP_BAR_MENU: a top bar with the identity logo, «Останні» (D-78), a «Меню» button that opens the app
- * sections, and the rotating slot (D-81). One panel at a time; Esc, a click outside or a route change close it, and Esc
- * gives the focus back to the button that opened it.
+ * nav.structure = TOP_BAR_MENU: a top bar with the identity logo and three round 44 × 44 icon buttons at the right: the
+ * bell of «Останні» (D-78), the menu of the app sections, and the rotating slot (D-81). One panel at a time; Esc, a
+ * click outside or a route change close it, and Esc gives the focus back to the button that opened it.
  */
 export function TopBarMenu() {
   const t = useCopy()
@@ -25,7 +25,6 @@ export function TopBarMenu() {
   const menuButton = useRef<HTMLButtonElement>(null)
   const recentButton = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLUListElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const listId = useId()
   const recentId = useId()
@@ -63,11 +62,9 @@ export function TopBarMenu() {
     }
   }, [open])
 
-  // Into the panel when it opens: Tab then walks its rows. The menu opened from the slot (which sits after it) starts
-  // at its first item; from its own button Tab reaches it next anyway.
+  // Into «Останні» when it opens: Tab then walks its rows. The menu list follows its button, so Tab reaches it next.
   useEffect(() => {
     if (open === 'recent') panel.current?.focus({ preventScroll: true })
-    else if (open === 'menu' && trigger.current !== menuButton.current) list.current?.querySelector('a')?.focus()
   }, [open])
 
   // opening marks everything read, also the musicians that arrive while it is open
@@ -104,7 +101,7 @@ export function TopBarMenu() {
         <button
           ref={recentButton}
           type="button"
-          className="n-button n-button--compact n-topbar__recent"
+          className="n-button n-button--icon n-topbar__icon n-topbar__recent"
           data-testid="recent-open"
           data-unread={recent.unread}
           aria-label={recentLabel}
@@ -114,7 +111,6 @@ export function TopBarMenu() {
           onClick={(e) => toggle('recent', e.currentTarget)}
         >
           <BellIcon />
-          <span className="n-topbar__recent-label">{t('nav.recent')}</span>
           {recent.unread && <span className="n-topbar__dot" aria-hidden="true" />}
         </button>
         {open === 'recent' && (
@@ -136,16 +132,18 @@ export function TopBarMenu() {
           <button
             ref={menuButton}
             type="button"
-            className="n-button n-button--compact n-topbar__menu"
+            className="n-button n-button--icon n-topbar__icon n-topbar__menu"
             data-testid="menu-open"
+            aria-label={t('nav.menu')}
+            title={t('nav.menu')}
             aria-expanded={open === 'menu'}
             aria-controls={listId}
             onClick={(e) => toggle('menu', e.currentTarget)}
           >
-            {t('nav.menu')}
+            <MenuIcon />
           </button>
           {open === 'menu' && (
-            <ul ref={list} id={listId} className="n-card n-topbar__list">
+            <ul id={listId} className="n-card n-topbar__list">
               <li>
                 <NavLink to="/" end className="n-topbar__item">
                   {t('nav.map')}
@@ -168,11 +166,8 @@ export function TopBarMenu() {
           hasNews={recent.rows.length > 0}
           unread={recent.unread}
           paused={open !== null}
-          menuOpen={open === 'menu'}
           recentOpen={open === 'recent'}
-          menuId={listId}
           recentId={recentId}
-          onMenu={(el) => toggle('menu', el)}
           onNews={(el) => toggle('recent', el)}
         />
       </div>

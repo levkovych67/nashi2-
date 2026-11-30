@@ -18,7 +18,7 @@ const line = {
 
 const Line = ({ children }: { children: ReactNode }) => <svg {...line}>{children}</svg>
 
-/** Menu: three lines (the app's «Меню» is a text button; the slot needs an icon). */
+/** «Меню»: three lines. */
 export const MenuIcon = () => (
   <Line>
     <path d="M4 7h16M4 12h16M4 17h16" />

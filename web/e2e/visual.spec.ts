@@ -19,7 +19,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   test.setTimeout(120_000) // screenshots wait for stillness; slow machines need room
   // Date only: the timers keep running, so the map, MSW and the debounces behave as usual
   await page.clock.setFixedTime(MIDDAY)
-  // the rotating slot of the top bar holds its first phase (the menu) instead of turning under the camera
+  // the rotating slot of the top bar holds its first phase (Цибуля) instead of turning under the camera
   await page.addInitScript(() => (window.__nashiSlotFrozen = true))
   // Every remote request is a photo here (the map style is blank, the rest is local). It goes through the MSW service
   // worker, which page.route never sees, so the route sits on the context.

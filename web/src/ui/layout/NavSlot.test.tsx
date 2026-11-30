@@ -12,11 +12,8 @@ function renderSlot(props: Partial<NavSlotProps> = {}) {
     hasNews: false,
     unread: false,
     paused: false,
-    menuOpen: false,
     recentOpen: false,
-    menuId: 'menu',
     recentId: 'recent',
-    onMenu: vi.fn(),
     onNews: vi.fn(),
     ...props,
   }
@@ -65,40 +62,38 @@ afterEach(() => {
 })
 
 describe('NavSlot', () => {
-  it('cycles Меню → Цибуля → Звернення → Дріл Мото → Галичина → Є, starting at the menu', () => {
-    expect(slotCycle(false).map((p) => p.id)).toEqual(['menu', 'tsybulia', 'chat', 'moto', 'galychyna', 'yedril'])
+  it('cycles Цибуля → Написати нам → Дріл Мото → Галичина → Є, starting at Цибуля, with no menu phase', () => {
+    expect(slotCycle(false).map((p) => p.id)).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril'])
     renderSlot()
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
     const seen: string[] = [phase()!]
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       act(() => void vi.advanceTimersByTime(1000))
       seen.push(phase()!)
     }
-    expect(seen).toEqual(['menu', 'tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'menu'])
+    expect(seen).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'tsybulia'])
   })
 
-  it('with rows in «Останні» the same cycle gets a second menu and the bell', () => {
-    expect(slotCycle(true).map((p) => p.id)).toEqual([
-      'menu', 'tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'menu', 'news',
-    ])
+  it('with rows in «Останні» the same cycle ends with the bell', () => {
+    expect(slotCycle(true).map((p) => p.id)).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'news'])
     renderSlot({ hasNews: true })
-    act(() => void vi.advanceTimersByTime(7000))
+    act(() => void vi.advanceTimersByTime(5000))
     expect(phase()).toBe('news')
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
   })
 
-  it('every phase lasts 1 s in the first two cycles and 2 s in the third', () => {
+  it('every phase lasts 1 s in the first two cycles, 2 s in the third and 3 s in the fourth', () => {
     renderSlot()
     const changes = watch(24_000).map(([at]) => at / 1000)
-    // six phases: cycle 1 at 0–6 s, cycle 2 at 6–12 s, cycle 3 at 12–24 s (2 s each)
-    expect(changes).toEqual([0.1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24])
+    // five phases: cycle 1 at 0–5 s, cycle 2 at 5–10 s, cycle 3 at 10–20 s (2 s each), cycle 4 from 20 s (3 s each)
+    expect(changes).toEqual([0.1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 23])
   })
 
   it('only the active action can be focused or clicked; the others are inert and hidden', () => {
     renderSlot({ hasNews: true })
     const items = [...slot().querySelectorAll<HTMLElement>('.n-slot__item')]
-    expect(items).toHaveLength(8)
+    expect(items).toHaveLength(6)
     const live = items.filter((el) => !el.hasAttribute('inert'))
     expect(live).toEqual([active()])
     for (const el of items.filter((x) => x !== active())) {
@@ -111,8 +106,7 @@ describe('NavSlot', () => {
   it('names every action; links go to the sites in this tab, Є is live text', () => {
     renderSlot({ hasNews: true, unread: true })
     const byId = (id: string) => slot().querySelector<HTMLElement>(`[data-slot="${id}"]`)!
-    expect(byId('menu').getAttribute('aria-label')).toBe('Меню')
-    expect(byId('menu').tagName).toBe('BUTTON')
+    expect(slot().querySelector('[data-slot="menu"]')).toBeNull()
     const links = Object.fromEntries(
       ['tsybulia', 'chat', 'moto', 'galychyna', 'yedril'].map((id) => [id, [byId(id).getAttribute('href'), byId(id).getAttribute('aria-label')]]),
     )
@@ -138,13 +132,13 @@ describe('NavSlot', () => {
     expect(news.querySelector('.n-slot__dot')).toBeNull()
   })
 
-  it('the menu and bell phases open their panels with the button as the trigger', () => {
-    const { props } = renderSlot({ hasNews: true })
+  it('the bell phase opens «Останні» with the button as the trigger', () => {
+    const { props } = renderSlot({ hasNews: true, recentOpen: true })
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(active().getAttribute('aria-expanded')).toBe('true')
+    expect(active().getAttribute('aria-controls')).toBe('recent')
     fireEvent.click(active())
-    expect(props.onMenu).toHaveBeenCalledWith(active())
-    act(() => void vi.advanceTimersByTime(7000))
-    fireEvent.click(active())
-    expect(props.onNews).toHaveBeenCalledTimes(1)
+    expect(props.onNews).toHaveBeenCalledWith(active())
   })
 
   it('a mouse over the slot holds the phase and keeps the rest of it', () => {
@@ -152,48 +146,47 @@ describe('NavSlot', () => {
     act(() => void vi.advanceTimersByTime(400))
     fireEvent.pointerEnter(slot(), { pointerType: 'mouse' })
     act(() => void vi.advanceTimersByTime(10_000))
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
     fireEvent.pointerLeave(slot(), { pointerType: 'mouse' })
     act(() => void vi.advanceTimersByTime(599))
-    expect(phase()).toBe('menu')
-    act(() => void vi.advanceTimersByTime(1))
     expect(phase()).toBe('tsybulia')
+    act(() => void vi.advanceTimersByTime(1))
+    expect(phase()).toBe('chat')
   })
 
   it('a finger holds the phase only while it touches', () => {
     renderSlot()
     fireEvent.pointerDown(slot(), { pointerType: 'touch' })
     act(() => void vi.advanceTimersByTime(5000))
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
     fireEvent.pointerUp(document, { pointerType: 'touch' })
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('tsybulia')
+    expect(phase()).toBe('chat')
   })
 
   it('keyboard focus holds the phase until it leaves the slot', () => {
     renderSlot()
-    const menu = active()
+    const first = active()
     const matches = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
       return s === ':focus-visible' ? this === document.activeElement : false
     })
-    act(() => menu.focus())
+    act(() => first.focus())
     act(() => void vi.advanceTimersByTime(5000))
-    expect(phase()).toBe('menu')
-    act(() => menu.blur())
-    act(() => void vi.advanceTimersByTime(1000))
     expect(phase()).toBe('tsybulia')
+    act(() => first.blur())
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(phase()).toBe('chat')
     matches.mockRestore()
   })
 
   it('an open panel holds the phase; closing it lets the rest run', () => {
     const { rerender } = renderSlot()
-    rerender({ paused: true, menuOpen: true })
+    rerender({ paused: true })
     act(() => void vi.advanceTimersByTime(5000))
-    expect(phase()).toBe('menu')
-    expect(active().getAttribute('aria-expanded')).toBe('true')
-    rerender({ paused: false, menuOpen: false })
-    act(() => void vi.advanceTimersByTime(1000))
     expect(phase()).toBe('tsybulia')
+    rerender({ paused: false })
+    act(() => void vi.advanceTimersByTime(1000))
+    expect(phase()).toBe('chat')
   })
 
   it('a hidden tab holds the phase', () => {
@@ -201,22 +194,22 @@ describe('NavSlot', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
     act(() => void vi.advanceTimersByTime(5000))
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
     hidden.mockReturnValue(false)
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('tsybulia')
+    expect(phase()).toBe('chat')
     hidden.mockRestore()
   })
 
-  it('re-renders keep the progress; the bell joining restarts at the menu; unmounting leaves no timer', () => {
+  it('re-renders keep the progress; the bell joining restarts at Цибуля; unmounting leaves no timer', () => {
     const { rerender, unmount } = renderSlot()
     act(() => void vi.advanceTimersByTime(2000))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
     rerender({ unread: true })
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
     rerender({ hasNews: true })
-    expect(phase()).toBe('menu')
+    expect(phase()).toBe('tsybulia')
     unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
