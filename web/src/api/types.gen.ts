@@ -404,6 +404,11 @@ export interface components {
             /** Format: int64 */
             likesCount: number;
             hasAudio: boolean;
+            /**
+             * Format: date-time
+             * @description Коли митець з'явився на карті. Може бути відсутнім. `sort=RECENT` впорядковує за цим значенням.
+             */
+            publishedAt?: string;
         };
         MusicianPage: {
             items: components["schemas"]["MusicianListItem"][];
@@ -1573,7 +1578,8 @@ export interface operations {
                      *           "placeName": "Львів",
                      *           "region": "LVIV",
                      *           "likesCount": 1234,
-                     *           "hasAudio": true
+                     *           "hasAudio": true,
+                     *           "publishedAt": "2026-11-20T09:30:00Z"
                      *         }
                      *       ],
                      *       "page": 0,

@@ -42,7 +42,8 @@ public class MusicianMapper {
         return new MusicianListItem(a.getId(), a.getSlug(), a.getName(), a.getKind(),
                 images.isEmpty() ? null : thumbOf(images.get(0)),
                 origin == null ? null : origin.placeName(), origin == null ? null : origin.region(),
-                a.getLikesCount(), audioPolicy.hasAudio(a));
+                a.getLikesCount(), audioPolicy.hasAudio(a),
+                a.getPublishedAt() != null ? a.getPublishedAt() : a.getCreatedAt());
     }
 
     public MusicianDetails toDetails(Artist a) {

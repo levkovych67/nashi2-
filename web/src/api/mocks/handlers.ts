@@ -89,7 +89,7 @@ export const handlers = [
     const sort = sp.get('sort') ?? 'NAME'
     const page = Math.max(0, Number(sp.get('page') ?? 0))
     const size = Math.min(100, Math.max(1, Number(sp.get('size') ?? 20)))
-    let items: Schemas['MusicianListItem'][] = musicians.map((m) => ({
+    let items: Schemas['MusicianListItem'][] = musicians.map((m, i) => ({
       id: m.id,
       slug: m.slug,
       name: m.name,
@@ -99,11 +99,14 @@ export const handlers = [
       region: m.origin?.region ?? null,
       likesCount: likesOf(m),
       hasAudio: m.hasAudio,
+      // fixtures carry no date: spread them one per day back from a fixed day so dev/e2e are stable
+      publishedAt: new Date(Date.UTC(2026, 10, 28, 9, 0) - i * 86_400_000).toISOString(),
     }))
     if (regions.length) items = items.filter((m) => m.region && regions.includes(m.region))
     if (q.length >= 2) items = items.filter((m) => norm(m.name).includes(q))
     if (sort === 'LIKES') items.sort((a, b) => b.likesCount - a.likesCount)
-    else items.sort((a, b) => a.name.localeCompare(b.name, 'uk')) // RECENT has no fixture signal
+    else if (sort === 'RECENT') items.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+    else items.sort((a, b) => a.name.localeCompare(b.name, 'uk'))
     return HttpResponse.json({
       items: items.slice(page * size, (page + 1) * size),
       page,

@@ -8,11 +8,14 @@ import com.nashi.artist.Names;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
 import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 /** Reads of published musicians for the public API. */
@@ -38,10 +41,12 @@ public class MusicianQueryService {
             criteria = criteria.and("nameNormalized").regex(Pattern.quote(Names.normalize(q.q())));
         }
         long total = mongo.count(new Query(criteria), Artist.class);
-        Query query = new Query(criteria)
-                .with(PageRequest.of(q.page(), q.size(), sortOf(q.sort())))
-                .collation(Collation.of("uk"));
-        var items = mongo.find(query, Artist.class).stream().map(mapper::toListItem).toList();
+        List<Artist> found = q.sort() == MusicianSort.RECENT
+                ? findRecent(criteria, q)
+                : mongo.find(new Query(criteria)
+                        .with(PageRequest.of(q.page(), q.size(), sortOf(q.sort())))
+                        .collation(Collation.of("uk")), Artist.class);
+        var items = found.stream().map(mapper::toListItem).toList();
         int totalPages = (int) Math.ceil((double) total / q.size());
         return new MusicianPage(items, q.page(), q.size(), total, totalPages);
     }
@@ -52,12 +57,24 @@ public class MusicianQueryService {
                 .orElseThrow(() -> new NotFoundException("musician"));
     }
 
+    /** Newest first by {@code publishedAt}, else {@code createdAt} (the same value the list item shows). */
+    private List<Artist> findRecent(Criteria criteria, MusicianListQuery q) {
+        var aggregation = Aggregation.newAggregation(
+                Aggregation.match(criteria),
+                Aggregation.addFields().addFieldWithValue("recentAt",
+                        ConditionalOperators.ifNull("publishedAt").thenValueOf("createdAt")).build(),
+                Aggregation.sort(Sort.by(Sort.Order.desc("recentAt"), Sort.Order.asc("_id"))),
+                Aggregation.skip((long) q.page() * q.size()),
+                Aggregation.limit(q.size()));
+        return mongo.aggregate(aggregation, Artist.class, Artist.class).getMappedResults();
+    }
+
     /** Every sort ends with {@code _id} so pages never overlap. */
     private static Sort sortOf(MusicianSort sort) {
         Sort.Order primary = switch (sort) {
             case NAME -> Sort.Order.asc("nameNormalized");
             case LIKES -> Sort.Order.desc("likesCount");
-            case RECENT -> Sort.Order.desc("publishedAt");
+            case RECENT -> throw new IllegalStateException("RECENT is an aggregation, see findRecent");
         };
         return Sort.by(primary, Sort.Order.asc("id"));
     }

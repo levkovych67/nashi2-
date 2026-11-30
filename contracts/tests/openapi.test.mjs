@@ -182,7 +182,9 @@ test('MusicianPage and MusicianListItem fields', () => {
     ['items', 'page', 'size', 'totalItems', 'totalPages']);
   assert.equal(S.MusicianPage.properties.items.items.$ref, '#/components/schemas/MusicianListItem');
   assert.deepEqual(Object.keys(S.MusicianListItem.properties).sort(),
-    ['hasAudio', 'id', 'kind', 'likesCount', 'name', 'placeName', 'region', 'slug', 'thumbUrl']);
+    ['hasAudio', 'id', 'kind', 'likesCount', 'name', 'placeName', 'publishedAt', 'region', 'slug', 'thumbUrl']);
+  assert.equal(S.MusicianListItem.properties.publishedAt.format, 'date-time');
+  assert.ok(!S.MusicianListItem.required.includes('publishedAt'));
 });
 
 test('MusicianDetails has all fields of 2.6 and getMusician is by slug', () => {

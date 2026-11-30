@@ -135,6 +135,29 @@ class MusicianControllerIT extends MongoIT {
     }
 
     @Test
+    void listItemsCarryPublishedAtInIsoUtc() {
+        get("?sort=RECENT").expectBody()
+                .jsonPath("$.items[0].slug").isEqualTo("kamianets")
+                .jsonPath("$.items[0].publishedAt").isEqualTo("2026-03-01T00:00:00Z")
+                .jsonPath("$.items[1].publishedAt").isEqualTo("2026-02-01T00:00:00Z");
+    }
+
+    @Test
+    void recentFallsBackToCreatedAtWhenNotPublishedAt() {
+        // createdAt comes from auditing (now), so the artist without publishedAt is the newest
+        artists.save(Artist.builder().slug("legacy").name("Старий запис").kind(MusicianKind.PERSON)
+                .status(ArtistStatus.PUBLISHED).summary("Опис").build());
+
+        get("?sort=RECENT").expectBody()
+                .jsonPath("$.items[0].slug").isEqualTo("legacy")
+                .jsonPath("$.items[0].publishedAt").value(v -> assertThat(v).isNotNull())
+                .jsonPath("$.items[1].slug").isEqualTo("kamianets")
+                .jsonPath("$.items[4].slug").isEqualTo("no-pin");
+        get("?sort=RECENT&size=2&page=1").expectBody()
+                .jsonPath("$.items[0].slug").isEqualTo("kyiv-one");
+    }
+
+    @Test
     void sizeAbove100Is400() {
         expect400("?size=101", "size");
     }

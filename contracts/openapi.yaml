@@ -230,6 +230,7 @@ paths:
                     region: LVIV
                     likesCount: 1234
                     hasAudio: true
+                    publishedAt: '2026-11-20T09:30:00Z'
                 page: 0
                 size: 20
                 totalItems: 487
@@ -901,6 +902,10 @@ components:
             - type: 'null'
         likesCount: { type: integer, format: int64, minimum: 0 }
         hasAudio: { type: boolean }
+        publishedAt:
+          type: string
+          format: date-time
+          description: Коли митець з'явився на карті. Може бути відсутнім. `sort=RECENT` впорядковує за цим значенням.
     MusicianPage:
       type: object
       required: [items, page, size, totalItems, totalPages]
