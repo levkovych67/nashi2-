@@ -61,14 +61,27 @@ test('zooming out, the pins that lose their room flow back into their dots and g
   await expect(map).not.toHaveAttribute('data-zoom', zoom)
   await settledPins(page)
   const close = (await avatarCentres(page)).length
+  // the leaving phase lasts 240 ms: record it as it happens instead of sampling for it
+  await page.evaluate(() => {
+    const seen: { leaving: number; pressable: number } = { leaving: 0, pressable: 0 }
+    ;(window as unknown as { __leaving: typeof seen }).__leaving = seen
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target as HTMLElement
+        if (r.attributeName !== 'data-leaving' || !el.dataset.leaving) continue
+        seen.leaving++
+        if (getComputedStyle(el).pointerEvents !== 'none') seen.pressable++
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-leaving'] })
+  })
   const back = (await map.getAttribute('data-zoom'))!
   await page.keyboard.press('Minus')
   await expect(map).not.toHaveAttribute('data-zoom', back)
-  // some leave: they are still there, not pressable, on their way back into the dot…
-  await expect(page.locator('[data-testid="pin"][data-leaving]').first()).toBeAttached({ timeout: 3_000 })
-  expect(await page.locator('[data-testid="pin"][data-leaving]').first().evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
-  // …and then gone
   await settledPins(page)
+  const seen = await page.evaluate(() => (window as unknown as { __leaving: { leaving: number; pressable: number } }).__leaving)
+  // some left: on their way back into the dot they were not pressable, and now they are gone
+  expect(seen.leaving).toBeGreaterThan(0)
+  expect(seen.pressable).toBe(0)
   expect((await avatarCentres(page)).length).toBeLessThan(close)
 })
 

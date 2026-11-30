@@ -67,10 +67,23 @@ export async function openLvivPins(page: Page) {
   await settledPins(page)
 }
 
-/** The pins at rest: their morphs (and pop-ups) have finished, the leaving ones are gone. */
+/**
+ * The pins at rest: their morphs (and pop-ups) have finished, the leaving ones are gone. Endless animations (the
+ * equalizer of a pin whose fragment plays under a resting mouse) do not count.
+ */
 export async function settledPins(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => ((a.effect as KeyframeEffect).target as Element | null)?.closest('.n-marker')).length), { timeout: 10_000 })
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document.getAnimations().filter((a) => {
+              const effect = a.effect as KeyframeEffect
+              return effect.getTiming().iterations !== Infinity && (effect.target as Element | null)?.closest('.n-marker')
+            }).length,
+        ),
+      { timeout: 10_000 },
+    )
     .toBe(0)
   await expect(page.locator('[data-testid="pin"][data-leaving]')).toHaveCount(0)
 }
