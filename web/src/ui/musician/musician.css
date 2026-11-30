@@ -639,7 +639,7 @@
 }
 
 /* musician.preview = FLOATING_CARD: the profile window over the map (variants/ProfileDialog.tsx). A layer over the
-   whole viewport: the backdrop dims the map and the top bar; the window is a pane of the page background with the
+   whole viewport: the backdrop blurs the map and the top bar; the window is a pane of the page background with the
    profile's cards on it. Phone: 8 px in from the edges, below the top bar (--n-dialog-top, measured), radius 24.
    Desktop: centred, up to 880 px wide and 90dvh high. */
 .n-dialog {
@@ -659,10 +659,21 @@
 .n-dialog__backdrop {
   position: absolute;
   inset: 0;
-  background: var(--n-color-overlay);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  /* a light veil and a clear blur: the page behind is out of focus, not washed out (the same as under the top bar's
+     panels, .n-topbar-scrim) */
+  background: var(--n-color-scrim);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
   animation: n-dialog-fade var(--n-motion-duration-base) var(--n-motion-easing-standard);
+}
+
+/* no see-through: a near-solid page colour instead of the blur */
+@media (prefers-reduced-transparency: reduce) {
+  .n-dialog__backdrop {
+    background: color-mix(in srgb, var(--n-color-bg) 88%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .n-dialog__panel {

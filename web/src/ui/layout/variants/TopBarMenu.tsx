@@ -15,7 +15,8 @@ const focusable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isCo
 /**
  * nav.structure = TOP_BAR_MENU: a top bar with the identity logo and three round 44 × 44 icon buttons at the right: the
  * bell of «Останні» (D-78), the menu of the app sections, and the rotating slot (D-81). One panel at a time; Esc, a
- * click outside or a route change close it, and Esc gives the focus back to the button that opened it.
+ * click outside (on the blurred page under the bar) or a route change close it, and Esc gives the focus back to the
+ * button that opened it.
  */
 export function TopBarMenu() {
   const t = useCopy()
@@ -92,85 +93,89 @@ export function TopBarMenu() {
 
   const recentLabel = t(recent.unread ? 'nav.recentUnread' : 'nav.recent')
   return (
-    <header className="n-topbar">
-      <Link to="/" className="n-topbar__brand" aria-label={t('app.name')}>
-        <span className="n-topbar__logo" aria-hidden="true" />
-      </Link>
-      <p className="n-topbar__tagline">{t('app.tagline')}</p>
-      <div ref={actions} className="n-topbar__actions">
-        <button
-          ref={recentButton}
-          type="button"
-          className="n-button n-button--icon n-topbar__icon n-topbar__recent"
-          data-testid="recent-open"
-          data-unread={recent.unread}
-          aria-label={recentLabel}
-          title={recentLabel}
-          aria-expanded={open === 'recent'}
-          aria-controls={recentId}
-          onClick={(e) => toggle('recent', e.currentTarget)}
-        >
-          <BellIcon />
-          {recent.unread && <span className="n-topbar__dot" aria-hidden="true" />}
-        </button>
-        {open === 'recent' && (
-          <RecentPanel
-            ref={panel}
-            id={recentId}
-            headingId={headingId}
-            rows={recent.rows}
-            now={recent.now}
-            failed={recent.failed}
-            loading={recent.loading}
-            onRetry={recent.retry}
-            onClose={() => close(true)}
-            onMusician={openMusician}
-            onNavigate={() => setOpen(null)}
-          />
-        )}
-        <nav className="n-topbar__nav" aria-label={t('nav.menu')}>
+    <>
+      <header className="n-topbar">
+        <Link to="/" className="n-topbar__brand" aria-label={t('app.name')}>
+          <span className="n-topbar__logo" aria-hidden="true" />
+        </Link>
+        <p className="n-topbar__tagline">{t('app.tagline')}</p>
+        <div ref={actions} className="n-topbar__actions">
           <button
-            ref={menuButton}
+            ref={recentButton}
             type="button"
-            className="n-button n-button--icon n-topbar__icon n-topbar__menu"
-            data-testid="menu-open"
-            aria-label={t('nav.menu')}
-            title={t('nav.menu')}
-            aria-expanded={open === 'menu'}
-            aria-controls={listId}
-            onClick={(e) => toggle('menu', e.currentTarget)}
+            className="n-button n-button--icon n-topbar__icon n-topbar__recent"
+            data-testid="recent-open"
+            data-unread={recent.unread}
+            aria-label={recentLabel}
+            title={recentLabel}
+            aria-expanded={open === 'recent'}
+            aria-controls={recentId}
+            onClick={(e) => toggle('recent', e.currentTarget)}
           >
-            <MenuIcon />
+            <BellIcon />
+            {recent.unread && <span className="n-topbar__dot" aria-hidden="true" />}
           </button>
-          {open === 'menu' && (
-            <ul id={listId} className="n-card n-topbar__list">
-              <li>
-                <NavLink to="/" end className="n-topbar__item">
-                  {t('nav.map')}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink to="/suggest" className="n-topbar__item">
-                  {t('submit.title')}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink to="/about" className="n-topbar__item">
-                  {t('nav.about')}
-                </NavLink>
-              </li>
-            </ul>
+          {open === 'recent' && (
+            <RecentPanel
+              ref={panel}
+              id={recentId}
+              headingId={headingId}
+              rows={recent.rows}
+              now={recent.now}
+              failed={recent.failed}
+              loading={recent.loading}
+              onRetry={recent.retry}
+              onClose={() => close(true)}
+              onMusician={openMusician}
+              onNavigate={() => setOpen(null)}
+            />
           )}
-        </nav>
-        <NavSlot
-          hasNews={recent.rows.length > 0}
-          unread={recent.unread}
-          paused={open !== null}
-          recentOpen={open === 'recent'}
-          recentId={recentId}
-          onNews={(el) => toggle('recent', el)}
-        />
-      </div>
-    </header>
+          <nav className="n-topbar__nav" aria-label={t('nav.menu')}>
+            <button
+              ref={menuButton}
+              type="button"
+              className="n-button n-button--icon n-topbar__icon n-topbar__menu"
+              data-testid="menu-open"
+              aria-label={t('nav.menu')}
+              title={t('nav.menu')}
+              aria-expanded={open === 'menu'}
+              aria-controls={listId}
+              onClick={(e) => toggle('menu', e.currentTarget)}
+            >
+              <MenuIcon />
+            </button>
+            {open === 'menu' && (
+              <ul id={listId} className="n-card n-topbar__list">
+                <li>
+                  <NavLink to="/" end className="n-topbar__item">
+                    {t('nav.map')}
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink to="/suggest" className="n-topbar__item">
+                    {t('submit.title')}
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink to="/about" className="n-topbar__item">
+                    {t('nav.about')}
+                  </NavLink>
+                </li>
+              </ul>
+            )}
+          </nav>
+          <NavSlot
+            hasNews={recent.rows.length > 0}
+            unread={recent.unread}
+            paused={open !== null}
+            recentOpen={open === 'recent'}
+            recentId={recentId}
+            onNews={(el) => toggle('recent', el)}
+          />
+        </div>
+      </header>
+      {/* the page below blurred while a panel is open; a press on it is outside the bar and closes the panel */}
+      {open && <div className="n-topbar-scrim" aria-hidden="true" data-testid="topbar-scrim" />}
+    </>
   )
 }

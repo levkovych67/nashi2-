@@ -104,6 +104,34 @@
   pointer-events: none;
 }
 
+/* Under an open «Останні» or menu: the page below the bar blurred behind the same veil as the profile window's. A
+   sibling of the bar, not a child: a backdrop-filter inside the bar's own would only see the bar. It covers the whole
+   viewport just under the bar (z-index 9 < 10), so the bar stays sharp and clickable, and it lies above the map and
+   its controls. Fixed: no layout shift. A pointer down on it is outside the bar, which closes the panel. */
+.n-topbar-scrim {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  background: var(--n-color-scrim);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  animation: n-scrim-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
+}
+
+@keyframes n-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .n-topbar-scrim {
+    background: color-mix(in srgb, var(--n-color-bg) 88%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* The menu: a document card of rows with thin dividers, like «Меню» in the Diia app */
 .n-topbar__list {
   position: absolute;
@@ -188,7 +216,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .n-topbar__list {
+  .n-topbar__list,
+  .n-topbar-scrim {
     animation: none;
   }
 }

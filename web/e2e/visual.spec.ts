@@ -100,6 +100,17 @@ test('musician profile window', async ({ page }) => {
   await shot(page, 'preview.png', likes(page))
 })
 
+test('top bar menu open: the page below is blurred, the bar stays sharp', async ({ page }) => {
+  await page.goto('/')
+  const first = bubble(page, 'Львівська область')
+  await expect(first).toBeVisible()
+  await settled(first)
+  await page.getByRole('button', { name: text('nav.menu'), exact: true }).click()
+  await expect(page.getByTestId('topbar-scrim')).toBeVisible()
+  await expect(page.getByRole('link', { name: text('nav.about') })).toBeVisible()
+  await shot(page, 'menu-open.png')
+})
+
 test('musician page top', async ({ page }) => {
   await page.goto('/m/okean-elzy')
   await expect(page.getByTestId('likes-count')).toBeVisible()

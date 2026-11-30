@@ -78,6 +78,8 @@
   /* hover fills, placeholders and insets on a white card; the plan's raised #FFFFFF made them invisible */
   --n-color-surface-raised: #f1f4f7;
   --n-color-overlay: #ffffffb8;
+  /* the light veil under a floating window (the profile, «Останні», the menu): the page behind stays recognisable */
+  --n-color-scrim: rgb(244 246 248 / 35%);
   /* decorative dividers only (below 3:1); a control's outline uses --n-color-field-border */
   --n-color-border: #dfe5ea;
   /* outline of form fields and secondary buttons: >= 3:1 on the card, the raised fill and the page (WCAG 1.4.11) */
@@ -132,6 +134,7 @@
   --n-color-surface: #16191e;
   --n-color-surface-raised: #1f2329;
   --n-color-overlay: #0b0d10b8;
+  --n-color-scrim: rgb(11 13 16 / 45%);
   --n-color-border: #2c3138;
   --n-color-field-border: #6b7480;
   /* shadows barely show on a dark page: a hairline outlines the cards */

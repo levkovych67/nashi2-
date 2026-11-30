@@ -152,6 +152,22 @@ describe('«Останні»', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it.each([
+    ['«Останні»', recentButton],
+    ['the menu', menuButton],
+  ])('%s lays the blurred scrim over the page below the bar; a press on it closes the panel', (_, button) => {
+    renderBar()
+    expect(screen.queryByTestId('topbar-scrim')).toBeNull()
+    fireEvent.click(button())
+    const scrim = screen.getByTestId('topbar-scrim')
+    expect(scrim.getAttribute('aria-hidden')).toBe('true')
+    // a sibling of the bar, not inside it (a backdrop-filter inside the bar's own would only blur the bar)
+    expect(scrim.closest('.n-topbar')).toBeNull()
+    fireEvent.pointerDown(scrim)
+    expect(button().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('topbar-scrim')).toBeNull()
+  })
+
   it('failed musicians: the news stay, with a quiet line and «Спробувати ще»', async () => {
     let calls = 0
     server.use(
