@@ -65,6 +65,7 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
         <span className="n-pin-morph">
           <span className="n-pin-morph__skin">{skin}</span>
           <i className="n-pin-morph__dot" aria-hidden="true" />
+          <i className="n-pin-morph__ring" aria-hidden="true" />
         </span>
       ) : (
         skin

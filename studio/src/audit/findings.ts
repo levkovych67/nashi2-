@@ -169,7 +169,7 @@ export const FINDINGS: AuditFinding[] = [
     'Кластер позначає сумарну кількість людей',
     'Supercluster підсумовує людей у точках. Кругла кнопка показує скорочене число для великих груп і наближає карту.',
     'Перевірити компактну бульбашку поруч із варіантом, де видно географічну назву.',
-    ['map.cluster', 'map.aggregation'],
+    ['map.cluster', 'map.aggregation', 'map.pin-morph'],
     'src/features/map/utils/clusterPins.ts',
     'kyiv-cluster',
   ),

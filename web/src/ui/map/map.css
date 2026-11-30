@@ -130,6 +130,21 @@
   pointer-events: none;
 }
 
+/* IRIS only: a thin ring of the dot's colour that spreads from the dot to the pin's outline */
+.n-pin-morph__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: var(--n-size-pin-md);
+  height: var(--n-size-pin-md);
+  margin: calc(var(--n-size-pin-md) / -2) 0 0 calc(var(--n-size-pin-md) / -2);
+  border: 2px solid var(--n-color-accent);
+  border-radius: var(--n-radius-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* on its way back into the dot: not pressable, the dot under it takes over when it unmounts */
 .n-marker--leave {
   pointer-events: none;
@@ -239,10 +254,213 @@
   }
 }
 
+/* map.pin-morph = DROP (D-115): squash and stretch. The dot draws up like a drop (0.8 × 1.3 of the dot), splashes into
+   a circle that wobbles (1.15/0.9 → 0.95/1.05 → 1/1), its disc dissolving midway. Back: it flattens into the dot. */
+.n-morph--drop .n-pin-morph {
+  animation: n-drop-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--drop .n-pin-morph__dot {
+  animation: n-drop-dot-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--drop .n-pin-morph__skin {
+  animation: n-drop-skin-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--drop.n-marker--leave .n-pin-morph {
+  animation: n-drop-out 240ms linear forwards;
+}
+
+.n-morph--drop.n-marker--leave .n-pin-morph__dot {
+  animation: n-morph-dot-back 240ms linear forwards;
+}
+
+.n-morph--drop.n-marker--leave .n-pin-morph__skin {
+  animation: n-morph-skin-away 240ms linear forwards;
+}
+
+@keyframes n-drop-in {
+  0% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  20% {
+    transform: translateY(-4px) scale(calc(var(--n-dot-scale, 0.2) * 0.8), calc(var(--n-dot-scale, 0.2) * 1.3));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
+  }
+
+  48% {
+    transform: scale(1.15, 0.9);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  68% {
+    transform: scale(0.95, 1.05);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  85% {
+    transform: scale(1.02, 0.98);
+    animation-timing-function: ease-out;
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes n-drop-dot-in {
+  0%,
+  22% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes n-drop-skin-in {
+  0%,
+  25% {
+    opacity: 0;
+  }
+
+  55%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes n-drop-out {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+
+  40% {
+    transform: scale(1.12, 0.72);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.2);
+  }
+
+  100% {
+    transform: scale(var(--n-dot-scale, 0.2));
+  }
+}
+
+/* map.pin-morph = IRIS (D-116): no overshoot. A thin ring of the dot's colour spreads from the dot to the pin's outline,
+   the avatar opens from the centre under a circular mask, the ring settles into the pin's own outline. Back: the mask
+   closes into the dot. The mask (clip-path) is the one property here off the compositor. */
+.n-morph--iris .n-pin-morph__dot {
+  animation: n-iris-dot-in 520ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--iris .n-pin-morph__ring {
+  animation: n-iris-ring 520ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--iris .n-pin-morph__skin {
+  animation: n-iris-open 520ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--iris.n-marker--leave .n-pin-morph__skin {
+  animation: n-iris-close 240ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+
+.n-morph--iris.n-marker--leave .n-pin-morph__dot {
+  animation: n-iris-dot-back 240ms linear forwards;
+}
+
+.n-morph--iris.n-marker--leave .n-pin-morph__ring {
+  animation: none;
+}
+
+@keyframes n-iris-dot-in {
+  0%,
+  20% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    opacity: 1;
+  }
+
+  45%,
+  100% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    opacity: 0;
+  }
+}
+
+@keyframes n-iris-ring {
+  0% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+
+  8% {
+    opacity: 1;
+  }
+
+  45% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  75% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes n-iris-open {
+  0%,
+  30% {
+    clip-path: circle(0 at 50% 50%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  85%,
+  100% {
+    clip-path: circle(100% at 50% 50%);
+  }
+}
+
+@keyframes n-iris-close {
+  0% {
+    clip-path: circle(100% at 50% 50%);
+  }
+
+  80%,
+  100% {
+    clip-path: circle(0 at 50% 50%);
+  }
+}
+
+@keyframes n-iris-dot-back {
+  0%,
+  45% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    opacity: 1;
+  }
+}
+
 /* reduced motion: dot and pin simply swap (the markers also unmount at once, MapMarkers) */
 @media (prefers-reduced-motion: reduce) {
   .n-marker--morph .n-pin-morph,
   .n-marker--morph .n-pin-morph__dot,
+  .n-marker--morph .n-pin-morph__ring,
   .n-marker--morph .n-pin-morph__skin {
     animation: none;
   }

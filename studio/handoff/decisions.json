@@ -39,6 +39,11 @@
       "approvedBy": "Bohdan Levkovych",
       "approvedAt": "2026-11-25"
     },
+    "map.pin-morph": {
+      "status": "PROPOSED",
+      "variant": "BUBBLE",
+      "note": "Пропозиція: BUBBLE (D-114). Варіанти можна порівняти на /design-admin у режимі розробки."
+    },
     "map.origin-notice": {
       "status": "APPROVED",
       "variant": "LEGEND_BAR",

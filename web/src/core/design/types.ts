@@ -5,6 +5,7 @@ export type DecisionId =
   | 'map.aggregation'
   | 'map.pin'
   | 'map.cluster'
+  | 'map.pin-morph'
   | 'map.origin-notice'
   | 'audio.mobile-trigger'
   | 'audio.desktop-hover'

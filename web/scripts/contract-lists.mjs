@@ -47,6 +47,7 @@ export const TECHNICAL_VARIANTS = {
   'map.aggregation': ['REGION_PLACE_PIN', 'PLACE_PIN', 'CHOROPLETH_PLACE_PIN', 'DOTS_PIN'],
   'map.pin': ['AVATAR_RING', 'DROP_ICON', 'DOT_LABEL'],
   'map.cluster': ['BUBBLE_COUNT', 'BUBBLE_COUNT_LABEL'],
+  'map.pin-morph': ['BUBBLE', 'DROP', 'IRIS'],
   'map.origin-notice': ['PERSISTENT_CHIP', 'LEGEND_BAR', 'PIN_CARD_LABEL'],
   'audio.mobile-trigger': ['TAP_PREVIEW_AND_PLAY', 'TAP_PREVIEW_PLAY_BUTTON', 'LONG_PRESS_PLAY'],
   'audio.desktop-hover': ['RING_PROGRESS', 'EQUALIZER_BADGE'],

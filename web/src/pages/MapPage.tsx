@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useDesign } from '../core/design/config'
+import { isPinMorph } from '../core/map/pinMorph'
 import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
 import { resolveVariant } from '../ui/variants'
@@ -22,7 +23,11 @@ import { useMapController } from '../ui/map/useMapController'
 export default function MapPage() {
   const map = useMapController()
   const { handlers, preview, previewPin, stack } = map
-  const Filters = resolveVariant<Parameters<typeof FilterSheet>[0]>('filters.region', useDesign())
+  const design = useDesign()
+  const Filters = resolveVariant<Parameters<typeof FilterSheet>[0]>('filters.region', design)
+  // map.pin-morph (D-113): how the pins flow out of their dots; a value the core does not know falls back to BUBBLE
+  const variant = design.variant('map.pin-morph')
+  const morph = map.dots ? (isPinMorph(variant) ? variant : 'BUBBLE') : null
   const filterProps = {
     options: map.regionOptions ?? [],
     selected: map.selectedRegions,
@@ -58,7 +63,7 @@ export default function MapPage() {
               numeralRegions={map.numeralRegions}
               playingId={map.playingId}
               selectedId={map.previewId}
-              morph={map.dots ? 'BUBBLE' : null}
+              morph={morph}
               handlers={handlers}
             />
           </MapView>

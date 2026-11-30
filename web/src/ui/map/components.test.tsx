@@ -117,6 +117,15 @@ describe('PinMarker', () => {
     expect(morphDelayMs('m:id-1')).toBeLessThanOrEqual(100)
   })
 
+  it('carries the class of its map.pin-morph variant, and the IRIS ring element (D-113…D-116)', () => {
+    for (const morph of ['BUBBLE', 'DROP', 'IRIS'] as const) {
+      const { button } = renderPin({ morph })
+      expect(button.classList.contains(`n-morph--${morph.toLowerCase()}`)).toBe(true)
+      expect(button.querySelector('.n-pin-morph > .n-pin-morph__ring')).not.toBeNull()
+      cleanup()
+    }
+  })
+
   it('leaving, it is on its way back into the dot: not pressable, out of the tab order and of the tree (D-109)', () => {
     const { button } = renderPin({ morph: 'BUBBLE', leaving: true })
     expect(button.classList.contains('n-marker--leave')).toBe(true)

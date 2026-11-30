@@ -72,6 +72,15 @@ export const DECISIONS = [
     'BUBBLE_COUNT_LABEL',
   ),
   decision(
+    'map.pin-morph',
+    'Карта',
+    'Перетікання цяточки в пін',
+    'Як цяточка стає піном під час наближення?',
+    'BUBBLE',
+    'DROP',
+    'IRIS',
+  ),
+  decision(
     'map.origin-notice',
     'Карта',
     'Пояснення походження',
