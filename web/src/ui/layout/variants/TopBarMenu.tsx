@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCopy } from '../../../core/i18n/copy'
-import { BellIcon, MenuIcon } from '../navIcons'
+import { BellIcon, MenuIcon, PlusIcon } from '../navIcons'
 import { NavSlot } from '../NavSlot'
 import { RecentPanel } from '../RecentPanel'
 import { useRecent } from '../useRecent'
@@ -100,6 +100,16 @@ export function TopBarMenu() {
         </Link>
         <p className="n-topbar__tagline">{t('app.tagline')}</p>
         <div ref={actions} className="n-topbar__actions">
+          {/* suggesting a musician: its own round «+», the form's only entry in the bar (D-118) */}
+          <NavLink
+            to="/suggest"
+            className="n-button n-button--icon n-topbar__icon n-topbar__suggest"
+            data-testid="suggest-open"
+            aria-label={t('submit.title')}
+            title={t('submit.title')}
+          >
+            <PlusIcon />
+          </NavLink>
           <button
             ref={recentButton}
             type="button"
@@ -149,11 +159,6 @@ export function TopBarMenu() {
                 <li>
                   <NavLink to="/" end className="n-topbar__item">
                     {t('nav.map')}
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/suggest" className="n-topbar__item">
-                    {t('submit.title')}
                   </NavLink>
                 </li>
                 <li>

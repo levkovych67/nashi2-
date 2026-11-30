@@ -62,22 +62,22 @@ afterEach(() => {
 })
 
 describe('NavSlot', () => {
-  it('cycles Цибуля → Написати нам → Дріл Мото → Галичина → Є, starting at Цибуля, with no menu phase', () => {
-    expect(slotCycle(false).map((p) => p.id)).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril'])
+  it('cycles Цибуля → Дріл Мото → Галичина → Є, starting at Цибуля, with no menu or «Написати нам» phase', () => {
+    expect(slotCycle(false).map((p) => p.id)).toEqual(['tsybulia', 'moto', 'galychyna', 'yedril'])
     renderSlot()
     expect(phase()).toBe('tsybulia')
     const seen: string[] = [phase()!]
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       act(() => void vi.advanceTimersByTime(1000))
       seen.push(phase()!)
     }
-    expect(seen).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'tsybulia'])
+    expect(seen).toEqual(['tsybulia', 'moto', 'galychyna', 'yedril', 'tsybulia'])
   })
 
   it('with rows in «Останні» the same cycle ends with the bell', () => {
-    expect(slotCycle(true).map((p) => p.id)).toEqual(['tsybulia', 'chat', 'moto', 'galychyna', 'yedril', 'news'])
+    expect(slotCycle(true).map((p) => p.id)).toEqual(['tsybulia', 'moto', 'galychyna', 'yedril', 'news'])
     renderSlot({ hasNews: true })
-    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(4000))
     expect(phase()).toBe('news')
     act(() => void vi.advanceTimersByTime(1000))
     expect(phase()).toBe('tsybulia')
@@ -86,14 +86,14 @@ describe('NavSlot', () => {
   it('every phase lasts 1 s in the first two cycles, 2 s in the third and 3 s in the fourth', () => {
     renderSlot()
     const changes = watch(24_000).map(([at]) => at / 1000)
-    // five phases: cycle 1 at 0–5 s, cycle 2 at 5–10 s, cycle 3 at 10–20 s (2 s each), cycle 4 from 20 s (3 s each)
-    expect(changes).toEqual([0.1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 23])
+    // four phases: cycle 1 at 0–4 s, cycle 2 at 4–8 s, cycle 3 at 8–16 s (2 s each), cycle 4 from 16 s (3 s each)
+    expect(changes).toEqual([0.1, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 19, 22])
   })
 
   it('only the active action can be focused or clicked; the others are inert and hidden', () => {
     renderSlot({ hasNews: true })
     const items = [...slot().querySelectorAll<HTMLElement>('.n-slot__item')]
-    expect(items).toHaveLength(6)
+    expect(items).toHaveLength(5)
     const live = items.filter((el) => !el.hasAttribute('inert'))
     expect(live).toEqual([active()])
     for (const el of items.filter((x) => x !== active())) {
@@ -108,11 +108,10 @@ describe('NavSlot', () => {
     const byId = (id: string) => slot().querySelector<HTMLElement>(`[data-slot="${id}"]`)!
     expect(slot().querySelector('[data-slot="menu"]')).toBeNull()
     const links = Object.fromEntries(
-      ['tsybulia', 'chat', 'moto', 'galychyna', 'yedril'].map((id) => [id, [byId(id).getAttribute('href'), byId(id).getAttribute('aria-label')]]),
+      ['tsybulia', 'moto', 'galychyna', 'yedril'].map((id) => [id, [byId(id).getAttribute('href'), byId(id).getAttribute('aria-label')]]),
     )
     expect(links).toEqual({
       tsybulia: ['https://tsybulia.radio.fm/', 'Цибуля — слухати радіо'],
-      chat: ['/suggest', 'Написати нам — запропонувати митця'],
       moto: ['https://ye-dril.com/moto', 'Грати в Дріл Мото'],
       galychyna: ['https://galychyna.online/', 'Галичина — сайт компанії'],
       yedril: ['https://ye-dril.com/', 'Єдріл — перейти на сайт'],
@@ -134,7 +133,7 @@ describe('NavSlot', () => {
 
   it('the bell phase opens «Останні» with the button as the trigger', () => {
     const { props } = renderSlot({ hasNews: true, recentOpen: true })
-    act(() => void vi.advanceTimersByTime(5000))
+    act(() => void vi.advanceTimersByTime(4000))
     expect(active().getAttribute('aria-expanded')).toBe('true')
     expect(active().getAttribute('aria-controls')).toBe('recent')
     fireEvent.click(active())
@@ -151,7 +150,7 @@ describe('NavSlot', () => {
     act(() => void vi.advanceTimersByTime(599))
     expect(phase()).toBe('tsybulia')
     act(() => void vi.advanceTimersByTime(1))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
   })
 
   it('a finger holds the phase only while it touches', () => {
@@ -161,7 +160,7 @@ describe('NavSlot', () => {
     expect(phase()).toBe('tsybulia')
     fireEvent.pointerUp(document, { pointerType: 'touch' })
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
   })
 
   it('keyboard focus holds the phase until it leaves the slot', () => {
@@ -175,7 +174,7 @@ describe('NavSlot', () => {
     expect(phase()).toBe('tsybulia')
     act(() => first.blur())
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
     matches.mockRestore()
   })
 
@@ -186,7 +185,7 @@ describe('NavSlot', () => {
     expect(phase()).toBe('tsybulia')
     rerender({ paused: false })
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
   })
 
   it('a hidden tab holds the phase', () => {
@@ -198,13 +197,13 @@ describe('NavSlot', () => {
     hidden.mockReturnValue(false)
     act(() => void document.dispatchEvent(new Event('visibilitychange')))
     act(() => void vi.advanceTimersByTime(1000))
-    expect(phase()).toBe('chat')
+    expect(phase()).toBe('moto')
     hidden.mockRestore()
   })
 
   it('re-renders keep the progress; the bell joining restarts at Цибуля; unmounting leaves no timer', () => {
     const { rerender, unmount } = renderSlot()
-    act(() => void vi.advanceTimersByTime(2000))
+    act(() => void vi.advanceTimersByTime(1000))
     expect(phase()).toBe('moto')
     rerender({ unread: true })
     expect(phase()).toBe('moto')

@@ -196,7 +196,6 @@ export const DEFAULT_COPY = {
   "recent.empty": "Поки що нічого нового",
   "recent.musiciansError": "Нових митців зараз не видно",
   "navSlot.tsybulia": "Цибуля — слухати радіо",
-  "navSlot.chat": "Написати нам — запропонувати митця",
   "navSlot.moto": "Грати в Дріл Мото",
   "navSlot.galychyna": "Галичина — сайт компанії",
   "navSlot.yedril": "Єдріл — перейти на сайт",

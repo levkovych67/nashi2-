@@ -58,14 +58,25 @@ describe('TopBarMenu', () => {
     expect(menuButton().getAttribute('aria-controls')).toBeTruthy()
   })
 
-  it('opens a menu with the map, the suggestion form and the about page', () => {
+  it('opens a menu with the map and the about page; the suggestion form is not in it (D-118)', () => {
     renderBar()
     const button = menuButton()
     expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
     fireEvent.click(button)
     expect(button.getAttribute('aria-expanded')).toBe('true')
     const hrefs = Object.fromEntries(screen.getAllByRole('link').filter((a) => a.closest('ul')).map((a) => [a.textContent, a.getAttribute('href')]))
-    expect(hrefs).toEqual({ Карта: '/', 'Запропонувати музиканта': '/suggest', 'Про проєкт': '/about' })
+    expect(hrefs).toEqual({ Карта: '/', 'Про проєкт': '/about' })
+  })
+
+  it('suggesting a musician is its own round «+» before the bell, named by its label (D-118)', () => {
+    renderBar()
+    const plus = screen.getByRole('link', { name: 'Запропонувати музиканта' })
+    expect(plus.getAttribute('href')).toBe('/suggest')
+    expect(plus.getAttribute('title')).toBe('Запропонувати музиканта')
+    expect(plus.classList.contains('n-button--icon')).toBe(true)
+    expect(plus.textContent).toBe('')
+    expect(plus.compareDocumentPosition(screen.getByTestId('recent-open')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'Запропонувати музиканта' })).toHaveLength(1)
   })
 
   it('closes on Escape and gives the focus back to the button', () => {
@@ -88,12 +99,14 @@ describe('TopBarMenu', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('the right side is the bell, the menu and the slot, which starts at Цибуля and has no menu phase', () => {
+  it('the right side is the «+», the bell, the menu and the slot, which starts at Цибуля and has no menu phase', () => {
     renderBar()
     const slot = screen.getByTestId('nav-slot')
     const actions = slot.parentElement!
-    const part = (el: Element) => (el.contains(recentButton()) ? 'bell' : el.contains(menuButton()) ? 'menu' : el === slot ? 'slot' : el.tagName)
-    expect([...actions.children].map(part)).toEqual(['bell', 'menu', 'slot'])
+    const plus = screen.getByTestId('suggest-open')
+    const part = (el: Element) =>
+      el === plus ? 'plus' : el.contains(recentButton()) ? 'bell' : el.contains(menuButton()) ? 'menu' : el === slot ? 'slot' : el.tagName
+    expect([...actions.children].map(part)).toEqual(['plus', 'bell', 'menu', 'slot'])
     expect(slot.dataset.phase).toBe('tsybulia')
     expect(slot.querySelector('[data-slot="menu"]')).toBeNull()
   })

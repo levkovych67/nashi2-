@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type R
 import { Link } from 'react-router-dom'
 import { useCopy, type CopyKey } from '../../core/i18n/copy'
 import { PhaseTimer } from '../../core/navSlot/phaseTimer'
-import { BellIcon, ChatIcon, GalychynaIcon, MotoIcon, TsybuliaIcon } from './navIcons'
+import { BellIcon, GalychynaIcon, MotoIcon, TsybuliaIcon } from './navIcons'
 
 declare global {
   interface Window {
@@ -14,7 +14,7 @@ declare global {
 // Never read in a production build: the condition is false there and the lookup is dropped.
 const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_API_MOCK === '1'
 
-export type SlotPhaseId = 'tsybulia' | 'chat' | 'moto' | 'galychyna' | 'yedril' | 'news'
+export type SlotPhaseId = 'tsybulia' | 'moto' | 'galychyna' | 'yedril' | 'news'
 
 export interface SlotPhase {
   id: SlotPhaseId
@@ -32,14 +32,12 @@ export interface SlotPhase {
 }
 
 /**
- * The one place with the order, addresses and names of the slot's phases (D-82): Цибуля → Написати нам → Дріл Мото →
- * Галичина → Є, and while «Останні» has rows Останні at the end of the same cycle. No menu phase: the menu button sits
- * right before the slot.
+ * The one place with the order, addresses and names of the slot's phases (D-82, D-118): Цибуля → Дріл Мото → Галичина →
+ * Є, and while «Останні» has rows Останні at the end of the same cycle. No menu phase: the menu button sits right
+ * before the slot. No «Написати нам» either: suggesting a musician has its own round «+» in the bar (D-118).
  */
 export const SLOT_PHASES: readonly SlotPhase[] = [
   { id: 'tsybulia', label: 'navSlot.tsybulia', href: 'https://tsybulia.radio.fm/', icon: <TsybuliaIcon /> },
-  // «Звернення до адміністрації» is the existing suggestion form, read by the moderators (D-82)
-  { id: 'chat', label: 'navSlot.chat', to: '/suggest', icon: <ChatIcon /> },
   { id: 'moto', label: 'navSlot.moto', href: 'https://ye-dril.com/moto', icon: <MotoIcon /> },
   { id: 'galychyna', label: 'navSlot.galychyna', href: 'https://galychyna.online/', icon: <GalychynaIcon /> },
   {
@@ -57,7 +55,7 @@ export const SLOT_PHASES: readonly SlotPhase[] = [
 
 const CYCLE = SLOT_PHASES.filter((p) => !p.withNews)
 
-/** One full cycle of the slot: without news five phases, with news six. */
+/** One full cycle of the slot: without news four phases, with news five. */
 export const slotCycle = (hasNews: boolean): readonly SlotPhase[] => (hasNews ? SLOT_PHASES : CYCLE)
 
 /** Only keyboard focus holds the phase: a link clicked with the mouse keeps a focus without a ring. */
