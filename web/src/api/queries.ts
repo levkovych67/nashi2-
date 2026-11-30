@@ -52,12 +52,14 @@ export function listedMusician(client: QueryClient, slug: string): S['MusicianLi
   return undefined
 }
 
-export const useMusician = (slug: string) =>
-  useQuery({
-    queryKey: ['musicians', 'detail', slug],
-    queryFn: () => apiFetch<S['MusicianDetails']>(`/musicians/${encodeURIComponent(slug)}`),
-    staleTime: STALE,
-  })
+/** The details of a musician: the profile's query, also fetched by the map's random music (one cache entry for both). */
+export const musicianQuery = (slug: string) => ({
+  queryKey: ['musicians', 'detail', slug],
+  queryFn: () => apiFetch<S['MusicianDetails']>(`/musicians/${encodeURIComponent(slug)}`),
+  staleTime: STALE,
+})
+
+export const useMusician = (slug: string) => useQuery(musicianQuery(slug))
 
 export const usePlaceSearch = (q: string, region?: string) =>
   useQuery({

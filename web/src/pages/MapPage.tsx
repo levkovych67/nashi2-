@@ -12,6 +12,8 @@ import { MapView } from '../ui/map/MapView'
 import { OriginNotice } from '../ui/map/OriginNotice'
 import { DOTS_LAYER_ID, PinDots } from '../ui/map/PinDots'
 import { PinStackList } from '../ui/map/PinStackList'
+import { RadioButton } from '../ui/map/RadioButton'
+import { RadioPlayer } from '../ui/map/RadioPlayer'
 import { MusicianPreview } from '../ui/musician/MusicianPreview'
 import { SoundToggle } from '../ui/map/SoundToggle'
 import { useMapController } from '../ui/map/useMapController'
@@ -55,8 +57,21 @@ export default function MapPage() {
               handlers={handlers}
             />
           </MapView>
+          {map.radio.status !== 'closed' && (
+            <RadioPlayer
+              radio={map.radio}
+              placeName={map.placeName.get(map.radio.pin.placeId) ?? ''}
+              onShowOnMap={handlers.showOnMap}
+              onClose={handlers.closeRadio}
+            />
+          )}
           <MapControls
-            sound={<SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />}
+            sound={
+              <>
+                <SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />
+                <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
+              </>
+            }
             status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
           >
             {Filters && map.regionOptions && <Filters slot="button" {...filterProps} />}

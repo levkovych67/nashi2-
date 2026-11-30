@@ -555,7 +555,8 @@ a.n-recent__row:active {
 .n-toast-region {
   position: absolute;
   z-index: 4;
-  top: var(--n-space-3);
+  /* under the map's random music player while it is open (--n-map-player-h, D-103) */
+  top: calc(var(--n-map-player-h, 0px) + var(--n-space-3));
   left: 50%;
   width: min(420px, calc(100% - 2 * var(--n-space-4)));
   transform: translateX(-50%);

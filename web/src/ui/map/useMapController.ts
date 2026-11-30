@@ -13,6 +13,7 @@ import type { AggregationMode, BBox, MapItem } from '../../core/map/aggregation'
 import { clusterCamera, placeCamera, regionsCamera, ukraineCamera, type CameraMove } from '../../core/map/camera'
 import { readMapMemory, saveMapMemory } from '../../core/map/mapMemory'
 import { useMapModel } from '../../core/map/useMapModel'
+import { useRadio } from '../../core/radio/useRadio'
 import { useToast } from '../layout/Toast'
 import type { PreviewTarget } from '../musician/MusicianPreview'
 import { regionFillOpacity } from './fill'
@@ -35,6 +36,12 @@ export interface MapHandlers extends MarkerHandlers {
   closeSheets(): void
   /** «Показати на карті» from the profile window: brings the pin to the middle of the map, close enough to stand alone. */
   showPin(pin: MapPin): void
+  /** 📍 of the random music's player: flies to the pin at zoom 15, where it stands alone; no profile opens (D-100). */
+  showOnMap(pin: MapPin): void
+  /** ▶ / ⏭: a random musician with a track among the filtered pins; muted, it turns the sound on first (D-97). */
+  playRadio(): void
+  /** × of the player: stops the random music. */
+  closeRadio(): void
   backToUkraine(): void
   /** Writes the region filter (?region=) and moves the camera to the chosen regions, or back to all of Ukraine. */
   applyRegions(codes: string[]): void
@@ -50,6 +57,8 @@ const PIN_ZOOM = 16
 /** A tap on the dots lands this far past the place threshold: the pins are out, the city still fits (D-93). */
 const DOTS_ZOOM_STEP = 0.5
 const DOTS_EASE_MS = 800
+/** 📍 of the random music: close, outside the clusters (the pins of a place are at least 150 m apart, D-100). */
+const RADIO_PIN_ZOOM = 15
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
 const WORLD: BBox = [-180, -85, 180, 85]
 const NO_MARKERS = { items: [] as MapItem[], capped: false }
@@ -105,6 +114,11 @@ export function useMapController() {
     restored?.previewSlug ? slugTarget(queryClient, restored.previewSlug) : null,
   )
   const [muted, setMuted] = useState(readMuted)
+  const radio = useRadio({
+    onEmpty: () => toast.show(t('radio.empty')),
+    onError: (problem) => toast.show(t(loadErrorKey(problem))),
+  })
+  const radioPin = radio.state.status === 'closed' ? null : radio.state.pin
 
   const level = indexes && viewport ? indexes.level(viewport.zoom) : null
   const { items, capped } = useMemo(
@@ -139,11 +153,14 @@ export function useMapController() {
 
   const previewId = mousePreview ?? tapPreview
   const previewPin = previewId ? pinById.get(previewId) : undefined
-  const playingId = audio.status === 'playing' ? audio.musicianId : null
+  // the pin of a playing fragment, else the musician of the random music (the same ring, D-100)
+  const playingId = audio.status === 'playing' ? audio.musicianId : (radioPin?.id ?? null)
 
-  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, retry })
+  // while the random music plays, the fragments keep quiet (they would play over it), as when muted
+  const radioOn = radio.state.status !== 'closed'
+  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: false, retry })
   useLayoutEffect(() => {
-    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: audio.status === 'blocked', notify: toast.show, retry }
+    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: audio.status === 'blocked', retry }
   })
 
   const handlers = useMemo<MapHandlers>(() => {
@@ -170,6 +187,19 @@ export function useMapController() {
       showPin(pin) {
         camera({ ...placeCamera(pin.lon, pin.lat, prefersReducedMotion()), zoom: PIN_ZOOM })
       },
+      showOnMap(pin) {
+        camera({ ...placeCamera(pin.lon, pin.lat, prefersReducedMotion()), zoom: RADIO_PIN_ZOOM })
+      },
+      playRadio() {
+        const { muted: wasMuted, stop: stopFragment, radio: music, visiblePins: visible } = now()
+        if (wasMuted) {
+          setMuted(false)
+          writeMuted(false)
+        }
+        stopFragment()
+        music.next(visible)
+      },
+      closeRadio: () => now().radio.close(),
       onRegion(item) {
         const region = now().regions?.find((r) => r.code === item.code)
         if (region) openRegions([region], true)
@@ -196,7 +226,7 @@ export function useMapController() {
           setMousePreview(pin.id)
           return
         }
-        if (now().muted) {
+        if (now().muted || now().radioOn) {
           setMousePreview(pin.id)
           return
         }
@@ -204,7 +234,7 @@ export function useMapController() {
         now().gesture({ type: 'tap', musicianId: pin.id })
       },
       onHoverStart(id) {
-        if (!now().muted) now().pointerEnter(id)
+        if (!now().muted && !now().radioOn) now().pointerEnter(id)
       },
       onHoverEnd: (id) => now().pointerLeave(id),
       backToUkraine() {
@@ -229,7 +259,10 @@ export function useMapController() {
         }
         setMuted(!wasMuted)
         writeMuted(!wasMuted)
-        if (!wasMuted) stopAudio()
+        if (!wasMuted) {
+          stopAudio()
+          now().radio.close() // muting also stops and closes the random music (D-96)
+        }
       },
       onDots(center) {
         closeSheets()
@@ -326,6 +359,10 @@ export function useMapController() {
     preview: previewPin ?? slugPreview ?? undefined,
     previewId,
     playingId,
+    /** The random music: closed, loading a musician, or playing its Deezer track (D-97…D-100). */
+    radio: radio.state,
+    /** The pins have loaded: the random music has something to pick from. */
+    pinsLoaded: pins !== undefined,
     stack,
     handlers,
   }

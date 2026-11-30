@@ -343,6 +343,77 @@ describe('useMapController', () => {
     })
   })
 
+  describe('random music (D-96…D-100)', () => {
+    const KHARKIV_ONLY_TRACK = 'zhadan-i-sobaky' // the only musician with a track in Kharkiv oblast (fixtures)
+
+    it('plays a random musician with a track among the filtered pins, and its pin counts as playing', async () => {
+      const { result } = setup()
+      await waitFor(() => expect(result.current.regionOptions).toBeDefined())
+      act(() => result.current.handlers.applyRegions(['KHARKIV']))
+      await waitFor(() => expect(result.current.dotPins.every((p) => p.region === 'KHARKIV')).toBe(true))
+      act(() => result.current.handlers.playRadio())
+      await waitFor(() => expect(result.current.radio.status).toBe('playing'))
+      const radio = result.current.radio as { pin: MapPin }
+      expect(radio.pin.slug).toBe(KHARKIV_ONLY_TRACK)
+      expect(result.current.playingId).toBe(radio.pin.id)
+      expect(player.stop).toHaveBeenCalled() // a fragment does not play over it
+    })
+
+    it('a filter without music says so in a toast and opens nothing', async () => {
+      const { result } = setup()
+      await waitFor(() => expect(result.current.regionOptions).toBeDefined())
+      act(() => result.current.handlers.applyRegions(['VOLYN']))
+      await waitFor(() => expect(result.current.dotPins.every((p) => p.region === 'VOLYN')).toBe(true))
+      act(() => result.current.handlers.playRadio())
+      await waitFor(() => expect(result.current.toast).toBe('Немає музики для цих фільтрів'))
+      expect(result.current.radio.status).toBe('closed')
+    })
+
+    it('muted, ▶ turns the sound on first; muting stops and closes the player', async () => {
+      const { result } = setup()
+      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
+      act(() => result.current.handlers.toggleSound())
+      expect(result.current.muted).toBe(true)
+      act(() => result.current.handlers.playRadio())
+      expect(result.current.muted).toBe(false)
+      await waitFor(() => expect(result.current.radio.status).toBe('playing'))
+      act(() => result.current.handlers.toggleSound())
+      expect(result.current.muted).toBe(true)
+      expect(result.current.radio.status).toBe('closed')
+    })
+
+    it('× closes it', async () => {
+      const { result } = setup()
+      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
+      act(() => result.current.handlers.playRadio())
+      await waitFor(() => expect(result.current.radio.status).toBe('playing'))
+      act(() => result.current.handlers.closeRadio())
+      expect(result.current.radio.status).toBe('closed')
+      expect(result.current.playingId).toBeNull()
+    })
+
+    it('while it plays, a fragment does not start over it: hover is ignored, a tap only opens the profile', async () => {
+      const { result } = setup()
+      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
+      act(() => result.current.handlers.playRadio())
+      await waitFor(() => expect(result.current.radio.status).toBe('playing'))
+      result.current.handlers.onHoverStart('x')
+      expect(player.pointerEnter).not.toHaveBeenCalled()
+      act(() => result.current.handlers.onPin(okeanElzy, 'tap'))
+      expect(player.gesture).not.toHaveBeenCalled()
+      await waitFor(() => expect(result.current.previewPin?.slug).toBe('okean-elzy'))
+    })
+
+    it('📍 flies to the pin at zoom 15, without opening the profile (D-100)', async () => {
+      const { result } = setup()
+      const flyTo = vi.fn()
+      ;(result.current.mapRef as { current: unknown }).current = { flyTo, fitBounds: vi.fn(), cameraForBounds: vi.fn() }
+      act(() => result.current.handlers.showOnMap(okeanElzy))
+      expect(flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [okeanElzy.lon, okeanElzy.lat], zoom: 15 }))
+      expect(result.current.previewPin).toBeUndefined()
+    })
+  })
+
   describe('APPROVED DOTS_PIN (D-91…D-93)', () => {
     const dots = loadDesignConfig({
       schemaVersion: 1,
