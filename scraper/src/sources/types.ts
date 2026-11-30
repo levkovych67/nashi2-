@@ -26,9 +26,22 @@ export interface PhotoCandidate {
   credit: { author: string | null; license: string | null; licenseUrl: string | null; sourceUrl: string };
   /** True only for free licenses (same rule as the backend's FreeLicense). */
   storeAllowed: boolean;
-  origin: "COMMONS" | "WEBSITE" | "DEEZER";
+  origin: "COMMONS" | "WEBSITE" | "DEEZER" | "SPOTIFY" | "YOUTUBE";
   sourceId: string;
+  /**
+   * Arts profiles and the portrait mode only (absent in musicians' bundles, whose hashes must not change):
+   * the portrait priority of D-142 (`PORTRAIT_RANK`, lower first), `WORK` for an image of one of the artist's works
+   * (`workId` names the work candidate), and the Commons "depicts" (P180) Wikidata ids of the file.
+   */
+  rank?: number;
+  role?: "WORK";
+  workId?: string;
+  depicts?: string[];
 }
+
+/** D-142: where a portrait comes from, in the order it is preferred. */
+export const PORTRAIT_RANK = { P18: 1, COMMONS_DEPICTS: 2, INFOBOX: 3, WEBSITE: 4, DEEZER: 5, SPOTIFY: 6, YOUTUBE: 7 } as const;
+export type PortraitSource = keyof typeof PORTRAIT_RANK;
 
 export interface WorkCandidate {
   id: string;
@@ -37,6 +50,9 @@ export interface WorkCandidate {
   type: Work["type"];
   url: string | null;
   sourceId: string;
+  /** Wikidata works only: the item and how it relates to the artist (`P800`, `P50`, …). */
+  wikidataId?: string;
+  relations?: string[];
 }
 
 export type MusicCandidate = MusicEmbed & { id: string; sourceId: string };

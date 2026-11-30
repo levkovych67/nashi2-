@@ -34,7 +34,7 @@ export interface PoliteResponse {
 
 export function hostInterval(host: string): number {
   if (host === "musicbrainz.org" || host.endsWith(".musicbrainz.org")) return 1100;
-  if (host.endsWith(".wikimedia.org") || host.endsWith(".wikipedia.org") || host === "www.wikidata.org") return 1000;
+  if (host.endsWith(".wikimedia.org") || host.endsWith(".wikipedia.org") || host === "www.wikidata.org" || host === "query.wikidata.org") return 1000;
   return 300;
 }
 

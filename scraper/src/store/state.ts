@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Discipline } from "../backend/types.ts";
 import type { CallUsage } from "../claude/cost.ts";
 import { getConfig } from "../config.ts";
 import { writeJsonAtomic } from "./files.ts";
@@ -7,7 +8,8 @@ import { writeJsonAtomic } from "./files.ts";
 export interface ArtistState {
   id: string;
   slug: string;
-  collect?: { at: string; bundleHash: string; errors: string[] };
+  /** `disciplines`: the artist's disciplines when collected (absent in older states: a musician). */
+  collect?: { at: string; bundleHash: string; errors: string[]; disciplines?: Discipline[] };
   /** The last web research (`collect --research`); its document is in `research/<id>.json`. */
   research?: { at: string; status: string; facts: number; usage: CallUsage[]; error?: string };
   synthesize?: {

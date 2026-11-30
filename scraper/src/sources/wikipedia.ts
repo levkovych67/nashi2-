@@ -6,6 +6,26 @@ export type WikiLang = "uk" | "en";
 interface ExtractResponse {
   query?: { pages?: { title?: string; missing?: boolean; extract?: string }[] };
 }
+interface PageImageResponse {
+  query?: { pages?: { missing?: boolean; pageimage?: string }[] };
+}
+
+/**
+ * The lead image of an article (`prop=pageimages`): normally the infobox photo, the third portrait source of D-142.
+ * Returns the file name; whether it is on Commons (free) or a local non-free file is decided by `commonsFiles`.
+ */
+export async function wikipediaLeadImage(title: string, lang: WikiLang, opts: SourceOptions = {}): Promise<{ file: string | null; errors: SourceError[] }> {
+  const source = `wikipedia-${lang}`;
+  try {
+    const url = buildUrl(`https://${lang}.wikipedia.org/w/api.php`, { action: "query", prop: "pageimages", piprop: "name", titles: title, format: "json", formatversion: 2, redirects: 1 });
+    const res = await fetchSourceJson<PageImageResponse>(source, url, opts);
+    if ("error" in res) return { file: null, errors: [res.error] };
+    const page = res.data.query?.pages?.[0];
+    return { file: page && !page.missing && page.pageimage ? page.pageimage : null, errors: [] };
+  } catch (e) {
+    return { file: null, errors: [{ source, message: errorMessage(e) }] };
+  }
+}
 
 export const WIKIPEDIA_LICENSE = "CC BY-SA 4.0";
 
@@ -47,9 +67,28 @@ export async function wikipediaDocument(title: string, lang: WikiLang, opts: Sou
   }
 }
 
-/** Ukrainian article first; the English one only when the Ukrainian one is absent or empty. */
-export async function wikipediaDocuments(titles: { uk?: string | null; en?: string | null }, opts: SourceOptions = {}): Promise<{ documents: SourceDocument[]; errors: SourceError[] }> {
+/**
+ * Ukrainian article first; the English one only when the Ukrainian one is absent or empty. With `both` (the arts
+ * profile, D-141), both full articles: the English one often has more on the artist's work abroad.
+ */
+export async function wikipediaDocuments(
+  titles: { uk?: string | null; en?: string | null },
+  opts: SourceOptions = {},
+  mode: { both?: boolean } = {},
+): Promise<{ documents: SourceDocument[]; errors: SourceError[] }> {
   const errors: SourceError[] = [];
+  if (mode.both) {
+    const documents: SourceDocument[] = [];
+    for (const lang of ["uk", "en"] as const) {
+      const title = titles[lang];
+      if (!title) continue;
+      const r = await wikipediaDocument(title, lang, opts);
+      if (r.document) documents.push(r.document);
+      errors.push(...r.errors);
+    }
+    // one article is enough: the missing other one is unremarkable
+    return { documents, errors: documents.length > 0 ? [] : errors };
+  }
   if (titles.uk) {
     const uk = await wikipediaDocument(titles.uk, "uk", opts);
     if (uk.document) return { documents: [uk.document], errors };
