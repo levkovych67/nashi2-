@@ -50,7 +50,15 @@
     "clips": [],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "2523988511",
+        "title": "Вона",
+        "url": "https://www.deezer.com/track/2523988511"
+      }
+    ]
   },
   "links": [
     {

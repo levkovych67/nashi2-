@@ -349,6 +349,11 @@ export interface components {
              */
             thumbUrl?: string;
             hasAudio: boolean;
+            /**
+             * @description У `materials.music` профілю (`GET /musicians/{slug}`) є валідний `DEEZER` `TRACK` — випадкова музика карти
+             *     може його програти (D-98).
+             */
+            hasTrack: boolean;
         };
         MapPinsResponse: {
             /** @description `ETag` без лапок. */

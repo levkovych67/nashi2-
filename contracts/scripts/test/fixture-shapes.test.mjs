@@ -72,6 +72,20 @@ test('committed selection covers agreed sample quotas and links attribution to e
     }
   }
 });
+test('pins with a track are exactly the profiles with a valid Deezer TRACK (the map radio pool, D-98)', () => {
+  const radio = read('radio-demo.json');
+  const withTrack = pins.filter(p=>p.hasTrack).map(p=>p.slug).sort();
+  assert.ok(withTrack.length >= 5, 'the radio needs a pool to pick from');
+  assert.deepEqual(withTrack,radio.map(r=>r.slug).sort());
+  for (const pin of pins) assert.equal(typeof pin.hasTrack,'boolean');
+  for (const {slug,track} of radio) {
+    assert.ok(slugs.includes(slug),slug+' has a profile');
+    assert.equal(track.provider,'DEEZER');
+    assert.equal(track.kind,'TRACK');
+    assert.match(track.externalId,/^\d{1,12}$/);
+    assert.ok(read('musicians/'+slug+'.json').materials.music.some(m=>m.externalId===track.externalId));
+  }
+});
 test('all advertised fragments resolve to local WAV files with truthful source and duration', () => {
   const playable = pins.filter(p=>p.hasAudio);
   assert.deepEqual(readdirSync(new URL('fragments/',base)).sort(),playable.map(p=>p.id+'.json').sort());
@@ -91,7 +105,7 @@ test('regeneration from an available V1 snapshot reproduces the published pins a
   const jsonFile = path => JSON.parse(readFileSync(path,'utf8'));
   const extras = jsonFile(new URL('../fixture-extras.json',import.meta.url));
   const meta = jsonFile(new URL('../../geo/regions-meta.json',import.meta.url));
-  const generated = buildFixtures(jsonFile(source),meta,extras,read('enrichment-demo.json'));
+  const generated = buildFixtures(jsonFile(source),meta,extras,read('enrichment-demo.json'),read('radio-demo.json'));
   assert.deepEqual(generated.pins,{version,pins});
   assert.deepEqual(generated.regions,regions);
   assert.deepEqual(generated.places,places);
@@ -119,7 +133,9 @@ test('demo enrichment is applied to one musician and its music embeds have valid
   assert.ok(d.projects.some(p=>p.musicianSlug && slugs.includes(p.musicianSlug) && p.musicianSlug !== d.slug));
   assert.equal(d.products.length,2);
   assert.equal(d.materials.videos.length,3);
+  // the rest have no enrichment; the radio pool (radio-demo.json) carries just its Deezer track
+  const radio = new Map(read('radio-demo.json').map(r=>[r.slug,[r.track]]));
   for (const x of details.filter(x=>!x.biography)) {
-    assert.deepEqual([x.projects,x.products,x.materials.music],[[],[],[]]);
+    assert.deepEqual([x.projects,x.products,x.materials.music],[[],[],radio.get(x.slug) ?? []]);
   }
 });

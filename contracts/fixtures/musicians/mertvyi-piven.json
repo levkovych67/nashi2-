@@ -71,7 +71,15 @@
     ],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "3615559582",
+        "title": "Пригадай",
+        "url": "https://www.deezer.com/track/3615559582"
+      }
+    ]
   },
   "links": [
     {

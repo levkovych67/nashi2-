@@ -7,10 +7,16 @@ import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistStatus;
 import com.nashi.artist.Origin;
 import com.nashi.audio.AudioPolicy;
+import com.nashi.enrichment.ArtistEnrichment;
+import com.nashi.enrichment.MusicEmbed;
+import com.nashi.enrichment.MusicEmbedIds;
+import com.nashi.enrichment.MusicEmbedKind;
+import com.nashi.enrichment.MusicProvider;
 import com.nashi.geo.RegionCatalog;
 import com.nashi.geo.RegionMeta;
 import com.nashi.media.FileStorage;
 import com.nashi.media.ImageUrls;
+import com.nashi.musician.MusicianMapper;
 import com.nashi.place.Place;
 import com.nashi.place.PlaceStore;
 import com.nashi.place.PlaceType;
@@ -53,9 +59,10 @@ public class MapService {
     private static final String KEY = "snapshot";
     /**
      * Bump when the JSON of {@code /map/*} changes shape, or what a pin shows changes without the artists changing
-     * (v3: a pin without a Wikipedia photo shows the enrichment's), so clients holding the old ETag get the new body.
+     * (v3: a pin without a Wikipedia photo shows the enrichment's; v4: {@code hasTrack}), so clients holding the old
+     * ETag get the new body.
      */
-    static final String SHAPE = "map-v3";
+    static final String SHAPE = "map-v4";
 
     private final MongoTemplate mongo;
     private final RegionCatalog regions;
@@ -94,8 +101,8 @@ public class MapService {
         long start = System.nanoTime();
         Query query = Query.query(Criteria.where("status").is(ArtistStatus.PUBLISHED)
                 .and("pin").ne(null).and("origin.placeId").ne(null).and("origin.region").ne(null));
-        query.fields().include("slug", "name", "kind", "pin", "origin", "images", "enrichment.images", "audio",
-                "likesCount", "updatedAt");
+        query.fields().include("slug", "name", "kind", "pin", "origin", "images", "enrichment.images",
+                "enrichment.music", "audio", "likesCount", "updatedAt");
         List<Artist> artists = new ArrayList<>(mongo.find(query, Artist.class));
         artists.sort(Comparator.comparing(Artist::getId));
 
@@ -107,7 +114,8 @@ public class MapService {
         for (Artist a : artists) {
             Origin o = a.getOrigin();
             pins.add(new MapPin(a.getId(), a.getSlug(), a.getName(), a.getKind(), round(a.getPin().getY()), round(a.getPin().getX()),
-                    o.region(), o.placeId(), ImageUrls.portraitThumb(a, storage), audioPolicy.hasAudio(a)));
+                    o.region(), o.placeId(), ImageUrls.portraitThumb(a, storage), audioPolicy.hasAudio(a),
+                    hasTrack(a.getEnrichment())));
             regionCounts.merge(o.region(), 1L, Long::sum);
             placeCounts.computeIfAbsent(o.placeId(), id -> new PlaceAcc(o)).count++;
             // "<id>:<updatedAt>" per artist, joined with '\n' (a character that is in neither part)
@@ -124,6 +132,22 @@ public class MapService {
         LOG.info("Map snapshot {} built in {} ms: {} pins, {} places", version, (System.nanoTime() - start) / 1_000_000,
                 pins.size(), placeStats.size());
         return new MapSnapshot(version, List.copyOf(pins), regionStats, placeStats);
+    }
+
+    /**
+     * The random music of the map (D-98) plays a Deezer track widget: a pin has one when the music its profile lists
+     * (the first {@link MusicianMapper#MAX_ITEMS} valid embeds, as {@code /musicians/{slug}} returns them) holds a
+     * Deezer TRACK.
+     */
+    static boolean hasTrack(ArtistEnrichment enrichment) {
+        List<MusicEmbed> music = enrichment == null ? null : enrichment.music();
+        if (music == null) {
+            return false;
+        }
+        return music.stream()
+                .filter(m -> MusicEmbedIds.isValid(m.provider(), m.kind(), m.externalId()))
+                .limit(MusicianMapper.MAX_ITEMS)
+                .anyMatch(m -> m.provider() == MusicProvider.DEEZER && m.kind() == MusicEmbedKind.TRACK);
     }
 
     /** What the version depends on besides the artists: the shape constant and the enabled audio sources. */

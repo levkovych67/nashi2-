@@ -15,7 +15,7 @@ const defs: Def[] = [
 ]
 
 const pin = (id: string, region: Pin['region'], kind: Pin['kind'] = 'PERSON'): Pin => ({
-  id, slug: id, name: id, kind, lat: 50, lon: 30, region, placeId: 'p', hasAudio: false,
+  id, slug: id, name: id, kind, lat: 50, lon: 30, region, placeId: 'p', hasAudio: false, hasTrack: false,
 })
 
 describe('filterState', () => {

@@ -59,7 +59,15 @@
     ],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "3137454",
+        "title": "Wild Dances",
+        "url": "https://www.deezer.com/track/3137454"
+      }
+    ]
   },
   "links": [
     {

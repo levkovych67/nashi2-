@@ -71,7 +71,15 @@
     ],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "746082912",
+        "title": "Мальви",
+        "url": "https://www.deezer.com/track/746082912"
+      }
+    ]
   },
   "links": [
     {

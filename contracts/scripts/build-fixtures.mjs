@@ -3,7 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildFixtures } from './lib/fixtures.mjs';
-import { withEnrichment } from './lib/enrichment.mjs';
+import { hasDeezerTrack, withEnrichment, withTrack } from './lib/enrichment.mjs';
+import { hash } from './lib/pin.mjs';
 import { synthClip, writeWav } from './lib/wav.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -13,22 +14,31 @@ const {values} = parseArgs({
 const usage = 'Usage: node scripts/build-fixtures.mjs --dry-run <V1.json> [--regions-meta <regions-meta.json>] [--out <fixtures>]\n   or: node scripts/build-fixtures.mjs --patch-only [--out <fixtures>]';
 const readJson = path => JSON.parse(readFileSync(path,'utf8'));
 const demo = readJson(join(scripts,'../fixtures/enrichment-demo.json'));
+const radio = readJson(join(scripts,'../fixtures/radio-demo.json'));
 if (values['patch-only']) {
-  // Без мережі й знімка V1: дописує поля збагачення в наявні профілі та демо-збагачення з enrichment-demo.json.
-  const dir = join(resolve(values.out ?? join(scripts,'../fixtures')),'musicians');
+  // Без мережі й знімка V1: дописує поля збагачення в наявні профілі (демо-збагачення з enrichment-demo.json, треки
+  // випадкової музики з radio-demo.json) і `hasTrack` у піни.
+  const root = resolve(values.out ?? join(scripts,'../fixtures'));
+  const dir = join(root,'musicians');
   const slugs = readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'index.json').map(f => f.slice(0,-5));
+  const tracks = new Set();
   for (const slug of slugs) {
     const file = join(dir,slug+'.json');
-    writeFileSync(file,JSON.stringify(withEnrichment(readJson(file),demo),null,2)+'\n');
+    const profile = withEnrichment(readJson(file),demo,radio);
+    if (hasDeezerTrack(profile)) tracks.add(slug);
+    writeFileSync(file,JSON.stringify(profile,null,2)+'\n');
   }
-  console.log(JSON.stringify({patched:slugs.length,demo:demo.slug}));
+  const pinsFile = join(root,'map-pins.json');
+  const pins = readJson(pinsFile).pins.map(pin => withTrack(pin,tracks.has(pin.slug)));
+  writeFileSync(pinsFile,JSON.stringify({version:hash(JSON.stringify(pins)).toString('hex').slice(0,8),pins},null,2)+'\n');
+  console.log(JSON.stringify({patched:slugs.length,demo:demo.slug,tracks:tracks.size}));
   process.exit(0);
 }
 if (!values['dry-run']) throw new Error(usage);
 const records = readJson(values['dry-run']);
 const meta = readJson(values['regions-meta'] ?? join(scripts,'../geo/regions-meta.json'));
 const extras = readJson(join(scripts,'fixture-extras.json'));
-const set = buildFixtures(records,meta,extras,demo);
+const set = buildFixtures(records,meta,extras,demo,radio);
 const out = resolve(values.out ?? join(scripts,'../fixtures'));
 const marker = '.nashi-fixtures';
 const names = ['map-pins.json','map-regions.json','map-places.json','filters.json','places-search.json','profile-slugs.json'];
@@ -48,6 +58,7 @@ function writeSet(stage) {
   const writeJson = (path,value) => writeFileSync(join(stage,path),JSON.stringify(value,null,2)+'\n');
   names.forEach((name,i) => writeJson(name,contents[i]));
   writeJson('enrichment-demo.json',demo);
+  writeJson('radio-demo.json',radio);
   writeJson('musicians/index.json',set.index);
   for (const [slug,profile] of Object.entries(set.details)) writeJson('musicians/'+slug+'.json',profile);
   for (const [id,fragment] of Object.entries(set.fragments)) writeJson('fragments/'+id+'.json',fragment);

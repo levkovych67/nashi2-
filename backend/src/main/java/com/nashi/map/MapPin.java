@@ -4,8 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.nashi.artist.MusicianKind;
 import com.nashi.geo.Region;
 
-/** One pin of {@code GET /map/pins}; {@code thumbUrl} is absent when the artist has no photo. */
+/**
+ * One pin of {@code GET /map/pins}; {@code thumbUrl} is absent when the artist has no photo. {@code hasTrack}: the
+ * profile has a Deezer track the map's random music can play (D-98).
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MapPin(String id, String slug, String name, MusicianKind kind, double lat, double lon, Region region,
-                     String placeId, String thumbUrl, boolean hasAudio) {
+                     String placeId, String thumbUrl, boolean hasAudio, boolean hasTrack) {
 }

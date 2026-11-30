@@ -58,7 +58,15 @@
     ],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "118978546",
+        "title": "Човен",
+        "url": "https://www.deezer.com/track/118978546"
+      }
+    ]
   },
   "links": [
     {

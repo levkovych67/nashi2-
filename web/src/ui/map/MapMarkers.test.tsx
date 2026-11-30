@@ -13,7 +13,7 @@ vi.mock('./MapMarker', () => ({ MapMarker: ({ children }: { children: ReactNode 
 type MapPin = components['schemas']['MapPin']
 
 const pin = (id: string): MapPin => ({
-  id, slug: id, name: id, kind: 'PERSON', lon: 24, lat: 49.8, region: 'LVIV', placeId: 'Q36036', hasAudio: true,
+  id, slug: id, name: id, kind: 'PERSON', lon: 24, lat: 49.8, region: 'LVIV', placeId: 'Q36036', hasAudio: true, hasTrack: false,
 })
 const items: MapItem[] = [
   { kind: 'pin', pin: pin('a') },

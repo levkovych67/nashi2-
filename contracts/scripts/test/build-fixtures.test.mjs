@@ -95,6 +95,16 @@ test('only supported origin evidence contributes to pins, places, regions and fi
   assert.deepEqual(set.pins,buildFixtures([...r].reverse(),mockMeta,extras).pins);
 });
 
+test('a radio track puts a Deezer TRACK into the profile and hasTrack on its pin only', () => {
+  const track = {provider:'DEEZER',kind:'TRACK',externalId:'3135556',title:'Пісня',url:'https://www.deezer.com/track/3135556'};
+  const set = buildFixtures(r,mockMeta,extras,null,[{slug:'oksana-lyniv',track}]);
+  assert.deepEqual(set.details['oksana-lyniv'].materials.music,[track]);
+  assert.deepEqual(set.pins.pins.filter(p=>p.hasTrack).map(p=>p.slug),['oksana-lyniv']);
+  const pin = set.pins.pins.find(p=>p.slug==='oksana-lyniv');
+  assert.deepEqual(Object.keys(pin).slice(-6),['hasAudio','hasTrack','lat','lon','region','placeId']);
+  assert.ok(buildFixtures(r,mockMeta,extras).pins.pins.every(p=>p.hasTrack===false));
+});
+
 test('birth and formation evidence must match the artist kind', () => {
   const person = json('./sample-dry-run.json')[0];
   const band = {...person, categories:['BAND'], qid:'Q123'};

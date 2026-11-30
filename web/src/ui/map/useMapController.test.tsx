@@ -28,7 +28,7 @@ vi.mock('../../core/audio/useFragmentPlayer', () => ({ useFragmentPlayer: () => 
 
 // A pin from contracts/fixtures/map-pins.json, served by MSW.
 const okeanElzy: MapPin = {
-  id: '945a9193544ad1ca7a278141', slug: 'okean-elzy', name: 'Океан Ельзи', kind: 'BAND', hasAudio: true,
+  id: '945a9193544ad1ca7a278141', slug: 'okean-elzy', name: 'Океан Ельзи', kind: 'BAND', hasAudio: true, hasTrack: false,
   lat: 49.828536358078686, lon: 24.021302050093865, region: 'LVIV', placeId: 'Q36036',
 }
 

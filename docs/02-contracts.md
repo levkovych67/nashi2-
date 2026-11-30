@@ -82,12 +82,15 @@
       "region": "LVIV",
       "placeId": "Q36036",
       "thumbUrl": "https://cdn.nashi.example/artists/6650…/thumb.jpg",
-      "hasAudio": true
+      "hasAudio": true,
+      "hasTrack": true
     }
   ]
 }
 ```
 - `thumbUrl` може бути відсутнім (тоді UI показує ініціал). `version` = `ETag` без лапок.
+- `hasTrack` — у музичних вбудовуваннях профілю є валідний трек Deezer (`DEEZER` `TRACK`): з таких пінів
+  випадкова музика карти обирає митця (D-98).
 - Музиканти без піна (місце не в Україні) сюди не входять.
 
 ### 2.2 `GET /api/v2/map/regions` — 27 регіонів з кількостями

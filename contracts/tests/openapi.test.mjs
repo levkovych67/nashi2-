@@ -158,9 +158,11 @@ test('searchPlaces parameters follow 2.9', () => {
 
 test('MapPin has exactly the fields of 02-contracts 2.1', () => {
   assert.deepEqual(Object.keys(S.MapPin.properties).sort(),
-    ['hasAudio', 'id', 'kind', 'lat', 'lon', 'name', 'placeId', 'region', 'slug', 'thumbUrl'].sort());
+    ['hasAudio', 'hasTrack', 'id', 'kind', 'lat', 'lon', 'name', 'placeId', 'region', 'slug', 'thumbUrl'].sort());
   assert.ok(!S.MapPin.required.includes('thumbUrl'));
   assert.ok(S.MapPin.required.includes('hasAudio'));
+  assert.ok(S.MapPin.required.includes('hasTrack'));
+  assert.equal(S.MapPin.properties.hasTrack.type, 'boolean');
 });
 
 test('MapPinsResponse, RegionStat, PlaceStat shapes', () => {

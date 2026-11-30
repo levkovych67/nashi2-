@@ -128,13 +128,14 @@ class MapControllerIT extends MongoIT {
                 full = p;
             }
         }
-        Set<String> nine = Set.of("id", "slug", "name", "kind", "lat", "lon", "region", "placeId", "hasAudio");
-        assertThat(keys(bare)).isEqualTo(new TreeSet<>(nine));
-        Set<String> ten = new TreeSet<>(nine);
-        ten.add("thumbUrl");
-        assertThat(keys(full)).isEqualTo(ten);
+        Set<String> ten = Set.of("id", "slug", "name", "kind", "lat", "lon", "region", "placeId", "hasAudio", "hasTrack");
+        assertThat(keys(bare)).isEqualTo(new TreeSet<>(ten));
+        Set<String> eleven = new TreeSet<>(ten);
+        eleven.add("thumbUrl");
+        assertThat(keys(full)).isEqualTo(eleven);
         assertThat(full.get("thumbUrl").asString()).isEqualTo("https://img/thumb.jpg");
         assertThat(full.get("hasAudio").asBoolean()).isTrue();
+        assertThat(full.get("hasTrack").asBoolean()).isFalse();
         assertThat(full.get("lat").asDouble()).isEqualTo(49.9);
         assertThat(full.get("lon").asDouble()).isEqualTo(24.2);
         assertThat(full.get("region").asString()).isEqualTo("KYIV_CITY");

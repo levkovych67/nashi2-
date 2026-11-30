@@ -1,0 +1,62 @@
+[
+  {
+    "slug": "dakhabrakha",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "78453200",
+      "title": "Шо з-под дуба",
+      "url": "https://www.deezer.com/track/78453200"
+    }
+  },
+  {
+    "slug": "zhadan-i-sobaky",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "746082912",
+      "title": "Мальви",
+      "url": "https://www.deezer.com/track/746082912"
+    }
+  },
+  {
+    "slug": "mertvyi-piven",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "3615559582",
+      "title": "Пригадай",
+      "url": "https://www.deezer.com/track/3615559582"
+    }
+  },
+  {
+    "slug": "odyn-v-kanoe",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "118978546",
+      "title": "Човен",
+      "url": "https://www.deezer.com/track/118978546"
+    }
+  },
+  {
+    "slug": "ruslana-lyzhychko",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "3137454",
+      "title": "Wild Dances",
+      "url": "https://www.deezer.com/track/3137454"
+    }
+  },
+  {
+    "slug": "taras-chubai",
+    "track": {
+      "provider": "DEEZER",
+      "kind": "TRACK",
+      "externalId": "2523988511",
+      "title": "Вона",
+      "url": "https://www.deezer.com/track/2523988511"
+    }
+  }
+]

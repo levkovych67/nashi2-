@@ -810,7 +810,7 @@ components:
 
     MapPin:
       type: object
-      required: [id, slug, name, kind, lat, lon, region, placeId, hasAudio]
+      required: [id, slug, name, kind, lat, lon, region, placeId, hasAudio, hasTrack]
       properties:
         id: { type: string }
         slug: { type: string }
@@ -825,6 +825,11 @@ components:
           format: uri
           description: Може бути відсутнім (тоді UI показує ініціал).
         hasAudio: { type: boolean }
+        hasTrack:
+          type: boolean
+          description: |
+            У `materials.music` профілю (`GET /musicians/{slug}`) є валідний `DEEZER` `TRACK` — випадкова музика карти
+            може його програти (D-98).
     MapPinsResponse:
       type: object
       required: [version, pins]

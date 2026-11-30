@@ -6,6 +6,9 @@ import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistStatus;
 import com.nashi.artist.ImageAsset;
 import com.nashi.enrichment.ArtistEnrichment;
+import com.nashi.enrichment.MusicEmbed;
+import com.nashi.enrichment.MusicEmbedKind;
+import com.nashi.enrichment.MusicProvider;
 import com.nashi.geo.Region;
 import com.nashi.place.Place;
 import com.nashi.place.PlaceType;
@@ -81,6 +84,30 @@ class MapServiceIT extends MongoIT {
                 .extracting(MapPin::thumbUrl).isEqualTo("https://img/thumb.jpg");
         assertThat(service.snapshot().pins()).filteredOn(p -> p.slug().equals("lviv-a")).singleElement()
                 .extracting(MapPin::thumbUrl).isNull();
+    }
+
+    @Test
+    void pinHasTrackOnlyWithAValidDeezerTrack() {
+        artists.save(artist("track", Region.LVIV, LVIV_ID, "Львів").enrichment(withMusic(
+                new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.TRACK, "3135556", "Пісня", "https://www.deezer.com/track/3135556")))
+                .build());
+        artists.save(artist("artist-album", Region.LVIV, LVIV_ID, "Львів").enrichment(withMusic(
+                new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.ARTIST, "796042", null, "https://www.deezer.com/artist/796042"),
+                new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.ALBUM, "302127", null, "https://www.deezer.com/album/302127")))
+                .build());
+        artists.save(artist("bad-id", Region.LVIV, LVIV_ID, "Львів").enrichment(withMusic(
+                new MusicEmbed(MusicProvider.DEEZER, MusicEmbedKind.TRACK, "12ab", null, "https://www.deezer.com/track/12ab")))
+                .build());
+        changed();
+
+        var byName = service.snapshot().pins().stream()
+                .collect(java.util.stream.Collectors.toMap(MapPin::slug, MapPin::hasTrack));
+        assertThat(byName).containsEntry("track", true).containsEntry("artist-album", false)
+                .containsEntry("bad-id", false).containsEntry("lviv-a", false);
+    }
+
+    private static ArtistEnrichment withMusic(MusicEmbed... music) {
+        return new ArtistEnrichment(null, null, null, null, null, null, List.of(music), null, null, null, null);
     }
 
     @Test

@@ -64,7 +64,15 @@
     ],
     "works": [],
     "videos": [],
-    "music": []
+    "music": [
+      {
+        "provider": "DEEZER",
+        "kind": "TRACK",
+        "externalId": "78453200",
+        "title": "Шо з-под дуба",
+        "url": "https://www.deezer.com/track/78453200"
+      }
+    ]
   },
   "links": [
     {

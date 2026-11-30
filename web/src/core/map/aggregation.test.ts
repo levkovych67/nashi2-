@@ -10,7 +10,7 @@ const T = { regionMaxZoom: 7, placeMaxZoom: 10 }
 const WORLD: BBox = [-180, -85, 180, 85]
 
 const pin = (id: string, region: MapPin['region'], placeId: string, lon: number, lat: number): MapPin => ({
-  id, slug: id, name: id, kind: 'PERSON', lat, lon, region, placeId, hasAudio: false,
+  id, slug: id, name: id, kind: 'PERSON', lat, lon, region, placeId, hasAudio: false, hasTrack: false,
 })
 const regionStat = (code: RegionStat['code'], lon: number, lat: number, count: number): RegionStat => ({
   code, name: code, center: [lon, lat], bbox: [lon - 1, lat - 1, lon + 1, lat + 1], count,

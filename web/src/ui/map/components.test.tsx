@@ -17,7 +17,7 @@ type MapPin = components['schemas']['MapPin']
 
 const pin = (over: Partial<MapPin> = {}): MapPin => ({
   id: 'id-1', slug: 'okean-elzy', name: 'Океан Ельзи', kind: 'BAND', lon: 24, lat: 49.8, region: 'LVIV',
-  placeId: 'Q36036', hasAudio: true, ...over,
+  placeId: 'Q36036', hasAudio: true, hasTrack: false, ...over,
 })
 afterEach(cleanup)
 
