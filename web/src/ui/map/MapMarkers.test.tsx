@@ -97,7 +97,7 @@ describe('MapMarkers with a morph (DOTS_PIN, D-109)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('a pin that is no longer an avatar flows back into its dot for 240 ms, then unmounts', () => {
+  it('a pin that is no longer an avatar flows back into its dot (BUBBLE, half speed: 480 ms), then unmounts', () => {
     const a = pins('a', 'b')
     const { rerender } = render(dotsMarkers(a))
     expect(shown()).toEqual(['a', 'b'])
@@ -105,7 +105,10 @@ describe('MapMarkers with a morph (DOTS_PIN, D-109)', () => {
     rerender(dotsMarkers([a[0]]))
     expect(shown()).toEqual(['a', 'b-'])
     expect(document.querySelector('[data-slug="a"]')).toBe(kept) // the one that stays is not remounted
-    vi.advanceTimersByTime(240)
+    vi.advanceTimersByTime(479)
+    rerender(dotsMarkers([a[0]]))
+    expect(shown()).toEqual(['a', 'b-']) // still on its way back
+    vi.advanceTimersByTime(1)
     rerender(dotsMarkers([a[0]]))
     expect(shown()).toEqual(['a'])
   })

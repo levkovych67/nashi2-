@@ -4,14 +4,14 @@ import { useDesignAdmin } from '../core/design/AdminDesignRoot'
 import { loadDesignConfig, useDesign } from '../core/design/config'
 import { DEFAULT_VARIANTS, SUPPORTED_VARIANTS } from '../core/design/defaults'
 import type { DecisionId } from '../core/design/types'
-import { PIN_MORPHS, type PinMorph } from '../core/map/pinMorph'
+import { MORPH_ENTER_MS, MORPH_LEAVE_MS, PIN_MORPHS, type PinMorph } from '../core/map/pinMorph'
 import { MorphPreview } from '../ui/designAdmin/MorphPreview'
 import { MORPH_INFO } from '../ui/designAdmin/morphs'
 import { prefersReducedMotion } from '../ui/map/viewport'
 import '../ui/designAdmin/designAdmin.css'
 
-/** How long the preview shows the pins, then the dots, when it repeats by itself. */
-const AUTOPLAY_MS = 1800
+/** When the preview repeats by itself: the variant's whole way out of the dot (or back), then a pause to look at it. */
+const AUTOPLAY_HOLD_MS = 900
 const DECISIONS = Object.keys(DEFAULT_VARIANTS) as DecisionId[]
 
 /** Keeps the page out of search engines while it is open (D-110). */
@@ -36,9 +36,9 @@ function MorphCard({ morph, chosen, reduced, onChoose }: { morph: PinMorph; chos
   const [auto, setAuto] = useState(!reduced)
   useEffect(() => {
     if (!auto || reduced) return
-    const timer = setInterval(() => setPins((p) => !p), AUTOPLAY_MS)
-    return () => clearInterval(timer)
-  }, [auto, reduced])
+    const timer = setTimeout(() => setPins((p) => !p), (pins ? MORPH_ENTER_MS[morph] : MORPH_LEAVE_MS[morph]) + AUTOPLAY_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [auto, reduced, pins, morph])
   const titleId = `morph-${morph.toLowerCase()}-title`
   return (
     <article className="n-card n-design-admin__morph" aria-labelledby={titleId} data-testid={`morph-${morph.toLowerCase()}`} data-chosen={chosen || undefined}>

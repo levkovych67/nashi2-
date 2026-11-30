@@ -60,7 +60,7 @@ export function MapMarkers({ items, names, placeName, numeralRegions, playingId,
     }),
     [design],
   )
-  const shown = usePresence(items, itemKey, morph && !prefersReducedMotion() ? MORPH_LEAVE_MS : 0)
+  const shown = usePresence(items, itemKey, morph && !prefersReducedMotion() ? MORPH_LEAVE_MS[morph] : 0)
   return shown.map(({ key, item, leaving }) => {
     const pinId = item.kind === 'pin' ? item.pin.id : null
     return (

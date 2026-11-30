@@ -24,7 +24,7 @@ export function MorphPreview({ morph, pins, reduced }: { morph: PinMorph; pins: 
   const design = useDesign()
   const skin = useMemo(() => resolveVariant<PinSkinProps>('map.pin', design), [design])
   const [metrics] = useState(readPinMetrics)
-  const shown = usePresence(pins ? SAMPLE_PINS : NO_PINS, (p) => p.id, reduced ? 0 : MORPH_LEAVE_MS)
+  const shown = usePresence(pins ? SAMPLE_PINS : NO_PINS, (p) => p.id, reduced ? 0 : MORPH_LEAVE_MS[morph])
   const dot = 2 * dotRadius(PREVIEW_ZOOM)
   const style = { '--n-dot-scale': dotScale(PREVIEW_ZOOM, metrics.face).toFixed(4), '--n-preview-dot': `${dot}px` } as CSSProperties
   return (

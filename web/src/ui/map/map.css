@@ -150,30 +150,31 @@
   pointer-events: none;
 }
 
-/* map.pin-morph = BUBBLE (D-114): the dot swells to ~1.6× (140 ms, ease-out), bubbles open to 1.08× of the pin while
-   its disc dissolves and the avatar shows (300 ms, springy), settles (100 ms). Back: shrinks into the dot (240 ms). */
+/* map.pin-morph = BUBBLE (D-114), at half speed (owner, 2026-11-30): the dot swells to ~1.6× (280 ms, ease-out),
+   bubbles open to 1.08× of the pin while its disc dissolves and the avatar shows (600 ms, springy), settles (200 ms).
+   Back: shrinks into the dot (480 ms). The stagger is doubled too. */
 .n-morph--bubble .n-pin-morph {
-  animation: n-bubble-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-bubble-in 1080ms linear calc(var(--n-pop-delay, 0ms) * 2) backwards;
 }
 
 .n-morph--bubble .n-pin-morph__dot {
-  animation: n-bubble-dot-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-bubble-dot-in 1080ms linear calc(var(--n-pop-delay, 0ms) * 2) backwards;
 }
 
 .n-morph--bubble .n-pin-morph__skin {
-  animation: n-bubble-skin-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-bubble-skin-in 1080ms linear calc(var(--n-pop-delay, 0ms) * 2) backwards;
 }
 
 .n-morph--bubble.n-marker--leave .n-pin-morph {
-  animation: n-bubble-out 240ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards;
+  animation: n-bubble-out 480ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards;
 }
 
 .n-morph--bubble.n-marker--leave .n-pin-morph__dot {
-  animation: n-morph-dot-back 240ms linear forwards;
+  animation: n-morph-dot-back 480ms linear forwards;
 }
 
 .n-morph--bubble.n-marker--leave .n-pin-morph__skin {
-  animation: n-morph-skin-away 240ms linear forwards;
+  animation: n-morph-skin-away 480ms linear forwards;
 }
 
 @keyframes n-bubble-in {
@@ -254,30 +255,32 @@
   }
 }
 
-/* map.pin-morph = DROP (D-115): squash and stretch. The dot draws up like a drop (0.8 × 1.3 of the dot), splashes into
-   a circle that wobbles (1.15/0.9 → 0.95/1.05 → 1/1), its disc dissolving midway. Back: it flattens into the dot. */
+/* map.pin-morph = DROP (D-115), at 0.2× speed with more wiggle (owner, 2026-11-30): the dot draws up like a drop
+   (0.8 × 1.3 of the dot), splashes into a circle and wobbles like jelly — a damped squash-and-stretch of five swings
+   (1.18/0.84 → 0.88/1.12 → 1.1/0.92 → 0.94/1.06 → 1.04/0.97 → …) — its disc dissolving during the splash. 3 s in,
+   stagger ×5. Back (1.2 s): it quivers, squashes flat and drops into the dot. */
 .n-morph--drop .n-pin-morph {
-  animation: n-drop-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-drop-in 3000ms linear calc(var(--n-pop-delay, 0ms) * 5) backwards;
 }
 
 .n-morph--drop .n-pin-morph__dot {
-  animation: n-drop-dot-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-drop-dot-in 3000ms linear calc(var(--n-pop-delay, 0ms) * 5) backwards;
 }
 
 .n-morph--drop .n-pin-morph__skin {
-  animation: n-drop-skin-in 600ms linear var(--n-pop-delay, 0ms) backwards;
+  animation: n-drop-skin-in 3000ms linear calc(var(--n-pop-delay, 0ms) * 5) backwards;
 }
 
 .n-morph--drop.n-marker--leave .n-pin-morph {
-  animation: n-drop-out 240ms linear forwards;
+  animation: n-drop-out 1200ms linear forwards;
 }
 
 .n-morph--drop.n-marker--leave .n-pin-morph__dot {
-  animation: n-morph-dot-back 240ms linear forwards;
+  animation: n-morph-dot-back 1200ms linear forwards;
 }
 
 .n-morph--drop.n-marker--leave .n-pin-morph__skin {
-  animation: n-morph-skin-away 240ms linear forwards;
+  animation: n-morph-skin-away 1200ms linear forwards;
 }
 
 @keyframes n-drop-in {
@@ -286,23 +289,48 @@
     animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
   }
 
-  20% {
+  12% {
     transform: translateY(-4px) scale(calc(var(--n-dot-scale, 0.2) * 0.8), calc(var(--n-dot-scale, 0.2) * 1.3));
     animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
   }
 
-  48% {
-    transform: scale(1.15, 0.9);
+  27% {
+    transform: scale(1.18, 0.84);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  38% {
+    transform: scale(0.88, 1.12);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  49% {
+    transform: scale(1.1, 0.92);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  59% {
+    transform: scale(0.94, 1.06);
     animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
   }
 
   68% {
-    transform: scale(0.95, 1.05);
+    transform: scale(1.04, 0.97);
     animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
   }
 
-  85% {
-    transform: scale(1.02, 0.98);
+  77% {
+    transform: scale(0.98, 1.02);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  86% {
+    transform: scale(1.012, 0.992);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  93% {
+    transform: scale(0.996, 1.004);
     animation-timing-function: ease-out;
   }
 
@@ -313,11 +341,11 @@
 
 @keyframes n-drop-dot-in {
   0%,
-  22% {
+  14% {
     opacity: 1;
   }
 
-  50%,
+  30%,
   100% {
     opacity: 0;
   }
@@ -325,11 +353,11 @@
 
 @keyframes n-drop-skin-in {
   0%,
-  25% {
+  16% {
     opacity: 0;
   }
 
-  55%,
+  34%,
   100% {
     opacity: 1;
   }
@@ -338,11 +366,21 @@
 @keyframes n-drop-out {
   0% {
     transform: scale(1);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  14% {
+    transform: scale(1.07, 0.93);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  28% {
+    transform: scale(0.95, 1.05);
     animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
   }
 
-  40% {
-    transform: scale(1.12, 0.72);
+  48% {
+    transform: scale(1.14, 0.7);
     animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.2);
   }
 
