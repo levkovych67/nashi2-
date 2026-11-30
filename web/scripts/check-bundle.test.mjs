@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { analyze, fontPreloadErrors, testFilesIn } from './check-bundle.mjs'
+import { adminTraces, analyze, fontPreloadErrors, testFilesIn } from './check-bundle.mjs'
 
 const KB = 1024
 const sizes = { 'a/index.js': 100 * KB, 'a/vendor.js': 50 * KB, 'a/maplibre-x.js': 300 * KB, 'a/MapPage.js': 10 * KB, 'a/Musician.js': 5 * KB }
@@ -63,4 +63,17 @@ test('font preloads must name a built font that the CSS uses, with crossorigin',
   assert.match(fontPreloadErrors(html(link('/assets/c-3.woff2')), css, exists).join(), /missing from the build/)
   assert.match(fontPreloadErrors(html(link('/assets/b-2.woff2')), css, exists).join(), /no @font-face/)
   assert.match(fontPreloadErrors(html(link('/assets/a-1.woff2', '')), css, exists).join(), /crossorigin/)
+})
+
+test('a production build has no trace of the design admin (D-111)', () => {
+  const clean = [{ name: 'assets/index-a.js', text: 'const routes=["/","/about"]' }, { name: 'index.html', text: '<div id="root">' }]
+  assert.deepEqual(adminTraces(clean), [])
+  const leaked = [
+    { name: 'assets/index-a.js', text: 'localStorage.getItem("nashi.designOverrides")' },
+    { name: 'assets/DesignAdminPage-b.js', text: 'className:"n-design-admin"' },
+  ]
+  const errors = adminTraces(leaked)
+  assert.equal(errors.length, 2)
+  assert.match(errors[0], /assets\/index-a\.js.*nashi\.designOverrides/)
+  assert.match(errors[1], /DesignAdminPage/)
 })

@@ -5,7 +5,8 @@
 //  - first-load JS of every route (start + its page chunk and what that imports) without maplibre stays under
 //    START_BUDGET_KB too, `/` included (the Ukraine geometry is fetched from /geo at runtime, not bundled);
 //  - no test files (the MSW worker, fixture audio and images) in the production build;
-//  - every font preload of index.html names a built file that the CSS uses (else it is a 404 or a second download).
+//  - every font preload of index.html names a built file that the CSS uses (else it is a 404 or a second download);
+//  - no trace of the design admin (its page, route and overrides, D-111) unless the build was made with VITE_DESIGN_ADMIN=1.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,6 +68,22 @@ export function analyze(manifest, sizeOf, { entry = 'index.html', routes = ROUTE
   return { startKb, mapKb: mapKey ? kb([mapKey]) : 0, perRoute, errors }
 }
 
+/**
+ * Strings only the design admin has (D-111): the key of its overrides in localStorage and the page's class. A production
+ * build drops the page, its route and the override code; one of these in dist means it did not.
+ */
+export const ADMIN_MARKERS = ['nashi.designOverrides', 'n-design-admin']
+
+/** `files`: [{ name, text }] of the build. One error per file that holds a marker. */
+export function adminTraces(files) {
+  const errors = []
+  for (const { name, text } of files) {
+    const found = ADMIN_MARKERS.filter((m) => text.includes(m))
+    if (found.length) errors.push(`${name}: the design admin is in the build (${found.join(', ')})`)
+  }
+  return errors
+}
+
 /** Test-only files of the mock build (vite.config.ts copies them only with VITE_API_MOCK=1 or the dev server). */
 export const TEST_FILES = ['fixtures', 'mockServiceWorker.js']
 
@@ -97,6 +114,15 @@ function main() {
   const assets = join(dist, 'assets')
   const css = readdirSync(assets).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(assets, f), 'utf8')).join('\n')
   errors.push(...fontPreloadErrors(readFileSync(join(dist, 'index.html'), 'utf8'), css, (href) => existsSync(join(dist, href))))
+  // a demo build may carry the design admin on purpose (VITE_DESIGN_ADMIN=1); a production build never
+  if (process.env.VITE_DESIGN_ADMIN !== '1') {
+    const files = [
+      'index.html',
+      ...readdirSync(assets).filter((f) => /\.(js|css)$/.test(f)).map((f) => `assets/${f}`),
+    ].map((name) => ({ name, text: readFileSync(join(dist, name), 'utf8') }))
+    errors.push(...adminTraces(files))
+    if (Object.keys(manifest).some((k) => k.includes('DesignAdmin'))) errors.push('the design admin page is in the build manifest')
+  }
   console.log(`start JS: ${startKb.toFixed(1)} KB gzip (budget ${START_BUDGET_KB})`)
   console.log(`maplibre chunk: ${mapKb.toFixed(1)} KB gzip`)
   for (const [route, r] of Object.entries(perRoute)) {

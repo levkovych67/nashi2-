@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { DESIGN_ADMIN } from '../core/design/admin'
+import { AdminDesignRoot } from '../core/design/AdminDesignRoot'
 import { DesignContext, loadDesignConfig, withDecisionOverrides } from '../core/design/config'
 import type { DecisionsFile } from '../core/design/types'
 import { AudioRoot } from '../core/audio/AudioRoot'
@@ -18,9 +20,8 @@ declare global {
 
 // Never read in a production build: the condition is false there and the lookup is dropped.
 const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_API_MOCK === '1'
-const design = loadDesignConfig(
-  withDecisionOverrides(decisions as DecisionsFile, TEST_HOOKS ? window.__nashiDecisions : undefined),
-)
+const base = withDecisionOverrides(decisions as DecisionsFile, TEST_HOOKS ? window.__nashiDecisions : undefined)
+const design = loadDesignConfig(base)
 const copy = createCopy(copyOverrides)
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -28,14 +29,23 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeRoot>
       <QueryClientProvider client={client}>
-        <DesignContext.Provider value={design}>
+        <Design>
           <CopyContext.Provider value={copy}>
             <AudioRoot>
               <LikesRoot>{children}</LikesRoot>
             </AudioRoot>
           </CopyContext.Provider>
-        </DesignContext.Provider>
+        </Design>
       </QueryClientProvider>
     </ThemeRoot>
   )
+}
+
+/**
+ * The design decisions: decisions.json (with the test hook's), and with the design admin on (D-111, D-112) this
+ * browser's live overrides on top. Off in production, where DESIGN_ADMIN is statically false and the admin code drops.
+ */
+function Design({ children }: { children: ReactNode }) {
+  if (DESIGN_ADMIN) return <AdminDesignRoot base={base}>{children}</AdminDesignRoot>
+  return <DesignContext.Provider value={design}>{children}</DesignContext.Provider>
 }

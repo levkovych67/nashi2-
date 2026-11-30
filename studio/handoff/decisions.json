@@ -42,7 +42,7 @@
     "map.pin-morph": {
       "status": "PROPOSED",
       "variant": "BUBBLE",
-      "note": "Пропозиція: BUBBLE (D-114). Варіанти можна порівняти на /design-admin у режимі розробки."
+      "note": "Пропозиція: BUBBLE (D-114). Варіанти можна порівняти в дизайн-адмінці (лише в режимі розробки)."
     },
     "map.origin-notice": {
       "status": "APPROVED",
