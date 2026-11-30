@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Theme before the first paint (D-77): light from 10:00 to 18:00 device time, dark otherwise; ?theme=light|dark
+      // overrides. The rule of src/core/theme/schedule.ts, repeated here; src/core/theme/prepaint.test.ts keeps them in step.
+      (function (root) {
+        var q = new URLSearchParams(location.search).get('theme')
+        var h = new Date().getHours()
+        var t = q === 'light' || q === 'dark' ? q : h >= 10 && h < 18 ? 'light' : 'dark'
+        root.setAttribute('data-theme', t)
+        root.style.colorScheme = t
+      })(document.documentElement)
+    </script>
     <!-- The two faces of the first screen (src/ui/theme/diia.css); Vite rewrites both to the hashed files the CSS uses. -->
     <link rel="preload" href="/src/ui/theme/fonts/e-Ukraine-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/ui/theme/fonts/e-UkraineHead-Regular.woff2" as="font" type="font/woff2" crossorigin />

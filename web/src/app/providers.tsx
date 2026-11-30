@@ -5,6 +5,7 @@ import type { DecisionsFile } from '../core/design/types'
 import { AudioRoot } from '../core/audio/AudioRoot'
 import { LikesRoot } from '../core/likes/LikesRoot'
 import { CopyContext, createCopy } from '../core/i18n/copy'
+import { ThemeRoot } from '../core/theme/ThemeRoot'
 import decisions from '../design/decisions.json'
 import copyOverrides from '../design/copy.uk.json'
 
@@ -25,14 +26,16 @@ const copy = createCopy(copyOverrides)
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }))
   return (
-    <QueryClientProvider client={client}>
-      <DesignContext.Provider value={design}>
-        <CopyContext.Provider value={copy}>
-          <AudioRoot>
-            <LikesRoot>{children}</LikesRoot>
-          </AudioRoot>
-        </CopyContext.Provider>
-      </DesignContext.Provider>
-    </QueryClientProvider>
+    <ThemeRoot>
+      <QueryClientProvider client={client}>
+        <DesignContext.Provider value={design}>
+          <CopyContext.Provider value={copy}>
+            <AudioRoot>
+              <LikesRoot>{children}</LikesRoot>
+            </AudioRoot>
+          </CopyContext.Provider>
+        </DesignContext.Provider>
+      </QueryClientProvider>
+    </ThemeRoot>
   )
 }
