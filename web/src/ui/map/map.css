@@ -230,6 +230,8 @@
   position: absolute;
   bottom: var(--n-space-6);
   left: var(--n-space-3);
+  /* clear of the zoom capsule on the right, however narrow the screen */
+  max-width: calc(100% - var(--n-size-touch-min) - 3 * var(--n-space-3));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
