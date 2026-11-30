@@ -7,7 +7,7 @@ import { DEFAULT_COPY } from '../../core/i18n/defaults.uk'
 import { BottomSheet } from '../layout/BottomSheet'
 import { OriginNotice } from './OriginNotice'
 import { PinMarker } from './PinMarker'
-import { popDelayMs } from './markers'
+import { morphDelayMs, popDelayMs } from './markers'
 import { PinStackList } from './PinStackList'
 import { RegionBubble } from './RegionBubble'
 import { AvatarRing, initials } from './variants/AvatarRing'
@@ -104,6 +104,25 @@ describe('PinMarker', () => {
     expect(button.dataset.playing).toBeUndefined()
     cleanup()
     expect(renderPin({ playing: true }).button.dataset.playing).toBe('true')
+  })
+
+  it('with a morph it flows out of its dot: the variant’s class, a dot disc over the skin, its own stagger (D-108)', () => {
+    const { button } = renderPin({ morph: 'BUBBLE' })
+    expect(button.classList.contains('n-marker--morph')).toBe(true)
+    expect(button.classList.contains('n-morph--bubble')).toBe(true)
+    expect(button.classList.contains('n-marker--pop')).toBe(false)
+    expect(button.querySelector('.n-pin-morph > .n-pin-morph__skin .n-avatar')).not.toBeNull()
+    expect(button.querySelector('.n-pin-morph > .n-pin-morph__dot')?.getAttribute('aria-hidden')).toBe('true')
+    expect(button.style.getPropertyValue('--n-pop-delay')).toBe(`${morphDelayMs('m:id-1')}ms`)
+    expect(morphDelayMs('m:id-1')).toBeLessThanOrEqual(100)
+  })
+
+  it('leaving, it is on its way back into the dot: not pressable, out of the tab order and of the tree (D-109)', () => {
+    const { button } = renderPin({ morph: 'BUBBLE', leaving: true })
+    expect(button.classList.contains('n-marker--leave')).toBe(true)
+    expect(button.dataset.leaving).toBe('true')
+    expect(button.tabIndex).toBe(-1)
+    expect(button.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('shows the photo only once it has loaded; the initials are there before (D-94)', () => {

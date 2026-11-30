@@ -113,14 +113,25 @@ describe('buildIndexes', () => {
     expect(idx.expansionZoom(at17[0])).toBeGreaterThan(17)
   })
 
-  it('DOTS_PIN: no markers at the dots level, the pins and their clusters from the place threshold (D-91, D-104)', () => {
+  it('DOTS_PIN: no markers at the dots level; from the place threshold every pin on its own, never a cluster (D-91, D-105)', () => {
     const idx = build({ mode: 'DOTS_PIN' })
     expect(idx.level(6)).toBe('DOTS')
     expect(idx.items(WORLD, 6)).toEqual([])
     expect(idx.items(WORLD, 9.99)).toEqual([])
-    const atPin = idx.items(WORLD, 12)
-    expect(atPin.map((i) => i.kind).sort()).toEqual(['pin', 'pin', 'pinCluster'])
+    for (const zoom of [10, 12, 17]) {
+      const atPin = idx.items(WORLD, zoom)
+      // a and b share their coordinates: still two pins
+      expect(atPin.map((i) => i.kind === 'pin' && i.pin.id).sort()).toEqual(['a', 'b', 'c', 'd'])
+    }
+    expect(idx.items([29, 45, 32, 48], 12).map((i) => i.kind === 'pin' && i.pin.id)).toEqual(['d'])
     expect(idx.total).toBe(4)
+  })
+
+  it('DOTS_PIN: a pin is the same item object at every zoom and viewport, so its marker does not re-render', () => {
+    const idx = build({ mode: 'DOTS_PIN' })
+    const first = idx.items(WORLD, 12).find((i) => i.kind === 'pin' && i.pin.id === 'd')
+    const again = idx.items([29, 45, 32, 48], 15).find((i) => i.kind === 'pin' && i.pin.id === 'd')
+    expect(again).toBe(first)
   })
 
   it('expansionZoom for non-cluster items', () => {

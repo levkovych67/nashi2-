@@ -108,7 +108,10 @@ export function buildIndexes(input: {
     map: (p) => ({ count: p.count }),
     reduce: sumCount,
   })
-  pinIndex.load(filtered.map((pin) => pointFeature(pin.lon, pin.lat, { pin, count: 1 })))
+  // DOTS_PIN never clusters pins (D-105): its pins are items of their own, one object each for every viewport
+  const dots = mode === 'DOTS_PIN'
+  const pinItems: Extract<MapItem, { kind: 'pin' }>[] = dots ? filtered.map((pin) => ({ kind: 'pin', pin })) : []
+  if (!dots) pinIndex.load(filtered.map((pin) => pointFeature(pin.lon, pin.lat, { pin, count: 1 })))
 
   const level = (zoom: number) => levelForZoom(zoom, thresholds, mode)
 
@@ -122,6 +125,10 @@ export function buildIndexes(input: {
       if (lvl === 'REGION') {
         const [w, s, e, n] = bbox
         return regionItems.filter((r) => r.lon >= w && r.lon <= e && r.lat >= s && r.lat <= n)
+      }
+      if (dots) {
+        const [w, s, e, n] = bbox
+        return pinItems.filter(({ pin }) => pin.lon >= w && pin.lon <= e && pin.lat >= s && pin.lat <= n)
       }
       const z = Math.floor(zoom)
       if (lvl === 'PLACE') {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useDesign } from '../core/design/config'
 import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
@@ -32,8 +33,13 @@ export default function MapPage() {
     <div className="n-map-screen">
       <div className="n-map-body">
         {Filters && map.regionOptions && <Filters slot="panel" {...filterProps} />}
-        {/* data-dots: how many dots the map draws (the filtered pins), for tests; there is no count on screen (D-95) */}
-        <div className="n-map-stage" data-dots={map.dots ? map.dotPins.length : undefined}>
+        {/* data-dots: how many dots the map draws (the filtered pins), for tests; there is no count on screen (D-95).
+            --n-dot-scale: the dot over the pin face at this zoom, where the pins' morph starts and ends (D-108). */}
+        <div
+          className="n-map-stage"
+          data-dots={map.dots ? map.dotPins.length : undefined}
+          style={map.dots && map.dotScale !== null ? ({ '--n-dot-scale': map.dotScale.toFixed(4) } as CSSProperties) : undefined}
+        >
           <MapView
             ref={map.mapRef}
             level={map.level}
@@ -44,9 +50,7 @@ export default function MapPage() {
             onDotsClick={handlers.onDots}
           >
             <MapOverlays fillOpacity={map.fillOpacity} beforeId={map.dots ? DOTS_LAYER_ID : undefined} />
-            {map.dots && map.placeMaxZoom !== undefined && map.dotPins.length > 0 && (
-              <PinDots pins={map.dotPins} placeMaxZoom={map.placeMaxZoom} />
-            )}
+            {map.dots && map.dotPins.length > 0 && <PinDots pins={map.dotPins} />}
             <MapMarkers
               items={map.items}
               names={map.names}
@@ -54,6 +58,7 @@ export default function MapPage() {
               numeralRegions={map.numeralRegions}
               playingId={map.playingId}
               selectedId={map.previewId}
+              morph={map.dots ? 'BUBBLE' : null}
               handlers={handlers}
             />
           </MapView>

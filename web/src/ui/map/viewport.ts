@@ -1,7 +1,7 @@
 import type { Map as MaplibreMap } from 'maplibre-gl'
 import type { BBox } from '../../core/map/aggregation'
 import { UKRAINE_BBOX, type CameraMove, type Insets } from '../../core/map/camera'
-import { latOfY, lonOfX, mercatorX, mercatorY, TILE_SIZE } from './mercator'
+import { latOfY, lonOfX, mercatorX, mercatorY, TILE_SIZE } from '../../core/map/mercator'
 
 export const MIN_ZOOM = 5
 export const MAX_ZOOM = 17

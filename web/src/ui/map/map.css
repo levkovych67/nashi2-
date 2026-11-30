@@ -101,6 +101,153 @@
   }
 }
 
+/* DOTS_PIN: a pin flows out of its own WebGL dot and back (D-108, D-109). Its first frame is the dot to the pixel: the
+   visual scaled to the dot's fill (--n-dot-scale, set on the map stage for the current zoom), a disc of the dot's
+   colour over the face with the dot's 1 px ring outside it (1 / scale before scaling), the avatar not yet visible.
+   Only transform and opacity animate; the keyframes of each map.pin-morph variant follow. */
+.n-pin-morph {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.n-pin-morph__skin {
+  display: grid;
+  place-items: center;
+}
+
+.n-pin-morph__dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--n-size-pin-md);
+  height: var(--n-size-pin-md);
+  margin: calc(var(--n-size-pin-md) / -2) 0 0 calc(var(--n-size-pin-md) / -2);
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-accent);
+  box-shadow: 0 0 0 calc(1px / var(--n-dot-scale, 1)) var(--n-color-surface);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* on its way back into the dot: not pressable, the dot under it takes over when it unmounts */
+.n-marker--leave {
+  pointer-events: none;
+}
+
+/* map.pin-morph = BUBBLE (D-114): the dot swells to ~1.6× (140 ms, ease-out), bubbles open to 1.08× of the pin while
+   its disc dissolves and the avatar shows (300 ms, springy), settles (100 ms). Back: shrinks into the dot (240 ms). */
+.n-morph--bubble .n-pin-morph {
+  animation: n-bubble-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--bubble .n-pin-morph__dot {
+  animation: n-bubble-dot-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--bubble .n-pin-morph__skin {
+  animation: n-bubble-skin-in 540ms linear var(--n-pop-delay, 0ms) backwards;
+}
+
+.n-morph--bubble.n-marker--leave .n-pin-morph {
+  animation: n-bubble-out 240ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards;
+}
+
+.n-morph--bubble.n-marker--leave .n-pin-morph__dot {
+  animation: n-morph-dot-back 240ms linear forwards;
+}
+
+.n-morph--bubble.n-marker--leave .n-pin-morph__skin {
+  animation: n-morph-skin-away 240ms linear forwards;
+}
+
+@keyframes n-bubble-in {
+  0% {
+    transform: scale(var(--n-dot-scale, 0.2));
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  26% {
+    transform: scale(calc(var(--n-dot-scale, 0.2) * 1.6));
+    animation-timing-function: cubic-bezier(0.3, 1.35, 0.6, 1);
+  }
+
+  81% {
+    transform: scale(1.08);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes n-bubble-dot-in {
+  0%,
+  26% {
+    opacity: 1;
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes n-bubble-skin-in {
+  0%,
+  30% {
+    opacity: 0;
+  }
+
+  72%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes n-bubble-out {
+  from {
+    transform: scale(1);
+  }
+
+  to {
+    transform: scale(var(--n-dot-scale, 0.2));
+  }
+}
+
+/* the way back, shared by the variants: the disc returns, the avatar fades, both done before the pin unmounts */
+@keyframes n-morph-dot-back {
+  0% {
+    opacity: 0;
+  }
+
+  55%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes n-morph-skin-away {
+  0% {
+    opacity: 1;
+  }
+
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* reduced motion: dot and pin simply swap (the markers also unmount at once, MapMarkers) */
+@media (prefers-reduced-motion: reduce) {
+  .n-marker--morph .n-pin-morph,
+  .n-marker--morph .n-pin-morph__dot,
+  .n-marker--morph .n-pin-morph__skin {
+    animation: none;
+  }
+}
+
 .n-map-label {
   position: absolute;
   top: calc(100% + 2px);

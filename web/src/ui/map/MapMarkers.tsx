@@ -2,6 +2,7 @@ import { memo, useMemo, type ComponentType } from 'react'
 import type { components } from '../../api/types.gen'
 import { useDesign } from '../../core/design/config'
 import type { MapItem } from '../../core/map/aggregation'
+import { MORPH_LEAVE_MS, type PinMorph } from '../../core/map/pinMorph'
 import { resolveVariant } from '../variants'
 import { ClusterBubble, type ClusterItem } from './ClusterBubble'
 import { MapMarker } from './MapMarker'
@@ -10,8 +11,10 @@ import type { PinInput } from './pinInput'
 import { PinMarker } from './PinMarker'
 import { PlaceBubble, type PlaceItem } from './PlaceBubble'
 import { RegionBubble, type RegionItem } from './RegionBubble'
+import { usePresence } from './usePresence'
 import type { PinSkinProps } from './variants/AvatarRing'
 import type { BubbleSkinProps } from './variants/BubbleCount'
+import { prefersReducedMotion } from './viewport'
 
 type MapPin = components['schemas']['MapPin']
 
@@ -33,15 +36,19 @@ interface Skins {
 
 /**
  * The map's markers. Each one is memoized on its own props (the item object, its name and its pin's
- * playing/selected flags), so an audio or preview change re-renders only the pins it concerns.
+ * playing/selected flags), so an audio or preview change re-renders only the pins it concerns. With `morph` (DOTS_PIN)
+ * a pin that leaves the list stays a moment longer, `leaving`, to flow back into its dot (D-109); with reduced motion
+ * it goes at once.
  */
-export function MapMarkers({ items, names, placeName, numeralRegions, playingId, selectedId, handlers }: {
+export function MapMarkers({ items, names, placeName, numeralRegions, playingId, selectedId, morph = null, handlers }: {
   items: MapItem[]
   names: ReadonlyMap<string, string>
   placeName: ReadonlyMap<string, string>
   numeralRegions: boolean
   playingId: string | null
   selectedId: string | null
+  /** map.pin-morph while the pins flow out of their dots (DOTS_PIN); null: they pop up and simply go */
+  morph?: PinMorph | null
   handlers: MarkerHandlers
 }) {
   const design = useDesign()
@@ -53,13 +60,15 @@ export function MapMarkers({ items, names, placeName, numeralRegions, playingId,
     }),
     [design],
   )
-  return items.map((item) => {
-    const key = itemKey(item)
+  const shown = usePresence(items, itemKey, morph && !prefersReducedMotion() ? MORPH_LEAVE_MS : 0)
+  return shown.map(({ key, item, leaving }) => {
     const pinId = item.kind === 'pin' ? item.pin.id : null
     return (
       <ItemMarker
         key={key}
         item={item}
+        leaving={leaving}
+        morph={morph}
         name={names.get(key) ?? ''}
         placeName={item.kind === 'pin' ? (placeName.get(item.pin.placeId) ?? '') : ''}
         playing={pinId !== null && pinId === playingId}
@@ -72,8 +81,10 @@ export function MapMarkers({ items, names, placeName, numeralRegions, playingId,
   })
 }
 
-const ItemMarker = memo(function ItemMarker({ item, name, placeName, playing, selected, numeralRegions, skins, handlers }: {
+const ItemMarker = memo(function ItemMarker({ item, leaving, morph, name, placeName, playing, selected, numeralRegions, skins, handlers }: {
   item: MapItem
+  leaving: boolean
+  morph: PinMorph | null
   name: string
   placeName: string
   playing: boolean
@@ -97,6 +108,8 @@ const ItemMarker = memo(function ItemMarker({ item, name, placeName, playing, se
           selected={selected}
           skin={skins.pin}
           badge={skins.badge}
+          morph={morph}
+          leaving={leaving}
           onActivate={handlers.onPin}
           onHoverStart={handlers.onHoverStart}
           onHoverEnd={handlers.onHoverEnd}

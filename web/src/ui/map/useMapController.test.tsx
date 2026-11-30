@@ -435,14 +435,55 @@ describe('useMapController', () => {
       expect(result.current.dotPins.every((p) => p.region === 'LVIV')).toBe(true)
     })
 
-    it('from the place threshold on, the pins and their clusters as markers', async () => {
+    it('from the place threshold on: single pins only, those with room; never a cluster or a number (D-105, D-106)', async () => {
       const { result } = setup(dots)
       await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
       act(() => result.current.handlers.onViewport(LVIV_PINS))
       expect(result.current.level).toBe('PIN')
-      expect(result.current.items.length).toBeGreaterThan(0)
-      expect(result.current.items.every((i) => i.kind === 'pin' || i.kind === 'pinCluster')).toBe(true)
+      const pins = result.current.items
+      expect(pins.length).toBeGreaterThan(0)
+      expect(pins.every((i) => i.kind === 'pin')).toBe(true)
+      // the rest of Lviv stays dots: fewer avatars than pins in view
+      const inView = result.current.dotPins.filter((p) => p.lon >= 23.9 && p.lon <= 24.2 && p.lat >= 49.7 && p.lat <= 49.95)
+      expect(pins.length).toBeLessThan(inView.length)
       expect(result.current.showBack).toBe(true)
+      // closer, more of them have room
+      act(() => result.current.handlers.onViewport({ ...LVIV_PINS, zoom: 12.5 }))
+      expect(result.current.items.length).toBeGreaterThan(pins.length)
+    })
+
+    it('the selected pin is an avatar whatever is around it, and so is the playing one', async () => {
+      const { result } = setup(dots)
+      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
+      act(() => result.current.handlers.onViewport(LVIV_PINS))
+      const lviv = result.current.dotPins.filter((p) => p.lon >= 23.9 && p.lon <= 24.2 && p.lat >= 49.7 && p.lat <= 49.95)
+      const shown = new Set(result.current.items.map((i) => (i.kind === 'pin' ? i.pin.id : '')))
+      const hidden = lviv.find((p) => !shown.has(p.id))!
+      act(() => result.current.handlers.onPin(hidden, 'mouse'))
+      await waitFor(() => expect(result.current.items.some((i) => i.kind === 'pin' && i.pin.id === hidden.id)).toBe(true))
+      expect(result.current.items[0]).toMatchObject({ kind: 'pin', pin: { id: hidden.id } })
+    })
+
+    it('the dot scale for the morph follows the zoom (D-108)', async () => {
+      const { result } = setup(dots)
+      act(() => result.current.handlers.onViewport(LVIV_PINS))
+      const at = result.current.dotScale!
+      act(() => result.current.handlers.onViewport({ ...LVIV_PINS, zoom: 15 }))
+      expect(result.current.dotScale!).toBeGreaterThan(at)
+      expect(result.current.dotScale!).toBeLessThan(1)
+    })
+
+    it('a tap on a dot past the threshold brings it two zooms closer, up to the map’s top zoom (D-106)', async () => {
+      const { result } = setup(dots)
+      const easeTo = vi.fn()
+      ;(result.current.mapRef as { current: unknown }).current = { easeTo }
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => result.current.handlers.onViewport({ ...LVIV_PINS, zoom: 12 }))
+      act(() => result.current.handlers.onDots([24.03, 49.84]))
+      expect(easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [24.03, 49.84], zoom: 14 }))
+      act(() => result.current.handlers.onViewport({ ...LVIV_PINS, zoom: 16.2 }))
+      act(() => result.current.handlers.onDots([24.03, 49.84]))
+      expect(easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 17 }))
     })
 
     it('a tap on the dots eases to the tap at half a zoom past the place threshold', async () => {

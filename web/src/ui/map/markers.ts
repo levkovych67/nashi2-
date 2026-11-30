@@ -1,6 +1,7 @@
 import type { components } from '../../api/types.gen'
 import type { MapItem } from '../../core/map/aggregation'
-import { pixelDistance, TILE_SIZE } from './mercator'
+import { fnv1a } from '../../core/map/hash'
+import { pixelDistance, TILE_SIZE } from '../../core/map/mercator'
 import type { PointIndex } from './pointIndex'
 import { MAX_ZOOM } from './viewport'
 
@@ -21,11 +22,11 @@ export function capMarkers(items: MapItem[], max = MAX_DOM_MARKERS): { items: Ma
 export const POP_DELAY_MAX_MS = 180
 
 /** Delay of a marker's pop-up animation, 0…180 ms, from its key (FNV-1a): the same every time the marker appears. */
-export function popDelayMs(key: string): number {
-  let h = 0x811c9dc5
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193)
-  return (h >>> 0) % (POP_DELAY_MAX_MS + 1)
-}
+export const popDelayMs = (key: string): number => fnv1a(key) % (POP_DELAY_MAX_MS + 1)
+
+/** The dots of a city flow into pins together but not in lockstep: 0…100 ms each, from its key (D-108). */
+export const MORPH_STAGGER_MAX_MS = 100
+export const morphDelayMs = (key: string): number => fnv1a(key) % (MORPH_STAGGER_MAX_MS + 1)
 
 export function itemKey(item: MapItem): string {
   switch (item.kind) {

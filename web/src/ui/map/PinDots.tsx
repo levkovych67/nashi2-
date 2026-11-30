@@ -1,26 +1,20 @@
-import type { ExpressionSpecification } from 'maplibre-gl'
 import { memo, useMemo } from 'react'
 import { Layer, Source } from 'react-map-gl/maplibre'
 import type { components } from '../../api/types.gen'
+import { DOT_RING_PX, dotRadiusExpression } from '../../core/map/dots'
 import { useOverlayColors } from './MapOverlays'
 
 type MapPin = components['schemas']['MapPin']
 
 export const DOTS_LAYER_ID = 'nashi-pin-dots'
-/** The dots fade out over this much zoom before the place threshold, where the pins pop up instead (D-92, D-94). */
-const FADE_ZOOM = 0.6
-/** Radius by zoom: small on the overview of Ukraine, a little larger just before a city opens into pins. */
-const OVERVIEW_ZOOM = 5
-const OVERVIEW_RADIUS = 2.5
-const CITY_RADIUS = 4
 
 /**
- * map.aggregation = DOTS_PIN, level DOTS: every filtered pin as a dot of one MapLibre circle layer (WebGL, no DOM: 1 800
- * markers would slow phones down). The accent colour of the theme with a 1 px ring of the surface colour, both read from
- * the --n-* tokens again on a theme switch. Hidden from the place threshold on (`maxzoom`), so they never stand under
- * the pins or catch a tap there.
+ * map.aggregation = DOTS_PIN: every filtered pin as a dot of one MapLibre circle layer (WebGL, no DOM: 1 800 markers
+ * would slow phones down), at every zoom (D-107): where a pin has room it is an avatar on top that covers its dot, the
+ * rest stay dots. The accent colour of the theme with a 1 px ring of the surface colour, both read from the --n-*
+ * tokens again on a theme switch; the radius grows gently with the zoom (core/map/dots, the same in the morph).
  */
-export const PinDots = memo(function PinDots({ pins, placeMaxZoom }: { pins: MapPin[]; placeMaxZoom: number }) {
+export const PinDots = memo(function PinDots({ pins }: { pins: MapPin[] }) {
   const colors = useOverlayColors()
   const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
@@ -29,23 +23,18 @@ export const PinDots = memo(function PinDots({ pins, placeMaxZoom }: { pins: Map
     }),
     [pins],
   )
-  const paint = useMemo(() => {
-    const opacity: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], placeMaxZoom - FADE_ZOOM, 1, placeMaxZoom, 0]
-    const radius: ExpressionSpecification = [
-      'interpolate', ['linear'], ['zoom'], OVERVIEW_ZOOM, OVERVIEW_RADIUS, placeMaxZoom - FADE_ZOOM, CITY_RADIUS,
-    ]
-    return {
+  const paint = useMemo(
+    () => ({
       'circle-color': colors.dot,
-      'circle-radius': radius,
+      'circle-radius': dotRadiusExpression(),
       'circle-stroke-color': colors.dotRing,
-      'circle-stroke-width': 1,
-      'circle-opacity': opacity,
-      'circle-stroke-opacity': opacity,
-    }
-  }, [colors, placeMaxZoom])
+      'circle-stroke-width': DOT_RING_PX,
+    }),
+    [colors],
+  )
   return (
     <Source id="nashi-pins" type="geojson" data={data}>
-      <Layer id={DOTS_LAYER_ID} type="circle" maxzoom={placeMaxZoom} paint={paint} />
+      <Layer id={DOTS_LAYER_ID} type="circle" paint={paint} />
     </Source>
   )
 })

@@ -10,7 +10,9 @@ import { activeFilterCount, applyFilters } from '../../core/filters/filterState'
 import { useCopy } from '../../core/i18n/copy'
 import { loadErrorKey } from '../../core/i18n/loadError'
 import type { AggregationMode, BBox, MapItem } from '../../core/map/aggregation'
+import { expandBBox, placeAvatars } from '../../core/map/avatars'
 import { clusterCamera, placeCamera, regionsCamera, ukraineCamera, type CameraMove } from '../../core/map/camera'
+import { dotScale } from '../../core/map/dots'
 import { readMapMemory, saveMapMemory } from '../../core/map/mapMemory'
 import { useMapModel } from '../../core/map/useMapModel'
 import { useRadio } from '../../core/radio/useRadio'
@@ -20,9 +22,10 @@ import { regionFillOpacity } from './fill'
 import type { MarkerHandlers } from './MapMarkers'
 import type { Viewport } from './MapView'
 import { capMarkers, clusterNames, isUnsplittableStack, itemKey, MAX_DOM_MARKERS, stackPins } from './markers'
+import { readPinMetrics } from './pinMetrics'
 import { createPointIndex } from './pointIndex'
 import { readMuted, writeMuted } from './soundPref'
-import { moveCamera, prefersReducedMotion } from './viewport'
+import { MAX_ZOOM, moveCamera, prefersReducedMotion } from './viewport'
 
 type MapPin = components['schemas']['MapPin']
 type RegionStat = components['schemas']['RegionStat']
@@ -46,7 +49,10 @@ export interface MapHandlers extends MarkerHandlers {
   /** Writes the region filter (?region=) and moves the camera to the chosen regions, or back to all of Ukraine. */
   applyRegions(codes: string[]): void
   toggleSound(): void
-  /** A tap on the dots (DOTS_PIN): eases to it, half a zoom past the place threshold, where its pins pop up (D-93). */
+  /**
+   * A tap on the dots (DOTS_PIN) eases toward it at any zoom (D-93, D-106): two zooms closer, at least half a zoom past
+   * the place threshold, where its pins have room to flow out of their dots.
+   */
   onDots(lngLat: [lon: number, lat: number]): void
   /** Loads the map data that failed to load again. */
   retryLoad(): void
@@ -56,7 +62,11 @@ export interface MapHandlers extends MarkerHandlers {
 const PIN_ZOOM = 16
 /** A tap on the dots lands this far past the place threshold: the pins are out, the city still fits (D-93). */
 const DOTS_ZOOM_STEP = 0.5
+/** From there on, a tap on a dot brings it this many zooms closer (D-106). */
+const DOTS_ZOOM_IN = 2
 const DOTS_EASE_MS = 800
+/** Pins this far past the edge of the screen are placed too: a small pan does not make the edge flicker (D-106). */
+const AVATAR_MARGIN_PX = 64
 /** 📍 of the random music: close, outside the clusters (the pins of a place are at least 150 m apart, D-100). */
 const RADIO_PIN_ZOOM = 15
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -120,13 +130,32 @@ export function useMapController() {
   })
   const radioPin = radio.state.status === 'closed' ? null : radio.state.pin
 
+  const [pinMetrics] = useState(readPinMetrics)
+  const dots = mode === 'DOTS_PIN'
+  const previewId = mousePreview ?? tapPreview
+  // the pin of a playing fragment, else the musician of the random music (the same ring, D-100)
+  const playingId = audio.status === 'playing' ? audio.musicianId : (radioPin?.id ?? null)
+
   const level = indexes && viewport ? indexes.level(viewport.zoom) : null
-  const { items, capped } = useMemo(
-    () => (indexes && viewport ? capMarkers(indexes.items(viewport.bbox, viewport.zoom)) : NO_MARKERS),
-    [indexes, viewport],
-  )
+  const { items, capped } = useMemo(() => {
+    if (!indexes || !viewport) return NO_MARKERS
+    if (!dots) return capMarkers(indexes.items(viewport.bbox, viewport.zoom))
+    // DOTS_PIN (D-105, D-106): the pins that have room are avatars, the rest stay dots; no clusters, no numbers. Only
+    // when the camera has come to rest (the viewport report), never during a gesture.
+    const { bbox, zoom } = viewport
+    const candidates = indexes.items(expandBBox(bbox, AVATAR_MARGIN_PX, zoom), zoom)
+    if (candidates.length === 0) return NO_MARKERS
+    const byId = new Map(candidates.flatMap((i) => (i.kind === 'pin' ? [[i.pin.id, i] as const] : [])))
+    const avatars = placeAvatars([...byId.values()].map((i) => i.pin), bbox, zoom, {
+      footprintPx: pinMetrics.footprint,
+      marginPx: AVATAR_MARGIN_PX,
+      always: [previewId, playingId],
+      max: MAX_DOM_MARKERS,
+    })
+    return { items: avatars.map((p) => byId.get(p.id)!), capped: avatars.length >= MAX_DOM_MARKERS }
+  }, [indexes, viewport, dots, pinMetrics, previewId, playingId])
   useEffect(() => {
-    if (capped && import.meta.env.DEV) console.warn(`[map] over ${MAX_DOM_MARKERS} markers in view: showing clusters only`)
+    if (capped && import.meta.env.DEV) console.warn(`[map] over ${MAX_DOM_MARKERS} markers in view: showing ${dots ? 'the first avatars' : 'clusters only'}`)
   }, [capped])
 
   const placeName = useMemo(() => new Map(places?.map((p) => [p.placeId, p.name])), [places])
@@ -151,10 +180,7 @@ export function useMapController() {
     return regionFillOpacity(counts, filters.region ?? [], choropleth)
   }, [choropleth, indexes, filters.region])
 
-  const previewId = mousePreview ?? tapPreview
   const previewPin = previewId ? pinById.get(previewId) : undefined
-  // the pin of a playing fragment, else the musician of the random music (the same ring, D-100)
-  const playingId = audio.status === 'playing' ? audio.musicianId : (radioPin?.id ?? null)
 
   // while the random music plays, the fragments keep quiet (they would play over it), as when muted
   const radioOn = radio.state.status !== 'closed'
@@ -266,9 +292,10 @@ export function useMapController() {
       },
       onDots(center) {
         closeSheets()
-        const zoom = now().placeMaxZoom
-        if (zoom === undefined) return
-        mapRef.current?.easeTo({ center, zoom: zoom + DOTS_ZOOM_STEP, duration: prefersReducedMotion() ? 0 : DOTS_EASE_MS, essential: true })
+        const { placeMaxZoom: threshold, viewport: view } = now()
+        if (threshold === undefined) return
+        const zoom = Math.min(MAX_ZOOM, Math.max((view?.zoom ?? 0) + DOTS_ZOOM_IN, threshold + DOTS_ZOOM_STEP))
+        mapRef.current?.easeTo({ center, zoom, duration: prefersReducedMotion() ? 0 : DOTS_EASE_MS, essential: true })
       },
       retryLoad: () => now().retry(),
     }
@@ -337,8 +364,10 @@ export function useMapController() {
     names,
     placeName,
     numeralRegions: mode === 'CHOROPLETH_PLACE_PIN',
-    /** map.aggregation = DOTS_PIN: the filtered pins are dots below the place threshold (PinDots). */
-    dots: mode === 'DOTS_PIN',
+    /** map.aggregation = DOTS_PIN: every filtered pin is a dot (PinDots); those with room are avatars on top (D-106). */
+    dots,
+    /** --n-dot-scale at the current zoom: where the dot → pin morph starts and the pin → dot morph ends (D-108). */
+    dotScale: viewport ? dotScale(viewport.zoom, pinMetrics.face) : null,
     /** The pins the dots stand for: those matching the filters (empty until the pins have loaded). */
     dotPins: visiblePins,
     placeMaxZoom,
