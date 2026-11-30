@@ -226,6 +226,34 @@ describe('MusicianPage', () => {
     expect(screen.getByTestId('text-source').textContent).toContain('CC BY-SA 4.0')
   })
 
+  it('without any works shows the «Роботи не знайдено» notice instead of the music and materials cards', async () => {
+    serve(NO_IMAGES) // no fragment, no materials, no channel, no video or music links
+    renderPage(NO_IMAGES.slug)
+    const notice = await screen.findByTestId('musician-no-works')
+    expect(within(notice).getByRole('heading', { name: t('musician.noWorks.title') })).toBeTruthy()
+    expect(notice.textContent).toContain(t('musician.noWorks.text'))
+    expect(within(notice).getByRole('link', { name: t('musician.noWorks.cta') }).getAttribute('href')).toBe('/suggest')
+    expect(notice.classList.contains('n-card--accent')).toBe(true)
+    expect(screen.queryByTestId('musician-materials')).toBeNull()
+    expect(screen.queryByTestId('musician-music')).toBeNull()
+    expect(screen.queryByText(t('musician.noAudio'))).toBeNull()
+  })
+
+  it('any single work keeps the music and materials cards and no notice', async () => {
+    const bare: Musician = { ...NO_IMAGES, hasAudio: false, youtubeChannelUrl: null, links: [], materials: { clips: [], works: [], videos: [], music: [] } }
+    for (const m of [
+      { ...bare, hasAudio: true },
+      { ...bare, materials: { ...bare.materials, works: [{ title: 'Земля', type: 'ALBUM' as const }] } },
+      { ...bare, youtubeChannelUrl: 'https://www.youtube.com/@example' },
+    ]) {
+      serve(m)
+      const { unmount } = renderPage(m.slug)
+      expect(await screen.findByTestId('musician-materials')).toBeTruthy()
+      expect(screen.queryByTestId('musician-no-works')).toBeNull()
+      unmount()
+    }
+  })
+
   it('opens external links in a new tab and drops unsafe urls', async () => {
     serve({
       ...FULL,

@@ -1,4 +1,5 @@
 import type { components } from '../../api/types.gen'
+import { hasWorks } from '../../core/musician/view'
 import { BiographySection } from './BiographySection'
 import { ImageGallery } from './ImageGallery'
 import { LikeButton } from './LikeButton'
@@ -6,6 +7,7 @@ import { LinksSection } from './LinksSection'
 import { MaterialsSection } from './MaterialsSection'
 import { MusicSection } from './MusicSection'
 import { MusicianHeader } from './MusicianHeader'
+import { NoWorksNotice } from './NoWorksNotice'
 import { OriginSection } from './OriginSection'
 import { ProductsSection } from './ProductsSection'
 import { ProjectsSection } from './ProjectsSection'
@@ -23,7 +25,8 @@ export interface MusicianProfileProps {
 /**
  * The whole profile of a musician, shared by the page /m/:slug and the profile window on the map. The name and the
  * biography open it, the portrait stands beside them (below the name on a phone). Every block after them is a
- * document card: two columns of cards on a desktop, one on a phone.
+ * document card: two columns of cards on a desktop, one on a phone. Without anything to listen to or watch, the
+ * «Роботи не знайдено» notice takes the place of the music and materials cards.
  */
 export function MusicianProfile({ musician, headingId, onShowOnMap }: MusicianProfileProps) {
   const text = musician.description ?? musician.summary
@@ -50,8 +53,14 @@ export function MusicianProfile({ musician, headingId, onShowOnMap }: MusicianPr
       </div>
       <div className="n-musician__columns">
         {musician.origin && <OriginSection origin={musician.origin} />}
-        <MusicSection music={musician.materials.music} />
-        <MaterialsSection musician={musician} />
+        {hasWorks(musician) ? (
+          <>
+            <MusicSection music={musician.materials.music} />
+            <MaterialsSection musician={musician} />
+          </>
+        ) : (
+          <NoWorksNotice />
+        )}
         <ProjectsSection projects={musician.projects} />
         <ProductsSection products={musician.products} />
       </div>

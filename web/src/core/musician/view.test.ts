@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '../../api/types.gen'
 import { createCopy } from '../i18n/copy'
-import { groupLinks, isSafeHttpUrl, lifeDatesLabel, originLabel, youtubeEmbedUrl } from './view'
+import { groupLinks, hasWorks, isSafeHttpUrl, lifeDatesLabel, originLabel, youtubeEmbedUrl } from './view'
 
 type Origin = components['schemas']['Origin']
 type Link = components['schemas']['Link']
+type Musician = components['schemas']['MusicianDetails']
 
 const t = createCopy({})
 const origin = (over: Partial<Origin> = {}): Origin => ({
@@ -72,5 +73,36 @@ describe('youtubeEmbedUrl', () => {
   })
   it('escapes the id so it cannot change the url', () => {
     expect(youtubeEmbedUrl('a/../b?x=1')).toBe('https://www.youtube-nocookie.com/embed/a%2F..%2Fb%3Fx%3D1')
+  })
+})
+
+describe('hasWorks', () => {
+  type Sources = Pick<Musician, 'hasAudio' | 'materials' | 'youtubeChannelUrl' | 'links'>
+  const none: Sources = { hasAudio: false, materials: { clips: [], works: [], videos: [], music: [] }, youtubeChannelUrl: null, links: [] }
+  const withMaterials = (over: Partial<Musician['materials']>): Sources => ({ ...none, materials: { ...none.materials, ...over } })
+
+  it('is false with nothing to listen to or watch, also with only reference and social links', () => {
+    expect(hasWorks(none)).toBe(false)
+    expect(hasWorks({ ...none, youtubeChannelUrl: undefined })).toBe(false)
+    expect(hasWorks({ ...none, links: [link('REFERENCE', 'https://uk.wikipedia.org/wiki/X', 'WIKIPEDIA'), link('SOCIAL', 'https://instagram.com/x', 'INSTAGRAM')] })).toBe(false)
+  })
+
+  it('each source alone is enough', () => {
+    const sources: Record<string, Sources> = {
+      fragment: { ...none, hasAudio: true },
+      clip: withMaterials({ clips: [{ clipId: 'c1', title: 'Кліп', source: 'UPLOAD', durationSec: 15 }] }),
+      work: withMaterials({ works: [{ title: 'Земля', type: 'ALBUM' }] }),
+      video: withMaterials({ videos: [{ youtubeId: 'dQw4w9WgXcQ', title: 'Відео' }] }),
+      music: withMaterials({ music: [{ provider: 'SPOTIFY', kind: 'ARTIST', externalId: 'abc', title: null, url: 'https://open.spotify.com/artist/abc' }] }),
+      channel: { ...none, youtubeChannelUrl: 'https://www.youtube.com/@okeanelzy' },
+      videoLink: { ...none, links: [link('VIDEO', 'https://www.youtube.com/watch?v=x', 'YOUTUBE')] },
+      musicLink: { ...none, links: [link('MUSIC', 'https://open.spotify.com/artist/abc', 'SPOTIFY')] },
+    }
+    for (const [name, m] of Object.entries(sources)) expect(hasWorks(m), name).toBe(true)
+  })
+
+  it('unsafe channel and link addresses do not count', () => {
+    expect(hasWorks({ ...none, youtubeChannelUrl: 'javascript:alert(1)' })).toBe(false)
+    expect(hasWorks({ ...none, links: [link('VIDEO', 'data:text/html,x', 'YOUTUBE'), link('MUSIC', ' https://open.spotify.com/x', 'SPOTIFY')] })).toBe(false)
   })
 })

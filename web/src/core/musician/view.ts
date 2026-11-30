@@ -1,6 +1,7 @@
 import type { components } from '../../api/types.gen'
 import { createCopy, type CopyFn } from '../i18n/copy'
 
+type Musician = components['schemas']['MusicianDetails']
 type Origin = components['schemas']['Origin']
 type LifeDates = components['schemas']['LifeDates']
 type Link = components['schemas']['Link']
@@ -46,6 +47,19 @@ export function groupLinks(links: Link[]): Record<LinkGroup, Link[]> {
   const out: Record<LinkGroup, Link[]> = { MUSIC: [], VIDEO: [], REFERENCE: [], SOCIAL: [] }
   for (const l of links) if (GROUPS.includes(l.group)) out[l.group].push(l)
   return out
+}
+
+/**
+ * Something of the musician's own to listen to or watch: a fragment, clips, works, videos, music players, a YouTube
+ * channel, or a video or music platform link (unsafe addresses do not count). Without any, the profile shows the
+ * «Роботи не знайдено» notice in place of the music and materials blocks (D-84).
+ */
+export function hasWorks(m: Pick<Musician, 'hasAudio' | 'materials' | 'youtubeChannelUrl' | 'links'>): boolean {
+  const { clips, works, videos, music } = m.materials
+  if (m.hasAudio || clips.length > 0 || works.length > 0 || videos.length > 0 || music.length > 0) return true
+  if (isSafeHttpUrl(m.youtubeChannelUrl)) return true
+  const { VIDEO, MUSIC } = groupLinks(m.links)
+  return [...VIDEO, ...MUSIC].some((l) => isSafeHttpUrl(l.url))
 }
 
 /** Privacy-friendly embed address; nothing loads from it until the user asks for the video. */
