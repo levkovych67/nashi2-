@@ -2,18 +2,27 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { useRegionPlaceDefaults, bubble, mapEl, openFilters, openLvivPins, settled, text } from './helpers/map'
 
 // Visual baselines of the key screens on phone and desktop. MSW fixtures and the blank map style keep them deterministic.
-// Remote photos are answered locally with a flat SVG, animations are frozen, and the likes count is masked.
+// Remote photos (Wikimedia, a band's own site) are answered locally with a flat SVG, animations are frozen, and the
+// likes count is masked. The theme follows the device clock (light 10:00–18:00, D-77), so the clock is fixed: midday
+// for the light baselines, evening for the dark ones at the end.
 
 const SHOT = { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide', timeout: 40_000 } as const
 const PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><rect width="500" height="500" fill="#4a5568"/><circle cx="250" cy="200" r="90" fill="#718096"/><rect x="110" y="320" width="280" height="180" rx="90" fill="#718096"/></svg>'
 const SUMMARY = 'Львівський гурт, що пише авторські композиції та грає на великих сценах.'
 const photo = (name: string) => new URL(`./files/${name}`, import.meta.url).pathname
+const MIDDAY = new Date('2026-11-30T12:00:00+02:00')
+const EVENING = new Date('2026-11-30T21:00:00+02:00')
 
-test.use({ contextOptions: { reducedMotion: 'reduce' } })
+test.use({ contextOptions: { reducedMotion: 'reduce' }, timezoneId: 'Europe/Kyiv' })
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
   test.setTimeout(120_000) // screenshots wait for stillness; slow machines need room
-  await page.route(/thumb\.wikimedia\.org|upload\.wikimedia\.org/, (route) =>
+  // Date only: the timers keep running, so the map, MSW and the debounces behave as usual
+  await page.clock.setFixedTime(MIDDAY)
+  // Every remote request is a photo here (the map style is blank, the rest is local). It goes through the MSW service
+  // worker, which page.route never sees, so the route sits on the context.
+  const local = new URL(baseURL!).hostname
+  await page.context().route((url) => url.hostname !== local, (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: PHOTO }),
   )
 })
@@ -45,6 +54,7 @@ async function shot(page: Page, name: string, mask: Locator[] = []) {
 
 test('map: region level (approved: choropleth key, near-me prompt)', async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
   await expect(page.getByTestId('choropleth-legend')).toBeVisible()
   await expect(page.getByTestId('near-me-hint')).toBeVisible()
@@ -86,7 +96,9 @@ test('map: pin level', async ({ page }) => {
 test('musician preview', async ({ page }) => {
   await page.goto('/?musician=okean-elzy')
   await expect(page.getByTestId('musician-preview')).toBeVisible({ timeout: 15_000 })
-  await shot(page, 'preview.png')
+  // the card first shows the pin, then the details (place, likes): shoot it complete
+  await expect(page.getByTestId('musician-preview').getByTestId('likes-count')).toBeVisible()
+  await shot(page, 'preview.png', likes(page))
 })
 
 test('musician page top', async ({ page }) => {
@@ -143,7 +155,8 @@ test('empty state: preview without a fragment', async ({ page }) => {
   await page.goto('/?musician=okean-elzy')
   const card = page.getByTestId('musician-preview')
   await expect(card.getByText(text('musician.noAudio'))).toBeVisible({ timeout: 15_000 })
-  await shot(page, 'empty-no-fragment-preview.png')
+  await expect(card.getByTestId('likes-count')).toBeVisible()
+  await shot(page, 'empty-no-fragment-preview.png', likes(page))
 })
 
 test('empty state: nothing found in the region filter', async ({ page, isMobile }) => {
@@ -152,4 +165,36 @@ test('empty state: nothing found in the region filter', async ({ page, isMobile 
   await page.getByRole('searchbox').fill('яяяя')
   await expect(page.getByText(text('list.empty'))).toBeVisible()
   await shot(page, 'empty-nothing-found.png')
+})
+
+test.describe('dark theme (evening)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(EVENING)
+  })
+
+  test('map: region level', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
+    const first = bubble(page, 'Львівська область')
+    await expect(first).toBeVisible()
+    await settled(first)
+    await shot(page, 'dark-map-region.png')
+  })
+
+  test('musician page top', async ({ page }) => {
+    await page.goto('/m/okean-elzy')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByTestId('likes-count')).toBeVisible()
+    await page.locator('.n-musician').evaluate((el) => (el.scrollTop = 0))
+    await shot(page, 'dark-musician-page.png', likes(page))
+  })
+
+  test('suggestion form: step 1 with an error', async ({ page }) => {
+    await page.goto('/suggest')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.getByRole('button', { name: text('submit.next') }).click()
+    await expect(page.getByRole('alert').first()).toBeVisible()
+    await shot(page, 'dark-suggest-step1-error.png')
+  })
 })
