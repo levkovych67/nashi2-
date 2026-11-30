@@ -22,7 +22,7 @@
       {
         "value": "DNIPROPETROVSK",
         "label": "Дніпропетровська область",
-        "count": 147
+        "count": 148
       },
       {
         "value": "DONETSK",
@@ -47,7 +47,7 @@
       {
         "value": "IVANO_FRANKIVSK",
         "label": "Івано-Франківська область",
-        "count": 165
+        "count": 166
       },
       {
         "value": "KYIV",
@@ -67,7 +67,7 @@
       {
         "value": "LVIV",
         "label": "Львівська область",
-        "count": 484
+        "count": 485
       },
       {
         "value": "MYKOLAIV",
@@ -77,12 +77,12 @@
       {
         "value": "ODESA",
         "label": "Одеська область",
-        "count": 191
+        "count": 192
       },
       {
         "value": "POLTAVA",
         "label": "Полтавська область",
-        "count": 156
+        "count": 157
       },
       {
         "value": "RIVNE",
@@ -102,7 +102,7 @@
       {
         "value": "KHARKIV",
         "label": "Харківська область",
-        "count": 265
+        "count": 266
       },
       {
         "value": "KHERSON",
@@ -122,7 +122,7 @@
       {
         "value": "CHERNIVTSI",
         "label": "Чернівецька область",
-        "count": 115
+        "count": 116
       },
       {
         "value": "CHERNIHIV",
@@ -132,12 +132,59 @@
       {
         "value": "KYIV_CITY",
         "label": "Київ",
-        "count": 603
+        "count": 605
       },
       {
         "value": "SEVASTOPOL_CITY",
         "label": "Севастополь",
         "count": 11
+      }
+    ]
+  },
+  {
+    "key": "discipline",
+    "label": "Тип митця",
+    "type": "MULTI_SELECT",
+    "options": [
+      {
+        "value": "MUSIC",
+        "label": "Музика",
+        "count": 3661
+      },
+      {
+        "value": "PAINTING",
+        "label": "Живопис і графіка",
+        "count": 3
+      },
+      {
+        "value": "SCULPTURE",
+        "label": "Скульптура",
+        "count": 1
+      },
+      {
+        "value": "ARCHITECTURE_DESIGN",
+        "label": "Архітектура й дизайн",
+        "count": 1
+      },
+      {
+        "value": "ACTING",
+        "label": "Акторство",
+        "count": 2
+      },
+      {
+        "value": "DIRECTING",
+        "label": "Режисура",
+        "count": 1
+      },
+      {
+        "value": "LITERATURE",
+        "label": "Література",
+        "count": 2
+      },
+      {
+        "value": "DIGITAL_MEDIA",
+        "label": "Цифрові медіа",
+        "count": 1
       }
     ]
   }

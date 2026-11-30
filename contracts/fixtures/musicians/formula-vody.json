@@ -3,6 +3,10 @@
   "slug": "formula-vody",
   "name": "Формула води",
   "kind": "BAND",
+  "disciplines": [
+    "MUSIC"
+  ],
+  "gender": null,
   "tagline": "український синті-поп гурт",
   "summary": "Формула води — український синті-поп гурт.",
   "description": "Формула води — український синті-поп гурт.",

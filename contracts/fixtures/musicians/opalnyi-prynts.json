@@ -3,6 +3,10 @@
   "slug": "opalnyi-prynts",
   "name": "Опальний Принц",
   "kind": "BAND",
+  "disciplines": [
+    "MUSIC"
+  ],
+  "gender": null,
   "tagline": "український музичний гурт з міста Львова",
   "summary": "Опальний Принц (Opalni Prinz) — український музичний гурт з міста Львова.",
   "description": "Опальний Принц (Opalni Prinz) — український музичний гурт з міста Львова.",

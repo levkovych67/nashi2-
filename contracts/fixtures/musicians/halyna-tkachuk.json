@@ -1,0 +1,46 @@
+{
+  "id": "a52f1d5f3ce656f94752ce66",
+  "slug": "halyna-tkachuk",
+  "name": "Галина Ткачук",
+  "kind": "PERSON",
+  "disciplines": [
+    "PAINTING"
+  ],
+  "gender": "FEMALE",
+  "tagline": "українська художниця (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Галина Ткачук — українська художниця; її роботи не збереглися в мережі.",
+  "description": "Вигаданий профіль для студії «Наші». Галина Ткачук — українська художниця; її роботи не збереглися в мережі.",
+  "textSource": null,
+  "images": [],
+  "origin": {
+    "placeId": "Q156747",
+    "placeName": "Полтава",
+    "region": "POLTAVA",
+    "regionName": "Полтавська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 49.59351533895197,
+    "lon": 34.56903798433825
+  },
+  "dates": {
+    "birth": "1911",
+    "death": "1983",
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 7035,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

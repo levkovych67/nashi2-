@@ -1,0 +1,148 @@
+[
+  {
+    "qid": "discipline-demo-1",
+    "name": "Оксана Вербицька",
+    "disciplines": ["PAINTING"],
+    "gender": "FEMALE",
+    "placeId": "Q36036",
+    "dates": {"birth": "1931-04-12", "death": "2004-10-03"},
+    "tagline": "українська художниця (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Оксана Вербицька — українська художниця, авторка ліричних пейзажів Карпат і натюрмортів з калиною, учасниця львівських виставок 1960–1980-х.",
+    "genres": ["пейзаж", "натюрморт"],
+    "portrait": 1,
+    "works": [
+      {"title": "Яблуневий сад", "year": 1962, "type": "PAINTING", "image": 1},
+      {"title": "Портрет матері", "year": 1968, "type": "PAINTING", "image": 2},
+      {"title": "Карпатський ранок", "year": 1975, "type": "PAINTING", "image": 3},
+      {"title": "Натюрморт з калиною", "year": 1981, "type": "PAINTING", "image": 4},
+      {"title": "Персональна виставка у Львові", "year": 1989, "type": "EXHIBITION"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-2",
+    "name": "Тарас Гайовий",
+    "disciplines": ["LITERATURE", "PAINTING"],
+    "gender": "MALE",
+    "placeId": "Q1899",
+    "dates": {"birth": "1904", "death": "1979"},
+    "tagline": "український поет і художник (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Тарас Гайовий — український поет і художник: збірки поезій про степ, проза про повернення додому й графічні автопортрети.",
+    "genres": [],
+    "portrait": 2,
+    "works": [
+      {"title": "Степові листи", "year": 1931, "type": "POETRY"},
+      {"title": "Дорога додому", "year": 1956, "type": "BOOK"},
+      {"title": "Автопортрет", "year": 1950, "type": "PAINTING", "image": 5}
+    ]
+  },
+  {
+    "qid": "discipline-demo-3",
+    "name": "Ярина Ковальська",
+    "disciplines": ["SCULPTURE"],
+    "gender": "FEMALE",
+    "placeId": "Q156726",
+    "dates": {"birth": "1940", "death": null},
+    "tagline": "українська скульпторка (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Ярина Ковальська — українська скульпторка, авторка камерної пластики в дереві й бронзі.",
+    "genres": [],
+    "portrait": null,
+    "works": [
+      {"title": "Мати", "year": 1971, "type": "SCULPTURE", "image": 6},
+      {"title": "Птах", "year": 1984, "type": "SCULPTURE"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-4",
+    "name": "Андрій Литвиненко",
+    "disciplines": ["ARCHITECTURE_DESIGN"],
+    "gender": "MALE",
+    "placeId": "Q42308",
+    "dates": {"birth": "1928", "death": "2001"},
+    "tagline": "український архітектор (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Андрій Литвиненко — український архітектор харківського модернізму: будинки культури, бібліотеки, житлові квартали.",
+    "genres": ["модернізм"],
+    "portrait": 3,
+    "works": [
+      {"title": "Будинок культури", "year": 1962, "type": "BUILDING", "image": 7},
+      {"title": "Обласна бібліотека", "year": 1970, "type": "BUILDING"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-5",
+    "name": "Ірина Савчинська",
+    "disciplines": ["ACTING"],
+    "gender": "FEMALE",
+    "placeId": "Q1874",
+    "dates": {"birth": "1938", "death": null},
+    "tagline": "українська акторка театру й кіно (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Ірина Савчинська — українська акторка одеського театру й кіно.",
+    "genres": [],
+    "portrait": 4,
+    "works": [
+      {"title": "Лісова пісня", "year": 1961, "type": "ROLE"},
+      {"title": "Наталка Полтавка", "year": 1978, "type": "ROLE"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-6",
+    "name": "Богдан Олійник",
+    "disciplines": ["DIRECTING", "ACTING"],
+    "gender": "MALE",
+    "placeId": "Q1899",
+    "dates": {"birth": "1933", "death": "1996"},
+    "tagline": "український кінорежисер і актор (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Богдан Олійник — український кінорежисер і актор, автор поетичних фільмів 1970-х.",
+    "genres": ["поетичне кіно"],
+    "portrait": null,
+    "works": [
+      {"title": "Тіні", "year": 1965, "type": "ROLE"},
+      {"title": "Білий птах", "year": 1971, "type": "FILM"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-7",
+    "name": "Леся Романишин",
+    "disciplines": ["LITERATURE"],
+    "gender": "FEMALE",
+    "placeId": "Q157725",
+    "dates": {"birth": "1952", "death": null},
+    "tagline": "українська письменниця й драматургиня (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Леся Романишин — українська письменниця, поетка й драматургиня з Буковини.",
+    "genres": [],
+    "portrait": null,
+    "works": [
+      {"title": "Сад над Прутом", "year": 1979, "type": "BOOK"},
+      {"title": "Вітражі", "year": 1988, "type": "POETRY"},
+      {"title": "Голоси", "year": 1992, "type": "PLAY"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-8",
+    "name": "Максим Дорош",
+    "disciplines": ["DIGITAL_MEDIA"],
+    "gender": "MALE",
+    "placeId": "Q48256",
+    "dates": {"birth": "1990", "death": null},
+    "tagline": "український медіамитець (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Максим Дорош — український медіамитець: відеоінсталяції й генеративна графіка.",
+    "genres": [],
+    "portrait": 5,
+    "works": [
+      {"title": "Ріка даних", "year": 2019, "type": "MEDIA_WORK", "image": 8},
+      {"title": "Шум міста", "year": 2021, "type": "MEDIA_WORK"}
+    ]
+  },
+  {
+    "qid": "discipline-demo-9",
+    "name": "Галина Ткачук",
+    "disciplines": ["PAINTING"],
+    "gender": "FEMALE",
+    "placeId": "Q156747",
+    "dates": {"birth": "1911", "death": "1983"},
+    "tagline": "українська художниця (вигаданий профіль)",
+    "summary": "Вигаданий профіль для студії «Наші». Галина Ткачук — українська художниця; її роботи не збереглися в мережі.",
+    "genres": [],
+    "portrait": null,
+    "works": []
+  }
+]

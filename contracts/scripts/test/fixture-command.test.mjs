@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REGIONS } from '../lib/regions.mjs';
+import { demoImages } from '../lib/disciplines-demo.mjs';
 const sample = fileURLToPath(new URL('./sample-dry-run.json', import.meta.url));
 const script = fileURLToPath(new URL('../build-fixtures.mjs', import.meta.url));
 
@@ -26,7 +27,13 @@ test('CLI emits complete linked fixtures and reproducible regenerated data', asy
     const {url} = await read('fragments/' + pin.id + '.json');
     assert.equal((await readFile(join(out,url.slice('/fixtures/'.length)))).length,661544);
   }
-  assert.equal((await readdir(join(out,'img'))).length,3);
+  // the three submission covers, and the portraits and work pictures of the disciplines demo
+  const {portraits,works} = demoImages(JSON.parse(await readFile(new URL('../../fixtures/disciplines-demo.json',import.meta.url),'utf8')));
+  assert.equal((await readdir(join(out,'img'))).length,3 + portraits.length + works.length);
+  const dots = await read('map-dots.json');
+  assert.equal(dots.version,pins.version);
+  assert.equal(dots.lat.length,pins.pins.length);
+  assert.equal((await read('map-details.json')).ids.length,pins.pins.length);
   await writeFile(meta,'[]');
   assert.throws(build);
   assert.deepEqual(await read('map-pins.json'),pins);

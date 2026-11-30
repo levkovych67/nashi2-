@@ -1,0 +1,79 @@
+{
+  "id": "770dcf1aa90c04914c83f2cb",
+  "slug": "andrii-lytvynenko",
+  "name": "Андрій Литвиненко",
+  "kind": "PERSON",
+  "disciplines": [
+    "ARCHITECTURE_DESIGN"
+  ],
+  "gender": "MALE",
+  "tagline": "український архітектор (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Андрій Литвиненко — український архітектор харківського модернізму: будинки культури, бібліотеки, житлові квартали.",
+  "description": "Вигаданий профіль для студії «Наші». Андрій Литвиненко — український архітектор харківського модернізму: будинки культури, бібліотеки, житлові квартали.",
+  "textSource": null,
+  "images": [
+    {
+      "url": "/fixtures/img/portrait-3.svg",
+      "thumbUrl": "/fixtures/img/portrait-3.svg",
+      "alt": "Андрій Литвиненко",
+      "credit": null
+    }
+  ],
+  "origin": {
+    "placeId": "Q42308",
+    "placeName": "Харків",
+    "region": "KHARKIV",
+    "regionName": "Харківська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 50.001004982654685,
+    "lon": 36.228776160580416
+  },
+  "dates": {
+    "birth": "1928",
+    "death": "2001",
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [
+    "модернізм"
+  ],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Будинок культури",
+        "year": 1962,
+        "type": "BUILDING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-7.svg",
+          "thumbUrl": "/fixtures/img/work-7.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-7.svg"
+          }
+        }
+      },
+      {
+        "title": "Обласна бібліотека",
+        "year": 1970,
+        "type": "BUILDING",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 9519,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

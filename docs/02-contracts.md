@@ -55,7 +55,9 @@
 | `LinkPlatform` | `SPOTIFY`, `APPLE_MUSIC`, `DEEZER`, `YOUTUBE_MUSIC`, `SOUNDCLOUD`, `BANDCAMP`, `YOUTUBE`, `WIKIPEDIA`, `WEBSITE`, `INSTAGRAM`, `FACEBOOK`, `TIKTOK`, `TELEGRAM`, `X`, `OTHER` |
 | `LinkGroup` | `MUSIC` (Spotify, Apple Music, Deezer, YouTube Music, SoundCloud, Bandcamp), `VIDEO` (YouTube), `REFERENCE` (Wikipedia, Website), `SOCIAL` (решта) |
 | `PlaceType` | `CITY`, `TOWN` (селище, смт), `VILLAGE`, `OTHER` |
-| `WorkType` | `ALBUM`, `SINGLE`, `SONG`, `COMPOSITION`, `OTHER` |
+| `WorkType` | `ALBUM`, `SINGLE`, `SONG`, `COMPOSITION`, `OTHER`, `PAINTING`, `SCULPTURE`, `BUILDING`, `BOOK`, `POETRY`, `PLAY`, `FILM`, `ROLE`, `EXHIBITION`, `MEDIA_WORK` (D-140) |
+| `Discipline` | `MUSIC`, `PAINTING` (живопис і графіка), `SCULPTURE`, `ARCHITECTURE_DESIGN`, `ACTING`, `DIRECTING`, `LITERATURE`, `DIGITAL_MEDIA` (D-136); порядок — частина контракту: `MapDots.disciplines` називає дисципліну її індексом |
+| `Gender` | `FEMALE`, `MALE` (Вікідані P21; щоб назвати вид митця — «художниця», «поет») |
 | `MusicProvider` | `SPOTIFY`, `APPLE_MUSIC`, `DEEZER`, `SOUNDCLOUD`, `BANDCAMP` |
 | `MusicEmbedKind` | `ARTIST`, `ALBUM`, `TRACK`, `PLAYLIST` |
 | `ProductKind` | `RELEASE`, `BOOK`, `MERCH`, `TICKETS`, `OTHER` |
@@ -64,9 +66,12 @@
 Назви регіонів (`name` у відповідях): «Автономна Республіка Крим», «Вінницька область», …, «Київ», «Севастополь»
 (для областей — «<прикметник> область», як у V1 `Region.uaName`).
 
-### 2.1 `GET /api/v2/map/pins` — усі опубліковані музиканти з пінами
+Історична назва: шляхи `/musicians…` і схеми `Musician…` лишаються, хоча в них усі митці всіх дисциплін (D-139).
 
-Компактно, бо завантажується на телефоні одразу (≈3,7 тис. записів ≈ 90 КБ gzip).
+### 2.1 `GET /api/v2/map/pins` — усі опубліковані митці з пінами
+
+Повна читабельна форма пінів. Сайт її не завантажує (D-147): при 15–20 тис. пінів це ≈ 1 МБ gzip, тож карта бере
+`/map/dots` (2.1a) при старті й `/map/details` (2.1b) слідом.
 
 ```json
 {
@@ -83,15 +88,56 @@
       "placeId": "Q36036",
       "thumbUrl": "https://cdn.nashi.example/artists/6650…/thumb.jpg",
       "hasAudio": true,
-      "hasTrack": true
+      "hasTrack": true,
+      "disciplines": ["MUSIC"]
     }
   ]
 }
 ```
 - `thumbUrl` може бути відсутнім (тоді UI показує ініціал). `version` = `ETag` без лапок.
+- `disciplines` — дисципліни митця, перша — основна (D-137): за нею позначка на піні (D-146) і фільтр (D-145).
 - `hasTrack` — у музичних вбудовуваннях профілю є валідний трек Deezer (`DEEZER` `TRACK`): з таких пінів
   випадкова музика карти обирає митця (D-98).
-- Музиканти без піна (місце не в Україні) сюди не входять.
+- Митці без піна (місце не в Україні) сюди не входять.
+
+### 2.1a `GET /api/v2/map/dots` — цяточки стовпчиками, при старті карти (D-147)
+
+```json
+{
+  "version": "7f3a9c1e",
+  "places": ["Q36036", "Q1899"],
+  "regions": ["LVIV", "KYIV_CITY"],
+  "counts": [1, 2],
+  "lat": [498412, 6089, -12],
+  "lon": [240297, 64937, 37],
+  "disciplines": ["0", "1", "6"],
+  "flags": [7, 0, 0]
+}
+```
+- Піни групами за населеним пунктом (за `placeId`, далі за `id`): група g — `counts[g]` пінів із `places[g]` і
+  `regions[g]`. Масиви `lat`, `lon`, `disciplines`, `flags` — по елементу на пін.
+- Координати — цілі градуси × 10⁴, кожна — різниця з попереднім піном (першого — з 0).
+- `disciplines[i]` — символ на дисципліну, індекс у переліку `Discipline` (0 — `MUSIC`), основна перша.
+- `flags[i]` — біти: 1 — гурт, 2 — `hasAudio`, 4 — `hasTrack`.
+- Бюджет: ≤ 300 КБ gzip при 20 тис. пінів разом з `/map/places`, `/map/regions`, `/filters` (тест бюджету на бекенді).
+
+### 2.1b `GET /api/v2/map/details` — деталі пінів стовпчиками, слідом за цяточками (D-147)
+
+```json
+{
+  "version": "7f3a9c1e",
+  "thumbBase": "https://cdn.nashi.example/",
+  "ids": ["6650f0c2a1b2c3d4e5f60718", "6650f0c2a1b2c3d4e5f60720", "6650f0c2a1b2c3d4e5f60721"],
+  "slugs": ["okean-elzy", "oleksandr-murashko", "leonid-kyselov"],
+  "names": ["Океан Ельзи", "Олександр Мурашко", "Леонід Кисельов"],
+  "thumbs": ["artists/{id}/0-thumb_a96.jpg", "https://upload.wikimedia.org/…/96px-Murashko.jpg", ""]
+}
+```
+- Ті самі піни, що в `/map/dots` тієї ж `version`, у тому самому порядку: індекс i тут — пін i там. Різні `version` —
+  клієнт перезапитує обидва.
+- `thumbs[i]`: порожній — фото немає; що починається з `https://`, `http://` або `/` — адреса як є; інакше — шлях від
+  `thumbBase`, у якому `{id}` означає `ids[i]`.
+- Обидва ендпойнти — `ETag` / `If-None-Match`, як решта `/map/*`.
 
 ### 2.2 `GET /api/v2/map/regions` — 27 регіонів з кількостями
 
@@ -102,7 +148,7 @@
 ```
 Завжди 27 елементів, `count` може бути 0. `center` — візуальний центр (polylabel) полігону.
 
-### 2.3 `GET /api/v2/map/places` — населені пункти, з яких є хоча б один музикант
+### 2.3 `GET /api/v2/map/places` — населені пункти, з яких є хоча б один митець
 
 ```json
 [
@@ -119,16 +165,24 @@
     "label": "Область",
     "type": "MULTI_SELECT",
     "options": [{ "value": "LVIV", "label": "Львівська область", "count": 487 }]
+  },
+  {
+    "key": "discipline",
+    "label": "Тип митця",
+    "type": "MULTI_SELECT",
+    "options": [{ "value": "MUSIC", "label": "Музика", "count": 1814 }, { "value": "PAINTING", "label": "Живопис і графіка", "count": 0 }]
   }
 ]
 ```
-`type`: `MULTI_SELECT` | `SINGLE_SELECT` | `RANGE` | `BOOLEAN`. У фазі 1 — лише `region`. Нові критерії (тип,
-жанр, період, «є фрагмент») додаються як нові елементи масиву; UI фільтрів рендерить їх за `type`, без переробки.
+`type`: `MULTI_SELECT` | `SINGLE_SELECT` | `RANGE` | `BOOLEAN`. Критерії: `region` (27 областей) і `discipline` (усі
+вісім `Discipline`, D-145; митець з кількома дисциплінами рахується в кожній). Нові критерії (жанр, період,
+«є фрагмент») додаються як нові елементи масиву; UI фільтрів рендерить їх за `type`, без переробки.
 Значення фільтра в URL продукту: `?<key>=<v1>,<v2>`.
 
 ### 2.5 `GET /api/v2/musicians` — список
 
-Параметри: `region` (повторюваний: `region=LVIV&region=KYIV_CITY`), `q` (пошук за ім'ям, ≥ 2 символи, без
+Параметри: `region` (повторюваний: `region=LVIV&region=KYIV_CITY`), `discipline` (повторюваний, D-145: митці, у яких
+є хоча б одна з дисциплін), `q` (пошук за ім'ям, ≥ 2 символи, без
 урахування регістру, апострофів і наголосів), `sort` = `NAME` (за замовчуванням) | `LIKES` | `RECENT`,
 `page` (з 0), `size` (1..100, за замовчуванням 20).
 
@@ -136,7 +190,7 @@
 {
   "items": [
     { "id": "…", "slug": "okean-elzy", "name": "Океан Ельзи", "kind": "BAND", "thumbUrl": "…",
-      "placeName": "Львів", "region": "LVIV", "likesCount": 1234, "hasAudio": true }
+      "placeName": "Львів", "region": "LVIV", "likesCount": 1234, "hasAudio": true, "disciplines": ["MUSIC"] }
   ],
   "page": 0, "size": 20, "totalItems": 487, "totalPages": 25
 }
@@ -144,7 +198,7 @@
 
 `placeName` і `region` = `null`, якщо місце походження поза Україною.
 
-### 2.6 `GET /api/v2/musicians/{slug}` — сторінка музиканта
+### 2.6 `GET /api/v2/musicians/{slug}` — сторінка митця
 
 404 (`NOT_FOUND`), якщо не опублікований.
 
@@ -154,6 +208,8 @@
   "slug": "solomiia-krushelnytska",
   "name": "Соломія Крушельницька",
   "kind": "PERSON",
+  "disciplines": ["MUSIC"],
+  "gender": "FEMALE",
   "tagline": "українська оперна співачка",
   "summary": "Соломія Амвросіївна Крушельницька — українська оперна співачка (сопрано), педагогиня.",
   "description": "… повний вступ статті, до 2000 символів …",
@@ -198,6 +254,10 @@
 - `credit.author` / `credit.license` можуть бути `null`, якщо Wikimedia Commons їх не вказує (поля є завжди).
 - `origin` = `null`, якщо музикант не на карті (місце поза Україною) — сторінка все одно відкривається.
 - `origin.lat/lon` — координати **піна** (те, що на карті). `images` може бути порожнім.
+- `disciplines` — дисципліни, перша основна (D-137); `gender` — `FEMALE` | `MALE` | `null` (невідомо): з них профіль
+  називає вид митця («Художниця», «Поет», «Актор і режисер», D-139).
+- `materials.works[]` — `{title, year?, type, url?, image?}`; роботи з Вікіданих за дисципліною (D-140), до 20.
+  `image` — `{url, thumbUrl?, credit}` зображення твору з Commons за посиланням (не зберігаємо) або `null`.
 - `videos` може бути порожнім (у фазі 1 заповнюється лише якщо налаштовано ключ YouTube Data API).
 - Поля збагачення (D-70…D-75): `biography` (`{paragraphs, sources[{title,url}], license, aiModel, updatedAt}` або `null`,
   якщо профіль не збагачено), `projects` (`{name, role?, years?, url?, musicianSlug?}`), `products`
@@ -310,7 +370,7 @@
 
 | Операція | Опис |
 |---|---|
-| `GET …/artists?page=0&size=500` | Сторінка митців для збагачення `{items, page, size, total}`; `size` 1…1000 (інакше `400 VALIDATION_FAILED`). Елемент: `id`, `slug`, `name`, `kind`, `status`, `source`, `wikidataId`, `wikiTitle`, `dates`, `placeName`, `links`, `youtubeChannelUrl` і `enrichment` (`{contentHash, updatedAt}` або `null`) |
+| `GET …/artists?page=0&size=500` | Сторінка митців для збагачення `{items, page, size, total}`; `size` 1…1000 (інакше `400 VALIDATION_FAILED`). Елемент: `id`, `slug`, `name`, `kind`, `disciplines` (перша основна; за ними скрейпер обирає джерела, D-141), `status`, `source`, `wikidataId`, `wikiTitle`, `dates`, `placeName`, `links`, `youtubeChannelUrl` і `enrichment` (`{contentHash, updatedAt}` або `null`) |
 | `PUT …/artists/{id}` | Тіло `EnrichmentInput`: `contentHash`, `aiModel`, `biography{paragraphs,sources,license}`, `images[{url,thumbUrl,alt,credit,store}]`, `works`, `videos`, `music`, `projects`, `products`, `links[{platform,url}]`. Замінює збагачення цілком. `200 EnrichmentResult` `{artistId, slug, storedImages, linkedImages, skippedImages[{url,reason}], updatedAt}` |
 | `DELETE …/artists/{id}` | `204`; прибирає збагачення і збережені фото збагачення. Поля Вікіпедії не чіпає |
 
@@ -322,6 +382,20 @@
   результат — JPEG до 1600 px і мініатюра 400 px, ключі `artists/{id}/e-<16 hex>.jpg`. Фото, що не збереглося, — у
   `skippedImages` із причиною (`SkipReason`). `PUT` із багатьма фото триває хвилини, тож клієнту потрібен довгий таймаут,
   а host nginx — `proxy_read_timeout` для `/api/v2/admin/` (див. `infra/DEPLOY.md`).
+
+### 2.14 Адмін-API імпорту з Вікіпедії (`/api/v2/admin/wiki-import`, D-150)
+
+Той самий bearer-токен і правила, що в 2.13. Запуск імпорту нових митців для дисциплін — для запусків на проді з
+терміналу (у групі модерації те саме робить `/wiki_import <дисципліна>`).
+
+| Операція | Опис |
+|---|---|
+| `POST …/wiki-import` | Тіло `{ "disciplines": ["PAINTING"] }` (1…8 різних `Discipline`). `202 {started, disciplines}`; `started: false` — імпорт уже йде, новий не запущено. Невідома дисципліна чи порожній список — `400` |
+| `GET …/wiki-import` | `200 {running, lastRun}`; `lastRun` — `{status: RUNNING\|OK\|FAILED, startedAt, finishedAt, summary, report}` або `null`. `summary` — той самий рядок, що йде в групу модерації; `report` — з `jobs_runs` |
+
+Імпорт для дисципліни знаходить людей з професією з її дерева (корені й виключення — `OccupationCategories`) за тими
+самими правилами, що й музикантів (D-138). Митець, який уже є (за `wikidataId`), отримує дисципліну дописаною в кінець
+`disciplines` (D-137), а не дубль.
 
 ---
 
@@ -335,7 +409,8 @@
 | `_id` | ObjectId | |
 | `slug` | string | унікальний; транслітерація імені (КМУ 2010), при конфлікті `-2`, `-3`… |
 | `name`, `nameNormalized` | string | нормалізація: нижній регістр, без апострофів `'’ʼ`, лапок, наголосів, зайвих пробілів |
-| `disciplines` | string[] | фаза 1: `["MUSIC"]` |
+| `disciplines` | string[] | `Discipline`, перша — основна; імпорт дописує нові в кінець (D-137) |
+| `gender` | `FEMALE` \| `MALE`? | з Вікіданих (P21); `null` — невідомо |
 | `kind` | `MusicianKind` | |
 | `status` | `PUBLISHED` \| `HIDDEN` | |
 | `source` | `WIKIPEDIA` \| `SUBMISSION` \| `V1_MIGRATION` | |
@@ -349,7 +424,7 @@
 | `genres` | string[] | українською |
 | `links` | `{platform, url}[]` | |
 | `youtubeChannelUrl` | string? | |
-| `works` | `{title, year?, type, url?}[]` | |
+| `works` | `{title, year?, type, url?, image?}[]` | `image` — `{url, thumbUrl?, credit}` з Commons (D-140) |
 | `videos` | `{youtubeId, title}[]` | |
 | `audio` | `{clipId, source, externalId?, key?, url?, title, durationSec, attribution, externalUrl?}[]` | |
 | `audioCheckedAt` | Instant? | коли востаннє шукали аудіо |
@@ -513,6 +588,9 @@ contracts/
   openapi.yaml                 OpenAPI 3.1 за розділом 2          — створює технічна команда (план T, задача 1)
   fixtures/
     map-pins.json              MapPinsResponse                     — створює дизайн-команда (план S, задача 2)
+    map-dots.json              MapDots з map-pins.json (D-147)     — build-fixtures.mjs, lib/map-data.mjs
+    map-details.json           MapDetails з map-pins.json (D-147)
+    disciplines-demo.json      вигадані митці інших дисциплін (D-136): художниця, поет і художник, скульпторка…
     map-regions.json           RegionStat[] (27)
     map-places.json            PlaceStat[]
     filters.json               FilterDefinition[]
@@ -521,6 +599,9 @@ contracts/
     fragments/<id>.json        Fragment для кожного з hasAudio = true
     places-search.json         PlaceSuggestion[] (≈ 2000 найбільших пунктів — для моку автодоповнення)
     audio/clip-01.wav … 06     синтетичні звуки 15 с, 22 050 Гц моно (жодних авторських прав)
+    img/portrait-N.svg, work-N.svg  абстрактні портрети й зображення робіт вигаданих митців
+  test-vectors/
+    map-data.json              піни і їхні /map/dots, /map/details — спільна перевірка кодера бекенду й декодера сайту
   geo/
     regions.geojson            27 полігонів, properties: { code, name }, спрощено до ≤ 400 КБ
     ukraine-outline.geojson    зовнішній контур України з Кримом

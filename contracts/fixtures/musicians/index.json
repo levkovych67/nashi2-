@@ -8,7 +8,10 @@
       "hasAudio": true,
       "placeName": "Полтава",
       "region": "POLTAVA",
-      "likesCount": 4906
+      "likesCount": 4906,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "3d981e58a395ef61b9245e90",
@@ -18,7 +21,10 @@
       "hasAudio": true,
       "placeName": "Київ",
       "region": "KYIV_CITY",
-      "likesCount": 4272
+      "likesCount": 4272,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "0d9b7c6c78f2e3b8f0f60ac2",
@@ -29,7 +35,10 @@
       "hasAudio": false,
       "placeName": "Харків",
       "region": "KHARKIV",
-      "likesCount": 7684
+      "likesCount": 7684,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "96f07d3081fcf23ef931c3de",
@@ -39,7 +48,10 @@
       "hasAudio": false,
       "placeName": "Львів",
       "region": "LVIV",
-      "likesCount": 6309
+      "likesCount": 6309,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "3cbc2859d549e7a5604feb01",
@@ -49,7 +61,10 @@
       "hasAudio": false,
       "placeName": "Київ",
       "region": "KYIV_CITY",
-      "likesCount": 4740
+      "likesCount": 4740,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "bca5f37ef16633aad59deca0",
@@ -59,7 +74,10 @@
       "hasAudio": false,
       "placeName": "Феодосія",
       "region": "CRIMEA",
-      "likesCount": 683
+      "likesCount": 683,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "ca0b247be392343ace02fb4c",
@@ -70,7 +88,10 @@
       "hasAudio": false,
       "placeName": "Старокостянтинів",
       "region": "KHMELNYTSKYI",
-      "likesCount": 8671
+      "likesCount": 8671,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "f5a034ebd7d09cfba148f585",
@@ -80,7 +101,10 @@
       "hasAudio": false,
       "placeName": "Київ",
       "region": "KYIV_CITY",
-      "likesCount": 4719
+      "likesCount": 4719,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "3ad29a55de3b0c48b26cb147",
@@ -90,7 +114,10 @@
       "hasAudio": false,
       "placeName": "Львів",
       "region": "LVIV",
-      "likesCount": 1784
+      "likesCount": 1784,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "743ea2d221049c3934811172",
@@ -100,7 +127,10 @@
       "hasAudio": false,
       "placeName": "Київ",
       "region": "KYIV_CITY",
-      "likesCount": 1764
+      "likesCount": 1764,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "c13ae200035358e1a0b1a5c8",
@@ -111,7 +141,10 @@
       "hasAudio": true,
       "placeName": "Київ",
       "region": "KYIV_CITY",
-      "likesCount": 6327
+      "likesCount": 6327,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "7eab3a960bb1ad72ed96c9e2",
@@ -122,7 +155,10 @@
       "hasAudio": true,
       "placeName": "Сімферополь",
       "region": "CRIMEA",
-      "likesCount": 2064
+      "likesCount": 2064,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "a3b98f914db5ecca52a8e90e",
@@ -133,7 +169,10 @@
       "hasAudio": false,
       "placeName": "Луцьк",
       "region": "VOLYN",
-      "likesCount": 449
+      "likesCount": 449,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "f803c6011b89e21d4083db7a",
@@ -143,7 +182,10 @@
       "hasAudio": false,
       "placeName": "Березна",
       "region": "CHERNIHIV",
-      "likesCount": 3170
+      "likesCount": 3170,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "b5045d8d6f958a8c7a35c228",
@@ -154,7 +196,10 @@
       "hasAudio": false,
       "placeName": "Біла Церква",
       "region": "KYIV",
-      "likesCount": 8319
+      "likesCount": 8319,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "8d120ed2c0aa6c49beae0815",
@@ -165,7 +210,10 @@
       "hasAudio": false,
       "placeName": "Делятин",
       "region": "IVANO_FRANKIVSK",
-      "likesCount": 8583
+      "likesCount": 8583,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "0ad9936f8196255e672fc912",
@@ -176,7 +224,10 @@
       "hasAudio": false,
       "placeName": "Львів",
       "region": "LVIV",
-      "likesCount": 6548
+      "likesCount": 6548,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "659af17c6f85ac878c83297e",
@@ -186,7 +237,10 @@
       "hasAudio": false,
       "placeName": "Одеса",
       "region": "ODESA",
-      "likesCount": 5341
+      "likesCount": 5341,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "9c29282f107a38a5d233610e",
@@ -197,7 +251,10 @@
       "hasAudio": false,
       "placeName": "Чернівці",
       "region": "CHERNIVTSI",
-      "likesCount": 9220
+      "likesCount": 9220,
+      "disciplines": [
+        "MUSIC"
+      ]
     },
     {
       "id": "bd501710a845753d16fa2623",
@@ -208,11 +265,14 @@
       "hasAudio": false,
       "placeName": "Івано-Франківськ",
       "region": "IVANO_FRANKIVSK",
-      "likesCount": 9508
+      "likesCount": 9508,
+      "disciplines": [
+        "MUSIC"
+      ]
     }
   ],
   "page": 0,
   "size": 20,
-  "totalItems": 3661,
+  "totalItems": 3670,
   "totalPages": 184
 }

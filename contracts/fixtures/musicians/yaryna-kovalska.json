@@ -1,0 +1,70 @@
+{
+  "id": "4d6532975ec07a5fdb474a9a",
+  "slug": "yaryna-kovalska",
+  "name": "Ярина Ковальська",
+  "kind": "PERSON",
+  "disciplines": [
+    "SCULPTURE"
+  ],
+  "gender": "FEMALE",
+  "tagline": "українська скульпторка (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Ярина Ковальська — українська скульпторка, авторка камерної пластики в дереві й бронзі.",
+  "description": "Вигаданий профіль для студії «Наші». Ярина Ковальська — українська скульпторка, авторка камерної пластики в дереві й бронзі.",
+  "textSource": null,
+  "images": [],
+  "origin": {
+    "placeId": "Q156726",
+    "placeName": "Івано-Франківськ",
+    "region": "IVANO_FRANKIVSK",
+    "regionName": "Івано-Франківська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 48.9291655126796,
+    "lon": 24.726282093268303
+  },
+  "dates": {
+    "birth": "1940",
+    "death": null,
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Мати",
+        "year": 1971,
+        "type": "SCULPTURE",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-6.svg",
+          "thumbUrl": "/fixtures/img/work-6.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-6.svg"
+          }
+        }
+      },
+      {
+        "title": "Птах",
+        "year": 1984,
+        "type": "SCULPTURE",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 2957,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

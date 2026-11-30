@@ -41,7 +41,8 @@ test('all agreed schemas and enums exist', () => {
     'LinkPlatform', 'LinkGroup', 'PlaceType', 'WorkType', 'Biography', 'BiographySource', 'MusicProvider',
     'MusicEmbedKind', 'MusicEmbed', 'Project', 'ProductKind', 'Product', 'ArtistStatus', 'ArtistSource',
     'EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput', 'ImageInput',
-    'LinkInput', 'EnrichmentResult', 'SkippedImage'];
+    'LinkInput', 'EnrichmentResult', 'SkippedImage', 'Discipline', 'Gender', 'WorkImage', 'MapDots', 'MapDetails',
+    'WikiImportRequest', 'WikiImportStarted', 'WikiImportStatus', 'WikiImportRun'];
   for (const n of names) assert.ok(S[n], `missing schema ${n}`);
 });
 
@@ -55,16 +56,22 @@ test('enums match 02-contracts section 2', () => {
   assert.deepEqual(S.ProductKind.enum, ['RELEASE', 'BOOK', 'MERCH', 'TICKETS', 'OTHER']);
   assert.deepEqual(S.LinkGroup.enum, ['MUSIC', 'VIDEO', 'REFERENCE', 'SOCIAL']);
   assert.deepEqual(S.PlaceType.enum, ['CITY', 'TOWN', 'VILLAGE', 'OTHER']);
-  assert.deepEqual(S.WorkType.enum, ['ALBUM', 'SINGLE', 'SONG', 'COMPOSITION', 'OTHER']);
+  assert.deepEqual(S.WorkType.enum, ['ALBUM', 'SINGLE', 'SONG', 'COMPOSITION', 'OTHER', 'PAINTING', 'SCULPTURE',
+    'BUILDING', 'BOOK', 'POETRY', 'PLAY', 'FILM', 'ROLE', 'EXHIBITION', 'MEDIA_WORK']);
+  // D-136: the order is part of the contract, MapDots.disciplines refers to a discipline by its index
+  assert.deepEqual(S.Discipline.enum, ['MUSIC', 'PAINTING', 'SCULPTURE', 'ARCHITECTURE_DESIGN', 'ACTING', 'DIRECTING',
+    'LITERATURE', 'DIGITAL_MEDIA']);
+  assert.deepEqual(S.Gender.enum, ['FEMALE', 'MALE']);
   assert.deepEqual(S.FilterType.enum, ['MULTI_SELECT', 'SINGLE_SELECT', 'RANGE', 'BOOLEAN']);
   assert.deepEqual(S.LinkPlatform.enum, ['SPOTIFY', 'APPLE_MUSIC', 'DEEZER', 'YOUTUBE_MUSIC', 'SOUNDCLOUD',
     'BANDCAMP', 'YOUTUBE', 'WIKIPEDIA', 'WEBSITE', 'INSTAGRAM', 'FACEBOOK', 'TIKTOK', 'TELEGRAM', 'X', 'OTHER']);
 });
 
-test('every operation has an operationId from the agreed list (15, no more, no less)', () => {
-  const expected = ['getMapPins', 'getMapRegions', 'getMapPlaces', 'getFilters', 'listMusicians', 'getMusician',
-    'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig', 'getHealth',
-    'listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment'];
+test('every operation has an operationId from the agreed list (20, no more, no less)', () => {
+  const expected = ['getMapPins', 'getMapDots', 'getMapDetails', 'getMapRegions', 'getMapPlaces', 'getFilters',
+    'listMusicians', 'getMusician', 'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig',
+    'getHealth', 'listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment', 'startWikiImport',
+    'getWikiImport'];
   const ids = operations().map((o) => o.op.operationId);
   assert.deepEqual([...ids].sort(), [...expected].sort());
   assert.equal(new Set(ids).size, ids.length);
@@ -73,10 +80,12 @@ test('every operation has an operationId from the agreed list (15, no more, no l
 test('paths and methods match section 2', () => {
   const got = operations().map((o) => `${o.method.toUpperCase()} ${o.path}`).sort();
   assert.deepEqual(got, [
-    'GET /config/public', 'GET /filters', 'GET /health', 'GET /map/pins', 'GET /map/places', 'GET /map/regions',
+    'GET /config/public', 'GET /filters', 'GET /health', 'GET /map/pins', 'GET /map/dots', 'GET /map/details',
+    'GET /map/places', 'GET /map/regions',
     'GET /musicians', 'GET /musicians/{id}/fragment', 'GET /musicians/{slug}', 'GET /places/search',
     'POST /musicians/{id}/likes', 'POST /submissions',
     'GET /admin/enrichment/artists', 'PUT /admin/enrichment/artists/{id}', 'DELETE /admin/enrichment/artists/{id}',
+    'POST /admin/wiki-import', 'GET /admin/wiki-import',
   ].sort());
 });
 
@@ -115,7 +124,7 @@ test('/health 503 returns Health, not Problem', () => {
 });
 
 test('map/filters endpoints support ETag, Cache-Control and 304', () => {
-  for (const p of ['/map/pins', '/map/regions', '/map/places', '/filters']) {
+  for (const p of ['/map/pins', '/map/dots', '/map/details', '/map/regions', '/map/places', '/filters']) {
     const op = spec.paths[p].get;
     assert.ok(op.parameters.map(deref).some((x) => x.name === 'If-None-Match' && x.in === 'header'), `${p} If-None-Match`);
     assert.ok(op.responses['200'].headers.ETag, `${p} ETag`);
@@ -133,9 +142,12 @@ test('getFragment returns 200 Fragment or 204 and accepts exclude', () => {
 
 test('listMusicians parameters follow 2.5', () => {
   const ps = Object.fromEntries(spec.paths['/musicians'].get.parameters.map((p) => [p.name, p]));
-  assert.deepEqual(Object.keys(ps).sort(), ['page', 'q', 'region', 'size', 'sort']);
+  assert.deepEqual(Object.keys(ps).sort(), ['discipline', 'page', 'q', 'region', 'size', 'sort']);
   assert.equal(ps.region.schema.type, 'array');
   assert.equal(ps.region.explode, true);
+  assert.equal(ps.discipline.schema.type, 'array');
+  assert.equal(ps.discipline.schema.items.$ref, '#/components/schemas/Discipline');
+  assert.equal(ps.discipline.explode, true);
   assert.equal(ps.q.schema.minLength, 2);
   assert.deepEqual(ps.sort.schema.enum, ['NAME', 'LIKES', 'RECENT']);
   assert.equal(ps.sort.schema.default, 'NAME');
@@ -158,11 +170,31 @@ test('searchPlaces parameters follow 2.9', () => {
 
 test('MapPin has exactly the fields of 02-contracts 2.1', () => {
   assert.deepEqual(Object.keys(S.MapPin.properties).sort(),
-    ['hasAudio', 'hasTrack', 'id', 'kind', 'lat', 'lon', 'name', 'placeId', 'region', 'slug', 'thumbUrl'].sort());
+    ['disciplines', 'hasAudio', 'hasTrack', 'id', 'kind', 'lat', 'lon', 'name', 'placeId', 'region', 'slug',
+      'thumbUrl'].sort());
   assert.ok(!S.MapPin.required.includes('thumbUrl'));
   assert.ok(S.MapPin.required.includes('hasAudio'));
   assert.ok(S.MapPin.required.includes('hasTrack'));
+  assert.ok(S.MapPin.required.includes('disciplines'));
   assert.equal(S.MapPin.properties.hasTrack.type, 'boolean');
+  assert.equal(S.MapPin.properties.disciplines.minItems, 1);
+  assert.equal(S.MapPin.properties.disciplines.items.$ref, '#/components/schemas/Discipline');
+});
+
+test('MapDots and MapDetails are the columns of D-147, every field required', () => {
+  const keys = (n) => Object.keys(S[n].properties).sort();
+  assert.deepEqual(keys('MapDots'), ['counts', 'disciplines', 'flags', 'lat', 'lon', 'places', 'regions', 'version']);
+  assert.deepEqual([...S.MapDots.required].sort(), keys('MapDots'));
+  assert.deepEqual(keys('MapDetails'), ['ids', 'names', 'slugs', 'thumbBase', 'thumbs', 'version']);
+  assert.deepEqual([...S.MapDetails.required].sort(), keys('MapDetails'));
+  const d = S.MapDots.properties;
+  for (const f of ['lat', 'lon', 'counts', 'flags']) assert.equal(d[f].items.type, 'integer', `${f} integers`);
+  assert.equal(d.regions.items.$ref, '#/components/schemas/Region');
+  assert.equal(d.flags.items.maximum, 7);
+  assert.equal(spec.paths['/map/dots'].get.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/MapDots');
+  assert.equal(spec.paths['/map/details'].get.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/MapDetails');
 });
 
 test('MapPinsResponse, RegionStat, PlaceStat shapes', () => {
@@ -184,7 +216,9 @@ test('MusicianPage and MusicianListItem fields', () => {
     ['items', 'page', 'size', 'totalItems', 'totalPages']);
   assert.equal(S.MusicianPage.properties.items.items.$ref, '#/components/schemas/MusicianListItem');
   assert.deepEqual(Object.keys(S.MusicianListItem.properties).sort(),
-    ['hasAudio', 'id', 'kind', 'likesCount', 'name', 'placeName', 'publishedAt', 'region', 'slug', 'thumbUrl']);
+    ['disciplines', 'hasAudio', 'id', 'kind', 'likesCount', 'name', 'placeName', 'publishedAt', 'region', 'slug',
+      'thumbUrl']);
+  assert.ok(S.MusicianListItem.required.includes('disciplines'));
   assert.equal(S.MusicianListItem.properties.publishedAt.format, 'date-time');
   assert.ok(!S.MusicianListItem.required.includes('publishedAt'));
 });
@@ -193,7 +227,13 @@ test('MusicianDetails has all fields of 2.6 and getMusician is by slug', () => {
   assert.deepEqual(Object.keys(S.MusicianDetails.properties).sort(), [
     'dates', 'description', 'genres', 'hasAudio', 'id', 'images', 'kind', 'likesCount', 'links', 'materials',
     'name', 'origin', 'slug', 'summary', 'tagline', 'textSource', 'updatedAt', 'youtubeChannelUrl',
-    'biography', 'projects', 'products'].sort());
+    'biography', 'projects', 'products', 'disciplines', 'gender'].sort());
+  for (const f of ['disciplines', 'gender']) assert.ok(S.MusicianDetails.required.includes(f), `${f} required`);
+  assert.ok(S.MusicianDetails.properties.gender.anyOf.some((x) => x.type === 'null'), 'gender nullable');
+  assert.deepEqual(Object.keys(S.Work.properties).sort(), ['image', 'title', 'type', 'url', 'year']);
+  assert.ok(!S.Work.required.includes('image'), 'Work.image optional (the scraper may leave it out)');
+  assert.ok(S.Work.properties.image.anyOf.some((x) => x.type === 'null'), 'Work.image nullable');
+  assert.deepEqual(Object.keys(S.WorkImage.properties).sort(), ['credit', 'thumbUrl', 'url']);
   const p = spec.paths['/musicians/{slug}'].get.parameters[0];
   assert.equal(p.name, 'slug');
   assert.equal(p.in, 'path');
@@ -386,7 +426,8 @@ test('origin, placeName and region are required but nullable (musician outside U
   assert.ok(S.MusicianListItem.properties.region.anyOf.some((y) => y.$ref === '#/components/schemas/Region'));
 });
 
-const ADMIN_OPS = ['listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment'];
+const ADMIN_OPS = ['listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment', 'startWikiImport',
+  'getWikiImport'];
 
 test('admin operations need the adminToken bearer scheme; public ones stay open', () => {
   const scheme = spec.components.securitySchemes.adminToken;
@@ -435,8 +476,8 @@ test('admin schemas: fields, required lists, nullability and limits', () => {
   for (const n of ['EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput',
     'ImageInput', 'LinkInput', 'EnrichmentResult', 'SkippedImage']) all(n);
   assert.deepEqual(keys('EnrichmentTargetsPage'), ['items', 'page', 'size', 'total']);
-  assert.deepEqual(keys('EnrichmentTarget'), ['dates', 'enrichment', 'id', 'kind', 'links', 'name', 'placeName',
-    'slug', 'source', 'status', 'wikiTitle', 'wikidataId', 'youtubeChannelUrl']);
+  assert.deepEqual(keys('EnrichmentTarget'), ['dates', 'disciplines', 'enrichment', 'id', 'kind', 'links', 'name',
+    'placeName', 'slug', 'source', 'status', 'wikiTitle', 'wikidataId', 'youtubeChannelUrl']);
   assert.deepEqual(keys('EnrichmentStamp'), ['contentHash', 'updatedAt']);
   assert.deepEqual(keys('EnrichmentInput'), ['aiModel', 'biography', 'contentHash', 'images', 'links', 'music',
     'products', 'projects', 'videos', 'works']);
@@ -480,4 +521,19 @@ test('admin schemas: fields, required lists, nullability and limits', () => {
   assert.equal(img.credit.$ref, '#/components/schemas/ImageCredit');
   assert.equal(img.store.type, 'boolean');
   assert.equal(S.LinkInput.properties.platform.$ref, '#/components/schemas/LinkPlatform');
+});
+
+test('the Wikipedia import of a discipline (D-136, D-150): request, started, status', () => {
+  const post = spec.paths['/admin/wiki-import'].post;
+  assert.equal(post.requestBody.required, true);
+  assert.equal(post.requestBody.content['application/json'].schema.$ref, '#/components/schemas/WikiImportRequest');
+  assert.equal(post.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/WikiImportStarted');
+  assert.ok(post.responses['400']);
+  const get = spec.paths['/admin/wiki-import'].get;
+  assert.equal(get.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/WikiImportStatus');
+  const r = S.WikiImportRequest.properties.disciplines;
+  assert.equal(r.minItems, 1);
+  assert.equal(r.items.$ref, '#/components/schemas/Discipline');
+  assert.deepEqual([...S.WikiImportRun.required].sort(), ['finishedAt', 'report', 'startedAt', 'status', 'summary']);
+  assert.ok(S.WikiImportStatus.properties.lastRun.anyOf.some((x) => x.type === 'null'), 'lastRun nullable');
 });

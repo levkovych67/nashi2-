@@ -43,7 +43,8 @@ test('committed fixtures conform to the published V2 OpenAPI schemas', {skip:exi
   const schema = await SwaggerParser.bundle(spec,{resolve:{http:false}});
   const getValidator = validatorFor(schema);
   const groups = [
-    ['MapPinsResponse',false,['map-pins.json']],['RegionStat',true,['map-regions.json']],
+    ['MapPinsResponse',false,['map-pins.json']],['MapDots',false,['map-dots.json']],['MapDetails',false,['map-details.json']],
+    ['RegionStat',true,['map-regions.json']],
     ['PlaceStat',true,['map-places.json']],['FilterDefinition',true,['filters.json']],
     ['MusicianPage',false,['musicians/index.json']],['PlaceSuggestion',true,['places-search.json']],
     ['MusicianDetails',false,readdirSync(new URL('musicians/',fixtures)).filter(f=>f!=='index.json').map(f=>'musicians/'+f)],

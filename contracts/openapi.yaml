@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Наші V2 API
   version: 2.0.0
-  summary: Публічний API інтерактивної карти українських музикантів
+  summary: Публічний API інтерактивної карти українських митців
   description: |
     Нормативне джерело — `docs/02-contracts.md` (розділи 1–2). Зміна контракту = зміна того файлу
     і цього файлу в одному коміті.
@@ -25,7 +25,9 @@ tags:
   - name: map
     description: Дані для карти і фільтрів (кешуються через ETag).
   - name: musicians
-    description: Список, сторінка, фрагмент аудіо і лайки музикантів.
+    description: |
+      Список, сторінка, фрагмент аудіо і лайки митців. Шлях `/musicians` — історична назва (спершу на карті були
+      лише музиканти); у ньому всі митці всіх дисциплін (D-139).
   - name: places
     description: Довідник населених пунктів.
   - name: submissions
@@ -40,10 +42,11 @@ paths:
     get:
       operationId: getMapPins
       tags: [map]
-      summary: Усі опубліковані музиканти з пінами
+      summary: Усі опубліковані митці з пінами
       description: |
-        Компактно, бо завантажується на телефоні одразу (≈3,7 тис. записів ≈ 90 КБ gzip).
-        Музиканти без піна (місце не в Україні) сюди не входять. Підтримує `ETag` / `If-None-Match`.
+        Повна читабельна форма пінів (історична назва «музиканти» лишається в шляхах API). Сайт її не завантажує:
+        при 15–20 тис. пінів це ≈ 1 МБ gzip, тож карта бере `/map/dots` при старті і `/map/details` слідом (D-147).
+        Митці без піна (місце не в Україні) сюди не входять. Підтримує `ETag` / `If-None-Match`.
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
       responses:
@@ -68,6 +71,71 @@ paths:
                     placeId: Q36036
                     thumbUrl: https://cdn.nashi.example/artists/6650f0c2a1b2c3d4e5f60718/thumb.jpg
                     hasAudio: true
+                    hasTrack: true
+                    disciplines: [MUSIC]
+        '304': { $ref: '#/components/responses/NotModified' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /map/dots:
+    get:
+      operationId: getMapDots
+      tags: [map]
+      summary: Цяточки всіх пінів — стовпчиками, для старту карти
+      description: |
+        Те, що потрібно для цяточок і фільтрів одразу при старті (D-147): піни згруповано за населеним пунктом,
+        поля — паралельні масиви за індексом піна. Ті самі піни в тому самому порядку, що й у `/map/details` тієї ж
+        `version`; `/map/pins` — читабельна форма. Бюджет: ≤ 300 КБ gzip разом з `/map/places`, `/map/regions` і
+        `/filters` при 20 тис. пінів. Підтримує `ETag` / `If-None-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Цяточки
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapDots' }
+              example:
+                version: 7f3a9c1e
+                places: [Q36036, Q1899]
+                regions: [LVIV, KYIV_CITY]
+                counts: [1, 2]
+                lat: [498412, 6089, -12]
+                lon: [240297, 64937, 37]
+                disciplines: ['0', '1', '6']
+                flags: [7, 0, 0]
+        '304': { $ref: '#/components/responses/NotModified' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /map/details:
+    get:
+      operationId: getMapDetails
+      tags: [map]
+      summary: Імена, адреси й аватарки пінів — стовпчиками, слідом за цяточками
+      description: |
+        Деталі тих самих пінів, що в `/map/dots` тієї ж `version`, у тому самому порядку (індекс i тут — пін i
+        там). Карта завантажує їх після цяточок: аватарки, підказки, випадкова музика (D-147). Підтримує
+        `ETag` / `If-None-Match`.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Деталі пінів
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MapDetails' }
+              example:
+                version: 7f3a9c1e
+                thumbBase: https://cdn.nashi.example/
+                ids: [6650f0c2a1b2c3d4e5f60718, 6650f0c2a1b2c3d4e5f60720, 6650f0c2a1b2c3d4e5f60721]
+                slugs: [okean-elzy, oleksandr-murashko, leonid-kyselov]
+                names: [Океан Ельзи, Олександр Мурашко, Леонід Кисельов]
+                thumbs: ['artists/{id}/0-thumb_a96.jpg', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Murashko.jpg/96px-Murashko.jpg', '']
         '304': { $ref: '#/components/responses/NotModified' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -158,7 +226,8 @@ paths:
       tags: [map]
       summary: Опис фільтрів (розширювана структура критеріїв)
       description: |
-        У фазі 1 — лише `region`. Нові критерії додаються як нові елементи масиву; UI рендерить їх за `type`.
+        `region` (27 областей) і `discipline` (вісім дисциплін `Discipline`, D-145; митець з кількома
+        дисциплінами рахується в кожній). Нові критерії додаються як нові елементи масиву; UI рендерить їх за `type`.
         Значення фільтра в URL продукту: `?<key>=<v1>,<v2>`.
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
@@ -179,6 +248,12 @@ paths:
                   type: MULTI_SELECT
                   options:
                     - { value: LVIV, label: Львівська область, count: 487 }
+                - key: discipline
+                  label: Тип митця
+                  type: MULTI_SELECT
+                  options:
+                    - { value: MUSIC, label: Музика, count: 1814 }
+                    - { value: PAINTING, label: Живопис і графіка, count: 0 }
         '304': { $ref: '#/components/responses/NotModified' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -186,7 +261,8 @@ paths:
     get:
       operationId: listMusicians
       tags: [musicians]
-      summary: Список музикантів
+      summary: Список митців
+      description: Історична назва шляху — `/musicians`; у списку всі митці, не лише музиканти (D-139).
       parameters:
         - name: region
           in: query
@@ -194,6 +270,16 @@ paths:
           schema:
             type: array
             items: { $ref: '#/components/schemas/Region' }
+          style: form
+          explode: true
+        - name: discipline
+          in: query
+          description: |
+            Повторюваний параметр, напр. `discipline=PAINTING&discipline=SCULPTURE`: митці, у яких є хоча б одна з
+            цих дисциплін (D-145).
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/Discipline' }
           style: form
           explode: true
         - name: q
@@ -231,6 +317,7 @@ paths:
                     likesCount: 1234
                     hasAudio: true
                     publishedAt: '2026-11-20T09:30:00Z'
+                    disciplines: [MUSIC]
                 page: 0
                 size: 20
                 totalItems: 487
@@ -242,8 +329,8 @@ paths:
     get:
       operationId: getMusician
       tags: [musicians]
-      summary: Сторінка музиканта
-      description: 404 (`NOT_FOUND`), якщо музикант не опублікований.
+      summary: Сторінка митця
+      description: 404 (`NOT_FOUND`), якщо митець не опублікований. Історична назва шляху — `/musicians`.
       parameters:
         - name: slug
           in: path
@@ -260,6 +347,8 @@ paths:
                 slug: solomiia-krushelnytska
                 name: Соломія Крушельницька
                 kind: PERSON
+                disciplines: [MUSIC]
+                gender: FEMALE
                 tagline: українська оперна співачка
                 summary: Соломія Амвросіївна Крушельницька — українська оперна співачка (сопрано), педагогиня.
                 description: Соломія Амвросіївна Крушельницька — українська оперна співачка (сопрано), педагогиня.
@@ -529,6 +618,7 @@ paths:
                     slug: solomiia-krushelnytska
                     name: Соломія Крушельницька
                     kind: PERSON
+                    disciplines: [MUSIC]
                     status: PUBLISHED
                     source: WIKIPEDIA
                     wikidataId: Q235213
@@ -628,6 +718,68 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/Unavailable' }
+
+  /admin/wiki-import:
+    post:
+      operationId: startWikiImport
+      tags: [admin]
+      summary: Запустити імпорт з Вікіпедії для дисциплін
+      description: |
+        Ставить у фон імпорт нових митців з Вікіпедії для вказаних дисциплін (D-136…D-138, D-150), той самий, що
+        `/wiki_import <дисципліна>` у групі модерації. Митець, який уже є (за `wikidataId`), отримує дисципліну
+        дописаною, а не дублем (D-137). Звіт після завершення — у `GET /admin/wiki-import` і в групі модерації.
+        `started: false`, якщо імпорт уже йде (тоді нічого не запускається).
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WikiImportRequest' }
+            example: { disciplines: [PAINTING] }
+      responses:
+        '202':
+          description: Імпорт поставлено у фон (або він уже йде)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WikiImportStarted' }
+              example: { started: true, disciplines: [PAINTING] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    get:
+      operationId: getWikiImport
+      tags: [admin]
+      summary: Стан імпорту з Вікіпедії і звіт останнього запуску
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: Стан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WikiImportStatus' }
+              example:
+                running: false
+                lastRun:
+                  status: OK
+                  startedAt: '2026-12-02T09:00:00Z'
+                  finishedAt: '2026-12-02T09:41:12Z'
+                  summary: 'Імпорт з Вікіпедії (Живопис і графіка): знайдено 4210, уже були 37, додано 4102 (без місця на карті 960), дописано дисципліну 61, помилок 0.'
+                  report:
+                    disciplines: [PAINTING]
+                    candidates: 4210
+                    alreadyKnown: 37
+                    added: 4102
+                    disciplineAdded: 61
+                    withoutPlace: 960
+                    errors: 0
+                    failedCandidateChunks: 0
+                    russiaLinked: 10
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
 components:
   securitySchemes:
@@ -795,7 +947,26 @@ components:
       enum: [CITY, TOWN, VILLAGE, OTHER]
     WorkType:
       type: string
-      enum: [ALBUM, SINGLE, SONG, COMPOSITION, OTHER]
+      description: |
+        Музика — ALBUM, SINGLE, SONG, COMPOSITION; решта дисциплін (D-140) — PAINTING (картина, графіка), SCULPTURE,
+        BUILDING (споруда, проєкт), BOOK (книжка, роман, збірка прози), POETRY (поезія, збірка віршів), PLAY (п'єса),
+        FILM (фільм чи вистава як режисерська робота), ROLE (роль у фільмі чи виставі), EXHIBITION, MEDIA_WORK
+        (цифровий, медіа-, відеотвір, анімація); OTHER — інше.
+      enum: [ALBUM, SINGLE, SONG, COMPOSITION, OTHER, PAINTING, SCULPTURE, BUILDING, BOOK, POETRY, PLAY, FILM, ROLE,
+        EXHIBITION, MEDIA_WORK]
+    Discipline:
+      type: string
+      description: |
+        Вид мистецтва митця (D-136): MUSIC — музика; PAINTING — живопис і графіка (художники, графіки, ілюстратори,
+        іконописці); SCULPTURE — скульптура; ARCHITECTURE_DESIGN — архітектура й дизайн; ACTING — акторство (кіно,
+        театр, ТБ, озвучення); DIRECTING — режисура (кіно, театр, ТБ); LITERATURE — література (письменники, поети,
+        драматурги, сценаристи); DIGITAL_MEDIA — цифрові й медіамистецтва (цифрові, медіа-, відеомитці, аніматори).
+        У `MapDots.disciplines` дисципліна — її індекс у цьому переліку (0 — MUSIC).
+      enum: [MUSIC, PAINTING, SCULPTURE, ARCHITECTURE_DESIGN, ACTING, DIRECTING, LITERATURE, DIGITAL_MEDIA]
+    Gender:
+      type: string
+      description: Стать за Вікіданими (P21), щоб назвати вид митця правильно («художниця», «поет»).
+      enum: [FEMALE, MALE]
     FilterType:
       type: string
       enum: [MULTI_SELECT, SINGLE_SELECT, RANGE, BOOLEAN]
@@ -810,7 +981,7 @@ components:
 
     MapPin:
       type: object
-      required: [id, slug, name, kind, lat, lon, region, placeId, hasAudio, hasTrack]
+      required: [id, slug, name, kind, lat, lon, region, placeId, hasAudio, hasTrack, disciplines]
       properties:
         id: { type: string }
         slug: { type: string }
@@ -830,6 +1001,11 @@ components:
           description: |
             У `materials.music` профілю (`GET /musicians/{slug}`) є валідний `DEEZER` `TRACK` — випадкова музика карти
             може його програти (D-98).
+        disciplines:
+          type: array
+          description: Дисципліни митця, перша — основна (D-137); за нею позначка на піні (D-146) і фільтр (D-145).
+          minItems: 1
+          items: { $ref: '#/components/schemas/Discipline' }
     MapPinsResponse:
       type: object
       required: [version, pins]
@@ -840,6 +1016,70 @@ components:
         pins:
           type: array
           items: { $ref: '#/components/schemas/MapPin' }
+    MapDots:
+      type: object
+      description: |
+        Піни стовпчиками (D-147): масиви `lat`, `lon`, `disciplines`, `flags` мають по одному елементу на пін; піни
+        йдуть групами за населеним пунктом — група g має `counts[g]` пінів з `placeId` = `places[g]` і областю
+        `regions[g]`. Координати — цілі градуси × 10⁴, кожна — різниця з попереднім піном (першого — з 0).
+      required: [version, places, regions, counts, lat, lon, disciplines, flags]
+      properties:
+        version:
+          type: string
+          description: '`ETag` без лапок; та сама, що в `/map/details`, з якими ці цяточки збігаються за індексом.'
+        places:
+          type: array
+          description: '`placeId` кожної групи.'
+          items: { type: string }
+        regions:
+          type: array
+          description: Область кожної групи.
+          items: { $ref: '#/components/schemas/Region' }
+        counts:
+          type: array
+          description: Скільки пінів у кожній групі.
+          items: { type: integer, minimum: 1 }
+        lat:
+          type: array
+          description: Широта × 10⁴, різниця з попереднім піном.
+          items: { type: integer }
+        lon:
+          type: array
+          description: Довгота × 10⁴, різниця з попереднім піном.
+          items: { type: integer }
+        disciplines:
+          type: array
+          description: Дисципліни піна — по символу на дисципліну, індекс у `Discipline` (0 — MUSIC), основна перша.
+          items: { type: string, pattern: '^[0-9]+$', minLength: 1 }
+        flags:
+          type: array
+          description: 'Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`.'
+          items: { type: integer, minimum: 0, maximum: 7 }
+    MapDetails:
+      type: object
+      description: |
+        Деталі пінів `/map/dots` тієї ж `version`, за тим самим індексом (D-147). Аватарка: `thumbs[i]` порожній —
+        фото немає; що починається з `https://`, `http://` або `/` — адреса як є; інакше — шлях від `thumbBase`, у
+        якому `{id}` означає `ids[i]`.
+      required: [version, thumbBase, ids, slugs, names, thumbs]
+      properties:
+        version: { type: string }
+        thumbBase:
+          type: string
+          format: uri
+          description: Початок адрес наших збережених аватарок (зі скісною рискою в кінці).
+        ids:
+          type: array
+          items: { type: string }
+        slugs:
+          type: array
+          items: { type: string }
+        names:
+          type: array
+          items: { type: string }
+        thumbs:
+          type: array
+          items: { type: string }
     RegionStat:
       type: object
       required: [code, name, center, bbox, count]
@@ -890,7 +1130,7 @@ components:
 
     MusicianListItem:
       type: object
-      required: [id, slug, name, kind, placeName, region, likesCount, hasAudio]
+      required: [id, slug, name, kind, placeName, region, likesCount, hasAudio, disciplines]
       properties:
         id: { type: string }
         slug: { type: string }
@@ -911,6 +1151,11 @@ components:
           type: string
           format: date-time
           description: Коли митець з'явився на карті. Може бути відсутнім. `sort=RECENT` впорядковує за цим значенням.
+        disciplines:
+          type: array
+          description: Дисципліни митця, перша — основна (D-137).
+          minItems: 1
+          items: { $ref: '#/components/schemas/Discipline' }
     MusicianPage:
       type: object
       required: [items, page, size, totalItems, totalPages]
@@ -998,6 +1243,19 @@ components:
         year: { type: [integer, 'null'] }
         type: { $ref: '#/components/schemas/WorkType' }
         url: { type: [string, 'null'], format: uri }
+        image:
+          description: Зображення твору з Wikimedia Commons (картина, скульптура, споруда) з авторством; може бути відсутнім.
+          anyOf:
+            - $ref: '#/components/schemas/WorkImage'
+            - type: 'null'
+    WorkImage:
+      type: object
+      description: Зображення твору за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією.
+      required: [url, thumbUrl, credit]
+      properties:
+        url: { type: string, format: uri, pattern: '^https://', maxLength: 2048 }
+        thumbUrl: { type: [string, 'null'], format: uri, pattern: '^https://', maxLength: 2048 }
+        credit: { $ref: '#/components/schemas/ImageCredit' }
     Video:
       type: object
       required: [youtubeId, title]
@@ -1101,12 +1359,22 @@ components:
     MusicianDetails:
       type: object
       required: [id, slug, name, kind, summary, textSource, images, origin, dates, genres, materials, links,
-        likesCount, hasAudio, updatedAt, biography, projects, products]
+        likesCount, hasAudio, updatedAt, biography, projects, products, disciplines, gender]
       properties:
         id: { type: string }
         slug: { type: string }
         name: { type: string }
         kind: { $ref: '#/components/schemas/MusicianKind' }
+        disciplines:
+          type: array
+          description: Дисципліни митця, перша — основна (D-137); профіль за ними називає вид митця (D-139).
+          minItems: 1
+          items: { $ref: '#/components/schemas/Discipline' }
+        gender:
+          description: '`null`, якщо невідомо (гурт або немає P21 у Вікіданих).'
+          anyOf:
+            - $ref: '#/components/schemas/Gender'
+            - type: 'null'
         tagline: { type: [string, 'null'] }
         summary:
           type: [string, 'null']
@@ -1303,12 +1571,17 @@ components:
       type: object
       description: Митець для скрейпера; `links` — власні посилання митця, без посилань зі збагачення.
       required: [id, slug, name, kind, status, source, wikidataId, wikiTitle, dates, placeName, links,
-        youtubeChannelUrl, enrichment]
+        youtubeChannelUrl, enrichment, disciplines]
       properties:
         id: { type: string }
         slug: { type: string }
         name: { type: string }
         kind: { $ref: '#/components/schemas/MusicianKind' }
+        disciplines:
+          type: array
+          description: Дисципліни митця, перша — основна; за ними скрейпер обирає джерела й промпт (D-141).
+          minItems: 1
+          items: { $ref: '#/components/schemas/Discipline' }
         status: { $ref: '#/components/schemas/ArtistStatus' }
         source: { $ref: '#/components/schemas/ArtistSource' }
         wikidataId: { type: [string, 'null'] }
@@ -1444,6 +1717,55 @@ components:
           type: string
           enum: [NOT_FREE_LICENSE, HOST_NOT_ALLOWED, TOO_LARGE, NOT_AN_IMAGE, DOWNLOAD_FAILED]
 
+    WikiImportRequest:
+      type: object
+      required: [disciplines]
+      properties:
+        disciplines:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Discipline' }
+    WikiImportStarted:
+      type: object
+      required: [started, disciplines]
+      properties:
+        started:
+          type: boolean
+          description: '`false` — імпорт уже йде, новий не запущено.'
+        disciplines:
+          type: array
+          items: { $ref: '#/components/schemas/Discipline' }
+    WikiImportStatus:
+      type: object
+      required: [running, lastRun]
+      properties:
+        running: { type: boolean }
+        lastRun:
+          description: '`null`, якщо імпорт ще не запускався.'
+          anyOf:
+            - $ref: '#/components/schemas/WikiImportRun'
+            - type: 'null'
+    WikiImportRun:
+      type: object
+      required: [status, startedAt, finishedAt, summary, report]
+      properties:
+        status:
+          type: string
+          enum: [RUNNING, OK, FAILED]
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        summary:
+          type: [string, 'null']
+          description: Звіт одним рядком, як у групі модерації; `null`, поки йде або якщо впав.
+        report:
+          type: [object, 'null']
+          description: |
+            Звіт із `jobs_runs`: `disciplines`, `candidates`, `alreadyKnown`, `added`, `disciplineAdded` (наявним
+            митцям дописано дисципліну, D-137), `withoutPlace`, `errors`, `failedCandidateChunks`, `russiaLinked`;
+            для `FAILED` — `error`.
+          additionalProperties: true
     FieldError:
       type: object
       required: [field, message]

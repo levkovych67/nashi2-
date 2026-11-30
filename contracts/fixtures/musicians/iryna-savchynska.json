@@ -1,0 +1,68 @@
+{
+  "id": "99ee17eda0a687a8ca1ecdba",
+  "slug": "iryna-savchynska",
+  "name": "Ірина Савчинська",
+  "kind": "PERSON",
+  "disciplines": [
+    "ACTING"
+  ],
+  "gender": "FEMALE",
+  "tagline": "українська акторка театру й кіно (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Ірина Савчинська — українська акторка одеського театру й кіно.",
+  "description": "Вигаданий профіль для студії «Наші». Ірина Савчинська — українська акторка одеського театру й кіно.",
+  "textSource": null,
+  "images": [
+    {
+      "url": "/fixtures/img/portrait-4.svg",
+      "thumbUrl": "/fixtures/img/portrait-4.svg",
+      "alt": "Ірина Савчинська",
+      "credit": null
+    }
+  ],
+  "origin": {
+    "placeId": "Q1874",
+    "placeName": "Одеса",
+    "region": "ODESA",
+    "regionName": "Одеська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 46.48834369751098,
+    "lon": 30.72360196348223
+  },
+  "dates": {
+    "birth": "1938",
+    "death": null,
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Лісова пісня",
+        "year": 1961,
+        "type": "ROLE",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Наталка Полтавка",
+        "year": 1978,
+        "type": "ROLE",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 9588,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

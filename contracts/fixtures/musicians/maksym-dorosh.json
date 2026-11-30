@@ -1,0 +1,77 @@
+{
+  "id": "a3d90184c4cbc94309987d73",
+  "slug": "maksym-dorosh",
+  "name": "Максим Дорош",
+  "kind": "PERSON",
+  "disciplines": [
+    "DIGITAL_MEDIA"
+  ],
+  "gender": "MALE",
+  "tagline": "український медіамитець (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Максим Дорош — український медіамитець: відеоінсталяції й генеративна графіка.",
+  "description": "Вигаданий профіль для студії «Наші». Максим Дорош — український медіамитець: відеоінсталяції й генеративна графіка.",
+  "textSource": null,
+  "images": [
+    {
+      "url": "/fixtures/img/portrait-5.svg",
+      "thumbUrl": "/fixtures/img/portrait-5.svg",
+      "alt": "Максим Дорош",
+      "credit": null
+    }
+  ],
+  "origin": {
+    "placeId": "Q48256",
+    "placeName": "Дніпро",
+    "region": "DNIPROPETROVSK",
+    "regionName": "Дніпропетровська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 48.4641998666101,
+    "lon": 35.04743506071321
+  },
+  "dates": {
+    "birth": "1990",
+    "death": null,
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Ріка даних",
+        "year": 2019,
+        "type": "MEDIA_WORK",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-8.svg",
+          "thumbUrl": "/fixtures/img/work-8.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-8.svg"
+          }
+        }
+      },
+      {
+        "title": "Шум міста",
+        "year": 2021,
+        "type": "MEDIA_WORK",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 9565,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { REGIONS } from '../lib/regions.mjs';
+import { DISCIPLINES } from '../lib/map-data.mjs';
 const base = new URL('../../fixtures/', import.meta.url);
 const read = path => JSON.parse(readFileSync(new URL(path,base),'utf8'));
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,8);
@@ -37,7 +38,17 @@ test('published map aggregates, region filters, and places-search agree with eve
   const search = read('places-search.json');
   assert.deepEqual(search.map(p=>p.placeId),places.map(p=>p.placeId));
   for (const p of search) assert.equal(p.regionName,REGIONS.find(r=>r.code===p.region)?.name);
-  assert.deepEqual(filters,[{key:'region',label:'Область',type:'MULTI_SELECT',options:regions.map(r=>({value:r.code,label:r.name,count:r.count}))}]);
+  assert.deepEqual(filters[0],{key:'region',label:'Область',type:'MULTI_SELECT',options:regions.map(r=>({value:r.code,label:r.name,count:r.count}))});
+  // D-145: every discipline with the pins that have it (a pin with two disciplines counts in both)
+  assert.equal(filters.length,2);
+  assert.deepEqual({...filters[1],options:undefined},{key:'discipline',label:'Тип митця',type:'MULTI_SELECT',options:undefined});
+  assert.deepEqual(filters[1].options.map(o=>o.value),DISCIPLINES);
+  for (const o of filters[1].options) assert.equal(o.count,pins.filter(p=>p.disciplines.includes(o.value)).length,o.value);
+  for (const pin of pins) {
+    assert.ok(pin.disciplines.length >= 1 && pin.disciplines.every(d=>DISCIPLINES.includes(d)),pin.slug);
+    assert.equal(new Set(pin.disciplines).size,pin.disciplines.length,pin.slug);
+  }
+  for (const item of index.items) assert.deepEqual(item.disciplines,pinBySlug.get(item.slug).disciplines);
   assert.equal(index.totalItems,pins.length);
   assert.ok(index.page===0 && index.size===20 && index.items.length===20 && index.totalPages===Math.ceil(pins.length/20));
   for (const item of index.items) assert.ok(slugs.includes(item.slug));
@@ -45,15 +56,22 @@ test('published map aggregates, region filters, and places-search agree with eve
 test('committed selection covers agreed sample quotas and links attribution to each original', () => {
   assert.deepEqual(readdirSync(new URL('musicians/',base)).sort(),['index.json',...slugs.map(s=>s+'.json')].sort());
   const wiki = details.filter(d=>d.textSource);
+  const demo = read('disciplines-demo.json');
+  const other = details.filter(d=>!d.disciplines.includes('MUSIC'));
   for (const [minimum,count] of [
     [40,wiki.length],[10,wiki.filter(d=>d.kind==='BAND').length],[25,wiki.filter(d=>d.kind==='PERSON').length],
     [15,wiki.filter(d=>d.images.length).length],[8,wiki.filter(d=>!d.images.length).length],
     [12,wiki.filter(d=>d.hasAudio).length],[12,wiki.filter(d=>!d.hasAudio).length],[5,wiki.filter(d=>d.youtubeChannelUrl).length]
   ]) assert.ok(count>=minimum, 'sample count '+ count +' < '+ minimum);
-  assert.equal(details.length-wiki.length,3);
+  assert.equal(details.length-wiki.length,3+demo.length);
+  // the fictional artists of the other disciplines (D-136): every one of the seven, and so marked
+  assert.equal(other.length+details.filter(d=>d.disciplines[0]!=='MUSIC' && d.disciplines.includes('MUSIC')).length,demo.length);
+  assert.deepEqual(new Set(details.flatMap(d=>d.disciplines)),new Set(DISCIPLINES));
   for (const d of details) {
     const pin = pinBySlug.get(d.slug);
     assert.equal(pin.id,d.id);
+    assert.deepEqual(d.disciplines,pin.disciplines);
+    assert.ok(d.gender === null || ['FEMALE','MALE'].includes(d.gender));
     assert.equal(d.hasAudio,pin.hasAudio);
     assert.equal(d.origin.lat,pin.lat);
     assert.equal(d.origin.lon,pin.lon);
@@ -66,9 +84,14 @@ test('committed selection covers agreed sample quotas and links attribution to e
       assert.ok(URL.canParse(d.textSource.url));
       assert.ok(['FORMATION','BIRTH'].includes(d.origin.basis));
       for (const img of d.images) assert.ok(img.credit.author && img.credit.license && URL.canParse(img.credit.sourceUrl));
-    } else {
+    } else if (d.disciplines.includes('MUSIC')) {
       assert.equal(d.images[0].credit,null);
       assert.equal(d.origin.basis,'ORIGIN');
+    } else {
+      assert.match(d.summary,/^Вигаданий профіль/);
+      assert.equal(d.origin.basis,'BIRTH');
+      assert.ok(d.gender);
+      for (const w of d.materials.works) if (w.image) assert.equal(w.image.credit.license,'CC0');
     }
   }
 });

@@ -3,6 +3,10 @@
   "slug": "outcry",
   "name": "Outcry",
   "kind": "BAND",
+  "disciplines": [
+    "MUSIC"
+  ],
+  "gender": null,
   "tagline": null,
   "summary": "OUTCRY - український рок-гурт створений 1998 року в місті Луцьку.",
   "description": "OUTCRY - український рок-гурт створений 1998 року в місті Луцьку.",

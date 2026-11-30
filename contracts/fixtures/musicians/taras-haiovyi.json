@@ -1,0 +1,85 @@
+{
+  "id": "2d9a9101bf499fd705a1a830",
+  "slug": "taras-haiovyi",
+  "name": "Тарас Гайовий",
+  "kind": "PERSON",
+  "disciplines": [
+    "LITERATURE",
+    "PAINTING"
+  ],
+  "gender": "MALE",
+  "tagline": "український поет і художник (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Тарас Гайовий — український поет і художник: збірки поезій про степ, проза про повернення додому й графічні автопортрети.",
+  "description": "Вигаданий профіль для студії «Наші». Тарас Гайовий — український поет і художник: збірки поезій про степ, проза про повернення додому й графічні автопортрети.",
+  "textSource": null,
+  "images": [
+    {
+      "url": "/fixtures/img/portrait-2.svg",
+      "thumbUrl": "/fixtures/img/portrait-2.svg",
+      "alt": "Тарас Гайовий",
+      "credit": null
+    }
+  ],
+  "origin": {
+    "placeId": "Q1899",
+    "placeName": "Київ",
+    "region": "KYIV_CITY",
+    "regionName": "Київ",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 50.44292364141983,
+    "lon": 30.51935784853669
+  },
+  "dates": {
+    "birth": "1904",
+    "death": "1979",
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Степові листи",
+        "year": 1931,
+        "type": "POETRY",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Дорога додому",
+        "year": 1956,
+        "type": "BOOK",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Автопортрет",
+        "year": 1950,
+        "type": "PAINTING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-5.svg",
+          "thumbUrl": "/fixtures/img/work-5.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-5.svg"
+          }
+        }
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 4134,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

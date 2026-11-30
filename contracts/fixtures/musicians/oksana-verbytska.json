@@ -1,0 +1,128 @@
+{
+  "id": "a8b2b11cebfe31f5de1b2c1a",
+  "slug": "oksana-verbytska",
+  "name": "Оксана Вербицька",
+  "kind": "PERSON",
+  "disciplines": [
+    "PAINTING"
+  ],
+  "gender": "FEMALE",
+  "tagline": "українська художниця (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Оксана Вербицька — українська художниця, авторка ліричних пейзажів Карпат і натюрмортів з калиною, учасниця львівських виставок 1960–1980-х.",
+  "description": "Вигаданий профіль для студії «Наші». Оксана Вербицька — українська художниця, авторка ліричних пейзажів Карпат і натюрмортів з калиною, учасниця львівських виставок 1960–1980-х.",
+  "textSource": null,
+  "images": [
+    {
+      "url": "/fixtures/img/portrait-1.svg",
+      "thumbUrl": "/fixtures/img/portrait-1.svg",
+      "alt": "Оксана Вербицька",
+      "credit": null
+    }
+  ],
+  "origin": {
+    "placeId": "Q36036",
+    "placeName": "Львів",
+    "region": "LVIV",
+    "regionName": "Львівська область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 49.84044989311479,
+    "lon": 24.052777907991455
+  },
+  "dates": {
+    "birth": "1931-04-12",
+    "death": "2004-10-03",
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [
+    "пейзаж",
+    "натюрморт"
+  ],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Яблуневий сад",
+        "year": 1962,
+        "type": "PAINTING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-1.svg",
+          "thumbUrl": "/fixtures/img/work-1.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-1.svg"
+          }
+        }
+      },
+      {
+        "title": "Портрет матері",
+        "year": 1968,
+        "type": "PAINTING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-2.svg",
+          "thumbUrl": "/fixtures/img/work-2.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-2.svg"
+          }
+        }
+      },
+      {
+        "title": "Карпатський ранок",
+        "year": 1975,
+        "type": "PAINTING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-3.svg",
+          "thumbUrl": "/fixtures/img/work-3.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-3.svg"
+          }
+        }
+      },
+      {
+        "title": "Натюрморт з калиною",
+        "year": 1981,
+        "type": "PAINTING",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/work-4.svg",
+          "thumbUrl": "/fixtures/img/work-4.svg",
+          "credit": {
+            "author": "Студія «Наші» (вигадане демо)",
+            "license": "CC0",
+            "licenseUrl": null,
+            "sourceUrl": "/fixtures/img/work-4.svg"
+          }
+        }
+      },
+      {
+        "title": "Персональна виставка у Львові",
+        "year": 1989,
+        "type": "EXHIBITION",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 3997,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

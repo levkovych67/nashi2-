@@ -1,0 +1,64 @@
+{
+  "id": "a8e1c048642f5965344c67ad",
+  "slug": "bohdan-oliinyk",
+  "name": "Богдан Олійник",
+  "kind": "PERSON",
+  "disciplines": [
+    "DIRECTING",
+    "ACTING"
+  ],
+  "gender": "MALE",
+  "tagline": "український кінорежисер і актор (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Богдан Олійник — український кінорежисер і актор, автор поетичних фільмів 1970-х.",
+  "description": "Вигаданий профіль для студії «Наші». Богдан Олійник — український кінорежисер і актор, автор поетичних фільмів 1970-х.",
+  "textSource": null,
+  "images": [],
+  "origin": {
+    "placeId": "Q1899",
+    "placeName": "Київ",
+    "region": "KYIV_CITY",
+    "regionName": "Київ",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 50.45225274333278,
+    "lon": 30.522140226554164
+  },
+  "dates": {
+    "birth": "1933",
+    "death": "1996",
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [
+    "поетичне кіно"
+  ],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Тіні",
+        "year": 1965,
+        "type": "ROLE",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Білий птах",
+        "year": 1971,
+        "type": "FILM",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 4857,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

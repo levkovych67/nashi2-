@@ -1,0 +1,68 @@
+{
+  "id": "c3437d6db3f1d3d6bb84bc30",
+  "slug": "lesia-romanyshyn",
+  "name": "Леся Романишин",
+  "kind": "PERSON",
+  "disciplines": [
+    "LITERATURE"
+  ],
+  "gender": "FEMALE",
+  "tagline": "українська письменниця й драматургиня (вигаданий профіль)",
+  "summary": "Вигаданий профіль для студії «Наші». Леся Романишин — українська письменниця, поетка й драматургиня з Буковини.",
+  "description": "Вигаданий профіль для студії «Наші». Леся Романишин — українська письменниця, поетка й драматургиня з Буковини.",
+  "textSource": null,
+  "images": [],
+  "origin": {
+    "placeId": "Q157725",
+    "placeName": "Чернівці",
+    "region": "CHERNIVTSI",
+    "regionName": "Чернівецька область",
+    "basis": "BIRTH",
+    "precision": "SETTLEMENT",
+    "lat": 48.278622989739596,
+    "lon": 25.964417828368518
+  },
+  "dates": {
+    "birth": "1952",
+    "death": null,
+    "activeFrom": null,
+    "activeTo": null
+  },
+  "genres": [],
+  "materials": {
+    "clips": [],
+    "works": [
+      {
+        "title": "Сад над Прутом",
+        "year": 1979,
+        "type": "BOOK",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Вітражі",
+        "year": 1988,
+        "type": "POETRY",
+        "url": null,
+        "image": null
+      },
+      {
+        "title": "Голоси",
+        "year": 1992,
+        "type": "PLAY",
+        "url": null,
+        "image": null
+      }
+    ],
+    "videos": [],
+    "music": []
+  },
+  "links": [],
+  "youtubeChannelUrl": null,
+  "likesCount": 9055,
+  "hasAudio": false,
+  "updatedAt": "2026-11-08T18:35:57Z",
+  "biography": null,
+  "projects": [],
+  "products": []
+}

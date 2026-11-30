@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildFixtures } from './lib/fixtures.mjs';
 import { hasDeezerTrack, withEnrichment, withTrack } from './lib/enrichment.mjs';
-import { hash } from './lib/pin.mjs';
+import { demoImages, portraitSvg, withDisciplinesDemo, workSvg } from './lib/disciplines-demo.mjs';
+import { encodeMapData } from './lib/map-data.mjs';
 import { synthClip, writeWav } from './lib/wav.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -15,30 +16,62 @@ const usage = 'Usage: node scripts/build-fixtures.mjs --dry-run <V1.json> [--reg
 const readJson = path => JSON.parse(readFileSync(path,'utf8'));
 const demo = readJson(join(scripts,'../fixtures/enrichment-demo.json'));
 const radio = readJson(join(scripts,'../fixtures/radio-demo.json'));
+const disciplinesDemo = readJson(join(scripts,'../fixtures/disciplines-demo.json'));
+/** Where the fixture's own avatars would be (none of the V1 photos is ours): thumbBase of /map/details. */
+const THUMB_BASE = 'https://cdn.nashi.example/';
+const writeJsonFile = (path,value) => writeFileSync(path,JSON.stringify(value,null,2)+'\n');
+/** map-dots.json and map-details.json (D-147) from the pins of map-pins.json. */
+function writeMapData(dir, pins) {
+  const {dots,details} = encodeMapData(pins.version,pins.pins,THUMB_BASE);
+  writeJsonFile(join(dir,'map-dots.json'),dots);
+  writeJsonFile(join(dir,'map-details.json'),details);
+}
+/** The demo portraits and work pictures of disciplines-demo.json. */
+function writeDemoImages(dir) {
+  const {portraits,works} = demoImages(disciplinesDemo);
+  for (const n of portraits) writeFileSync(join(dir,'img','portrait-'+n+'.svg'),portraitSvg(n));
+  for (const n of works) writeFileSync(join(dir,'img','work-'+n+'.svg'),workSvg(n));
+}
 if (values['patch-only']) {
   // Без мережі й знімка V1: дописує поля збагачення в наявні профілі (демо-збагачення з enrichment-demo.json, треки
-  // випадкової музики з radio-demo.json) і `hasTrack` у піни.
+  // випадкової музики з radio-demo.json), `hasTrack` і дисципліни в піни, митців інших дисциплін
+  // (disciplines-demo.json, D-136) з перерахованими областями, пунктами, фільтрами й списком, і стовпчикові дані карти.
   const root = resolve(values.out ?? join(scripts,'../fixtures'));
   const dir = join(root,'musicians');
-  const slugs = readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'index.json').map(f => f.slice(0,-5));
+  const files = readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'index.json').map(f => f.slice(0,-5));
+  // the order of profile-slugs.json first (the order buildFixtures writes), then any profile it does not list
+  const listed = readJson(join(root,'profile-slugs.json')).filter(slug => files.includes(slug));
+  const slugs = [...listed,...files.filter(slug => !listed.includes(slug))];
   const tracks = new Set();
+  const details = {};
   for (const slug of slugs) {
-    const file = join(dir,slug+'.json');
-    const profile = withEnrichment(readJson(file),demo,radio);
+    const profile = withEnrichment(readJson(join(dir,slug+'.json')),demo,radio);
     if (hasDeezerTrack(profile)) tracks.add(slug);
-    writeFileSync(file,JSON.stringify(profile,null,2)+'\n');
+    details[slug] = profile;
   }
-  const pinsFile = join(root,'map-pins.json');
-  const pins = readJson(pinsFile).pins.map(pin => withTrack(pin,tracks.has(pin.slug)));
-  writeFileSync(pinsFile,JSON.stringify({version:hash(JSON.stringify(pins)).toString('hex').slice(0,8),pins},null,2)+'\n');
-  console.log(JSON.stringify({patched:slugs.length,demo:demo.slug,tracks:tracks.size}));
+  const read = name => readJson(join(root,name));
+  const pins = read('map-pins.json').pins.map(pin => withTrack(pin,tracks.has(pin.slug)));
+  const set = withDisciplinesDemo({pins:{pins},places:read('map-places.json'),regions:read('map-regions.json'),
+    index:read('musicians/index.json'),details},disciplinesDemo);
+  for (const slug of slugs) if (!set.details[slug]) rmSync(join(dir,slug+'.json'));
+  for (const [slug,profile] of Object.entries(set.details)) writeJsonFile(join(dir,slug+'.json'),profile);
+  writeJsonFile(join(root,'map-pins.json'),set.pins);
+  writeJsonFile(join(root,'map-places.json'),set.places);
+  writeJsonFile(join(root,'map-regions.json'),set.regions);
+  writeJsonFile(join(root,'filters.json'),set.filters);
+  writeJsonFile(join(root,'places-search.json'),set.placeSearch);
+  writeJsonFile(join(dir,'index.json'),set.index);
+  writeJsonFile(join(root,'profile-slugs.json'),Object.keys(set.details));
+  writeDemoImages(root);
+  writeMapData(root,set.pins);
+  console.log(JSON.stringify({patched:slugs.length,demo:demo.slug,tracks:tracks.size,disciplinesDemo:disciplinesDemo.length,pins:set.pins.pins.length,version:set.pins.version}));
   process.exit(0);
 }
 if (!values['dry-run']) throw new Error(usage);
 const records = readJson(values['dry-run']);
 const meta = readJson(values['regions-meta'] ?? join(scripts,'../geo/regions-meta.json'));
 const extras = readJson(join(scripts,'fixture-extras.json'));
-const set = buildFixtures(records,meta,extras,demo,radio);
+const set = withDisciplinesDemo(buildFixtures(records,meta,extras,demo,radio),disciplinesDemo);
 const out = resolve(values.out ?? join(scripts,'../fixtures'));
 const marker = '.nashi-fixtures';
 const names = ['map-pins.json','map-regions.json','map-places.json','filters.json','places-search.json','profile-slugs.json'];
@@ -64,6 +97,8 @@ function writeSet(stage) {
   for (const [id,fragment] of Object.entries(set.fragments)) writeJson('fragments/'+id+'.json',fragment);
   for (let i=1; i<=6; i++) writeFileSync(join(stage,'audio','clip-0'+i+'.wav'),writeWav(synthClip(i),22050));
   for (let i=1; i<=extras.length; i++) writeFileSync(join(stage,'img','extra-'+i+'.svg'),cover(i-1));
+  writeDemoImages(stage);
+  writeMapData(stage,set.pins);
   writeFileSync(join(stage,marker),'Built by contracts/scripts/build-fixtures.mjs\n');
 }
 function generate() {

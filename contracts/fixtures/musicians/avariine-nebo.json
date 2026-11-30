@@ -3,6 +3,10 @@
   "slug": "avariine-nebo",
   "name": "Аварійне Небо",
   "kind": "BAND",
+  "disciplines": [
+    "MUSIC"
+  ],
+  "gender": null,
   "tagline": "український рок-гурт",
   "summary": "ANEBO — український рок-гурт",
   "description": "ANEBO — український рок-гурт",
