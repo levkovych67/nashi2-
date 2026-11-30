@@ -44,7 +44,7 @@ export const REQUIRED_COPY_KEYS = [
 // Section 6, column "Технічні ID". `identity` and `map.basemap` have free ids and are absent.
 export const TECHNICAL_VARIANTS = {
   'map.initial-view': ['UKRAINE', 'UKRAINE_WITH_NEAR_ME_PROMPT'],
-  'map.aggregation': ['REGION_PLACE_PIN', 'PLACE_PIN', 'CHOROPLETH_PLACE_PIN'],
+  'map.aggregation': ['REGION_PLACE_PIN', 'PLACE_PIN', 'CHOROPLETH_PLACE_PIN', 'DOTS_PIN'],
   'map.pin': ['AVATAR_RING', 'DROP_ICON', 'DOT_LABEL'],
   'map.cluster': ['BUBBLE_COUNT', 'BUBBLE_COUNT_LABEL'],
   'map.origin-notice': ['PERSISTENT_CHIP', 'LEGEND_BAR', 'PIN_CARD_LABEL'],

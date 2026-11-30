@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '../../api/types.gen'
 import type { MapItem } from '../../core/map/aggregation'
-import { capMarkers, clusterNames, isUnsplittableStack, itemKey, largestPlaceNear, stackPins } from './markers'
+import { capMarkers, clusterNames, isUnsplittableStack, itemKey, largestPlaceNear, POP_DELAY_MAX_MS, popDelayMs, stackPins } from './markers'
 import { createPointIndex } from './pointIndex'
 
 type MapPin = components['schemas']['MapPin']
@@ -15,6 +15,23 @@ const place = (placeId: string, lon: number, lat: number, count: number): PlaceS
 })
 const single = (id: string): MapItem => ({ kind: 'pin', pin: pin(id, 24, 49) })
 const cluster = (id: number): MapItem => ({ kind: 'pinCluster', id, lon: 24, lat: 49, count: 2 })
+
+describe('popDelayMs (D-94)', () => {
+  it('is the same for the same key and stays within 0…180 ms', () => {
+    const keys = Array.from({ length: 500 }, (_, i) => `m:${i.toString(16).padStart(24, '0')}`)
+    const delays = keys.map(popDelayMs)
+    expect(keys.map(popDelayMs)).toEqual(delays)
+    expect(POP_DELAY_MAX_MS).toBe(180)
+    expect(Math.min(...delays)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...delays)).toBeLessThanOrEqual(180)
+    expect(delays.every(Number.isInteger)).toBe(true)
+  })
+
+  it('spreads neighbouring keys over the range, so a city does not pop as one block', () => {
+    const delays = new Set(Array.from({ length: 50 }, (_, i) => popDelayMs(`m:${i}`)))
+    expect(delays.size).toBeGreaterThan(25)
+  })
+})
 
 describe('capMarkers', () => {
   it('keeps every item up to the limit', () => {

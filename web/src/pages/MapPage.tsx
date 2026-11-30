@@ -12,6 +12,7 @@ import { MapOverlays } from '../ui/map/MapOverlays'
 import { MapView } from '../ui/map/MapView'
 import { NearMeButton } from '../ui/map/NearMeButton'
 import { OriginNotice } from '../ui/map/OriginNotice'
+import { DOTS_LAYER_ID, PinDots } from '../ui/map/PinDots'
 import { PinStackList } from '../ui/map/PinStackList'
 import { MusicianPreview } from '../ui/musician/MusicianPreview'
 import { ResultsCount } from '../ui/map/ResultsCount'
@@ -39,8 +40,13 @@ export default function MapPage() {
             initialCamera={map.initialCamera}
             onViewport={handlers.onViewport}
             onBackgroundClick={handlers.closeSheets}
+            dotsLayerId={map.dots ? DOTS_LAYER_ID : undefined}
+            onDotsClick={handlers.onDots}
           >
-            <MapOverlays fillOpacity={map.fillOpacity} />
+            <MapOverlays fillOpacity={map.fillOpacity} beforeId={map.dots ? DOTS_LAYER_ID : undefined} />
+            {map.dots && map.placeMaxZoom !== undefined && map.dotPins.length > 0 && (
+              <PinDots pins={map.dotPins} placeMaxZoom={map.placeMaxZoom} />
+            )}
             <MapMarkers
               items={map.items}
               names={map.names}

@@ -7,6 +7,7 @@ import { DEFAULT_COPY } from '../../core/i18n/defaults.uk'
 import { BottomSheet } from '../layout/BottomSheet'
 import { OriginNotice } from './OriginNotice'
 import { PinMarker } from './PinMarker'
+import { popDelayMs } from './markers'
 import { PinStackList } from './PinStackList'
 import { RegionBubble } from './RegionBubble'
 import { AvatarRing, initials } from './variants/AvatarRing'
@@ -94,6 +95,23 @@ describe('PinMarker', () => {
     expect(button.querySelector('[data-initials]')?.getAttribute('data-initials')).toBe('ОЕ')
     fireEvent.error(button.querySelector('img')!)
     expect(button.querySelector('img')).toBeNull()
+  })
+
+  it('pops up with a delay of its own, and says when it plays (D-94, D-100)', () => {
+    const { button } = renderPin()
+    expect(button.classList.contains('n-marker--pop')).toBe(true)
+    expect(button.style.getPropertyValue('--n-pop-delay')).toBe(`${popDelayMs('m:id-1')}ms`)
+    expect(button.dataset.playing).toBeUndefined()
+    cleanup()
+    expect(renderPin({ playing: true }).button.dataset.playing).toBe('true')
+  })
+
+  it('shows the photo only once it has loaded; the initials are there before (D-94)', () => {
+    renderPin({ pin: pin({ thumbUrl: 'https://example.org/a.jpg' }) })
+    const img = screen.getByTestId('pin').querySelector('img')!
+    expect(img.dataset.loaded).toBeUndefined()
+    fireEvent.load(img)
+    expect(img.dataset.loaded).toBe('true')
   })
 
   it('initials take the first letters of the first two words', () => {

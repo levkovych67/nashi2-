@@ -17,6 +17,16 @@ export function capMarkers(items: MapItem[], max = MAX_DOM_MARKERS): { items: Ma
   return { items: items.filter((i) => i.kind !== 'pin' && i.kind !== 'place').slice(0, max), capped: true }
 }
 
+/** The pins of a city pop up one after another, within this long (D-94). */
+export const POP_DELAY_MAX_MS = 180
+
+/** Delay of a marker's pop-up animation, 0…180 ms, from its key (FNV-1a): the same every time the marker appears. */
+export function popDelayMs(key: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193)
+  return (h >>> 0) % (POP_DELAY_MAX_MS + 1)
+}
+
 export function itemKey(item: MapItem): string {
   switch (item.kind) {
     case 'region': return `r:${item.code}`

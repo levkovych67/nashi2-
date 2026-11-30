@@ -25,7 +25,7 @@ export const DEFAULT_VARIANTS: Record<DecisionId, string> = {
 // `map.basemap` are free-form (tokens / map-style are read from files), so they are absent.
 export const SUPPORTED_VARIANTS: Partial<Record<DecisionId, readonly string[]>> = {
   'map.initial-view': ['UKRAINE', 'UKRAINE_WITH_NEAR_ME_PROMPT'],
-  'map.aggregation': ['REGION_PLACE_PIN', 'PLACE_PIN', 'CHOROPLETH_PLACE_PIN'],
+  'map.aggregation': ['REGION_PLACE_PIN', 'PLACE_PIN', 'CHOROPLETH_PLACE_PIN', 'DOTS_PIN'],
   'map.pin': ['AVATAR_RING', 'DROP_ICON', 'DOT_LABEL'],
   'map.cluster': ['BUBBLE_COUNT', 'BUBBLE_COUNT_LABEL'],
   'map.origin-notice': ['PERSISTENT_CHIP', 'LEGEND_BAR', 'PIN_CARD_LABEL'],

@@ -46,6 +46,10 @@ describe('levelForZoom', () => {
     expect([5, 7, 9.99, 10, 17].map((z) => levelForZoom(z, T, 'PLACE_PIN'))).toEqual(['PLACE', 'PLACE', 'PLACE', 'PIN', 'PIN'])
   })
 
+  it('DOTS_PIN: dots below the place threshold, pins from it (D-91)', () => {
+    expect([5, 7, 9.99, 10, 17].map((z) => levelForZoom(z, T, 'DOTS_PIN'))).toEqual(['DOTS', 'DOTS', 'DOTS', 'PIN', 'PIN'])
+  })
+
   it('CHOROPLETH_PLACE_PIN follows the same thresholds as REGION_PLACE_PIN', () => {
     const modes: AggregationMode[] = ['CHOROPLETH_PLACE_PIN', 'REGION_PLACE_PIN']
     const [a, b] = modes.map((m) => [5, 7, 10].map((z) => levelForZoom(z, T, m)))
@@ -107,6 +111,16 @@ describe('buildIndexes', () => {
     expect(at17).toHaveLength(1)
     expect(countOf(at17[0])).toBe(2)
     expect(idx.expansionZoom(at17[0])).toBeGreaterThan(17)
+  })
+
+  it('DOTS_PIN: no markers at the dots level, the pins and their clusters from the place threshold (D-91, D-104)', () => {
+    const idx = build({ mode: 'DOTS_PIN' })
+    expect(idx.level(6)).toBe('DOTS')
+    expect(idx.items(WORLD, 6)).toEqual([])
+    expect(idx.items(WORLD, 9.99)).toEqual([])
+    const atPin = idx.items(WORLD, 12)
+    expect(atPin.map((i) => i.kind).sort()).toEqual(['pin', 'pin', 'pinCluster'])
+    expect(idx.total).toBe(4)
   })
 
   it('expansionZoom for non-cluster items', () => {

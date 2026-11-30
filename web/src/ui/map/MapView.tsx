@@ -12,6 +12,8 @@ import { ZoomButtons } from './ZoomButtons'
 import './map.css'
 
 export interface Viewport { zoom: number; bbox: BBox; center: [lon: number, lat: number] }
+/** Taps this many px around the dots still hit them: a dot is 5–8 px across, a finger is not (D-93). */
+export const DOTS_HIT_PX = 12
 export interface InitialCamera { center: [lon: number, lat: number]; zoom: number }
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -47,13 +49,16 @@ function useElementSize(ref: RefObject<HTMLElement | null>): Size | null {
  * viewport after load and after every move; `level` and the zoom are exposed as `data-level` / `data-zoom` for tests
  * and the skin. The basemap opens in the colours of the current theme and is recoloured in place when it changes.
  */
-export function MapView({ ref, level, initialCamera, onViewport, onBackgroundClick, children }: {
+export function MapView({ ref, level, initialCamera, onViewport, onBackgroundClick, dotsLayerId, onDotsClick, children }: {
   ref?: Ref<MapRef>
   level: MapLevel | null
   /** Where to open instead of the whole of Ukraine (Back to a remembered camera). Read once, on mount. */
   initialCamera?: InitialCamera | null
   onViewport(viewport: Viewport): void
   onBackgroundClick(): void
+  /** The layer of the dots (DOTS_PIN): a tap on or near them calls `onDotsClick` instead of `onBackgroundClick`. */
+  dotsLayerId?: string
+  onDotsClick?(lngLat: [lon: number, lat: number]): void
   children?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -66,6 +71,7 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
   const limits = useMemo(() => (size ? mapLimits(size, overview.padding) : null), [size, overview])
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
+  const [overDots, setOverDots] = useState(false)
 
   useEffect(() => {
     if (map) applyMapPaint(map, theme)
@@ -86,10 +92,22 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
     setMap(target)
     report({ target })
   }
+  // Dots under the point, within DOTS_HIT_PX. The layer has a maxzoom, so from the place threshold on it finds none.
+  const dotsAt = (e: MapLayerMouseEvent): boolean => {
+    if (!dotsLayerId || !e.target.getLayer(dotsLayerId)) return false
+    const { x, y } = e.point
+    const box: [[number, number], [number, number]] = [[x - DOTS_HIT_PX, y - DOTS_HIT_PX], [x + DOTS_HIT_PX, y + DOTS_HIT_PX]]
+    return e.target.queryRenderedFeatures(box, { layers: [dotsLayerId] }).length > 0
+  }
   const onClick = (e: MapLayerMouseEvent) => {
     // a tap on a marker reaches the map too; only a tap on the map itself closes sheets
     if ((e.originalEvent.target as Element | null)?.closest('.maplibregl-marker')) return
-    onBackgroundClick()
+    if (onDotsClick && dotsAt(e)) onDotsClick([e.lngLat.lng, e.lngLat.lat])
+    else onBackgroundClick()
+  }
+  // a pointer over the dots shows they can be pressed (a mouse only: touch has no hover; not while dragging)
+  const onMouseMove = (e: MapLayerMouseEvent) => {
+    if (e.originalEvent.buttons === 0) setOverDots(dotsAt(e))
   }
 
   return (
@@ -115,6 +133,9 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
           onLoad={onLoad}
           onMoveEnd={report}
           onClick={onClick}
+          onMouseMove={dotsLayerId ? onMouseMove : undefined}
+          onMouseOut={() => setOverDots(false)}
+          cursor={overDots ? 'pointer' : undefined}
         >
           {children}
         </Map>

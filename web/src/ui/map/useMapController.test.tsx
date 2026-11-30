@@ -392,6 +392,63 @@ describe('useMapController', () => {
     })
   })
 
+  describe('APPROVED DOTS_PIN (D-91…D-93)', () => {
+    const dots = loadDesignConfig({
+      schemaVersion: 1,
+      decisions: { 'map.aggregation': { variant: 'DOTS_PIN', status: 'APPROVED' } },
+    })
+    const UKRAINE = { zoom: 5.5, bbox: [22, 44, 41, 53] as [number, number, number, number], center: [31.5, 48.5] as [number, number] }
+    const LVIV_PINS = { zoom: 10.5, bbox: [23.9, 49.7, 24.2, 49.95] as [number, number, number, number], center: [24.03, 49.84] as [number, number] }
+
+    it('the overview is dots: no markers, every filtered pin a dot', async () => {
+      const { result } = setup(dots)
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
+      act(() => result.current.handlers.onViewport(UKRAINE))
+      expect(result.current.level).toBe('DOTS')
+      expect(result.current.dots).toBe(true)
+      expect(result.current.items).toEqual([])
+      expect(result.current.showBack).toBe(false)
+      act(() => result.current.handlers.applyRegions(['LVIV']))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(484))
+      expect(result.current.dotPins.every((p) => p.region === 'LVIV')).toBe(true)
+    })
+
+    it('from the place threshold on, the pins and their clusters as markers', async () => {
+      const { result } = setup(dots)
+      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
+      act(() => result.current.handlers.onViewport(LVIV_PINS))
+      expect(result.current.level).toBe('PIN')
+      expect(result.current.items.length).toBeGreaterThan(0)
+      expect(result.current.items.every((i) => i.kind === 'pin' || i.kind === 'pinCluster')).toBe(true)
+      expect(result.current.showBack).toBe(true)
+    })
+
+    it('a tap on the dots eases to the tap at half a zoom past the place threshold', async () => {
+      const { result } = setup(dots)
+      const easeTo = vi.fn()
+      ;(result.current.mapRef as { current: unknown }).current = { easeTo }
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => result.current.handlers.onDots([24.03, 49.84]))
+      expect(easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [24.03, 49.84], zoom: 10.5 }))
+      expect(easeTo.mock.calls[0][0].duration).toBeGreaterThan(0)
+    })
+
+    it('with reduced motion the tap jumps there at once', async () => {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }))
+      const { result } = setup(dots)
+      const easeTo = vi.fn()
+      ;(result.current.mapRef as { current: unknown }).current = { easeTo }
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => result.current.handlers.onDots([30.52, 50.45]))
+      expect(easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [30.52, 50.45], zoom: 10.5, duration: 0 }))
+    })
+
+    it('other modes have no dots', () => {
+      const { result } = setup()
+      expect(result.current.dots).toBe(false)
+    })
+  })
+
   describe('APPROVED CHOROPLETH_PLACE_PIN + UKRAINE_WITH_NEAR_ME_PROMPT (the studio proposal)', () => {
     const approved = loadDesignConfig({
       schemaVersion: 1,

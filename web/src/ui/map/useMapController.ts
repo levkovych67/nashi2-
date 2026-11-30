@@ -42,12 +42,17 @@ export interface MapHandlers extends MarkerHandlers {
   /** Position → region → camera. Does not write ?region. A refusal or a position outside Ukraine shows a toast. */
   nearMe(): void
   toggleSound(): void
+  /** A tap on the dots (DOTS_PIN): eases to it, half a zoom past the place threshold, where its pins pop up (D-93). */
+  onDots(lngLat: [lon: number, lat: number]): void
   /** Loads the map data that failed to load again. */
   retryLoad(): void
 }
 
 // close enough that the musician's pin stands out of any cluster
 const PIN_ZOOM = 16
+/** A tap on the dots lands this far past the place threshold: the pins are out, the city still fits (D-93). */
+const DOTS_ZOOM_STEP = 0.5
+const DOTS_EASE_MS = 800
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
 const WORLD: BBox = [-180, -85, 180, 85]
 const NO_MARKERS = { items: [] as MapItem[], capped: false }
@@ -80,7 +85,9 @@ export function useMapController() {
   const filtersQuery = useFilters()
   const filtersReady = filtersQuery.isSuccess
   const filterDefs = filtersQuery.data
-  const regionMaxZoom = usePublicConfig().data?.map.regionMaxZoom
+  const mapConfig = usePublicConfig().data?.map
+  const regionMaxZoom = mapConfig?.regionMaxZoom
+  const placeMaxZoom = mapConfig?.placeMaxZoom
 
   const queryClient = useQueryClient()
   const location = useLocation()
@@ -137,9 +144,9 @@ export function useMapController() {
   const previewPin = previewId ? pinById.get(previewId) : undefined
   const playingId = audio.status === 'playing' ? audio.musicianId : null
 
-  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, loadError, retry })
+  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, loadError, retry })
   useLayoutEffect(() => {
-    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: audio.status === 'blocked', notify: toast.show, loadError, retry }
+    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: audio.status === 'blocked', notify: toast.show, loadError, retry }
   })
 
   const handlers = useMemo<MapHandlers>(() => {
@@ -253,6 +260,12 @@ export function useMapController() {
         writeMuted(!wasMuted)
         if (!wasMuted) stopAudio()
       },
+      onDots(center) {
+        closeSheets()
+        const zoom = now().placeMaxZoom
+        if (zoom === undefined) return
+        mapRef.current?.easeTo({ center, zoom: zoom + DOTS_ZOOM_STEP, duration: prefersReducedMotion() ? 0 : DOTS_EASE_MS, essential: true })
+      },
       retryLoad: () => now().retry(),
     }
   }, [])
@@ -320,6 +333,11 @@ export function useMapController() {
     names,
     placeName,
     numeralRegions: mode === 'CHOROPLETH_PLACE_PIN',
+    /** map.aggregation = DOTS_PIN: the filtered pins are dots below the place threshold (PinDots). */
+    dots: mode === 'DOTS_PIN',
+    /** The pins the dots stand for: those matching the filters (empty until the pins have loaded). */
+    dotPins: visiblePins,
+    placeMaxZoom,
     fillOpacity,
     /** The regions are shaded by count (CHOROPLETH_PLACE_PIN at region level): the key «Менше — Більше» explains it. */
     choroplethLegend: choropleth,

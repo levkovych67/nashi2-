@@ -1,12 +1,16 @@
-import { memo, type ComponentType } from 'react'
+import { memo, type ComponentType, type CSSProperties } from 'react'
 import type { components } from '../../api/types.gen'
 import { useCopy } from '../../core/i18n/copy'
+import { itemKey, popDelayMs } from './markers'
 import { usePinInput, type PinInput } from './pinInput'
 import type { PinSkinProps } from './variants/AvatarRing'
 
 type MapPin = components['schemas']['MapPin']
 
-/** A musician's pin. Hover is reported only for a mouse pointer; a click says whether a mouse or a tap made it. */
+/**
+ * A musician's pin. Hover is reported only for a mouse pointer; a click says whether a mouse or a tap made it. It pops
+ * up when it appears (D-94), after a delay of its own so the pins of a city come one by one.
+ */
 export const PinMarker = memo(function PinMarker({ pin, placeName, playing, selected, skin: Skin, badge: Badge = null, onActivate, onHoverStart, onHoverEnd }: {
   pin: MapPin
   placeName: string
@@ -24,10 +28,12 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
   return (
     <button
       type="button"
-      className="n-marker"
+      className="n-marker n-marker--pop"
+      style={{ '--n-pop-delay': `${popDelayMs(itemKey({ kind: 'pin', pin }))}ms` } as CSSProperties}
       data-testid="pin"
       data-slug={pin.slug}
       data-has-audio={String(pin.hasAudio)}
+      data-playing={playing || undefined}
       aria-label={t('pin.ariaLabel', { name: pin.name, place: placeName })}
       aria-pressed={selected}
       onPointerDown={input.onPointerDown}

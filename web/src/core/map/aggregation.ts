@@ -7,8 +7,9 @@ type RegionStat = components['schemas']['RegionStat']
 type PlaceStat = components['schemas']['PlaceStat']
 type Region = components['schemas']['Region']
 
-export type AggregationMode = 'REGION_PLACE_PIN' | 'PLACE_PIN' | 'CHOROPLETH_PLACE_PIN'
-export type MapLevel = 'REGION' | 'PLACE' | 'PIN'
+export type AggregationMode = 'REGION_PLACE_PIN' | 'PLACE_PIN' | 'CHOROPLETH_PLACE_PIN' | 'DOTS_PIN'
+/** DOTS (DOTS_PIN only): every pin is a dot of a WebGL layer, no DOM markers (D-91, D-92). */
+export type MapLevel = 'REGION' | 'PLACE' | 'PIN' | 'DOTS'
 export interface Thresholds { regionMaxZoom: number; placeMaxZoom: number }
 export type BBox = [west: number, south: number, east: number, north: number]
 export type MapItem =
@@ -32,6 +33,7 @@ const PIN_CLUSTER_MAX_ZOOM = MAX_MAP_ZOOM
 
 export function levelForZoom(zoom: number, t: Thresholds, mode: AggregationMode): MapLevel {
   if (zoom >= t.placeMaxZoom) return 'PIN'
+  if (mode === 'DOTS_PIN') return 'DOTS'
   if (mode !== 'PLACE_PIN' && zoom < t.regionMaxZoom) return 'REGION'
   return 'PLACE'
 }
@@ -115,6 +117,8 @@ export function buildIndexes(input: {
     total: loaded ? filtered.length : regionItems.reduce((sum, r) => sum + r.count, 0),
     items(bbox, zoom) {
       const lvl = level(zoom)
+      // the dots are a map layer over all the filtered pins (PinDots), not markers
+      if (lvl === 'DOTS') return []
       if (lvl === 'REGION') {
         const [w, s, e, n] = bbox
         return regionItems.filter((r) => r.lon >= w && r.lon <= e && r.lat >= s && r.lat <= n)

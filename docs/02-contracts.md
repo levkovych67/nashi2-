@@ -438,7 +438,7 @@ lon = lon0 + (r · sin θ) / (111320 · cos(lat0 · π / 180))
 | `identity` | Айдентика: логотип, палітра, шрифти, тон голосу | вільні ID напрямів; продукт читає лише `tokens.json` |
 | `map.basemap` | Стиль базової карти | вільні; продукт читає `map-style.json` |
 | `map.initial-view` | Початковий вигляд | `UKRAINE`, `UKRAINE_WITH_NEAR_ME_PROMPT` |
-| `map.aggregation` | Як показати кількість | `REGION_PLACE_PIN` (3 рівні, D-12), `PLACE_PIN` (2 рівні, без областей), `CHOROPLETH_PLACE_PIN` (області заливкою з числом) |
+| `map.aggregation` | Як показати кількість | `REGION_PLACE_PIN` (3 рівні, D-12), `PLACE_PIN` (2 рівні, без областей), `CHOROPLETH_PLACE_PIN` (області заливкою з числом), `DOTS_PIN` (усі піни цяточками до міського рівня, далі піни — D-91) |
 | `map.pin` | Вигляд піна музиканта | `AVATAR_RING`, `DROP_ICON`, `DOT_LABEL` |
 | `map.cluster` | Вигляд бульбашки з числом | `BUBBLE_COUNT`, `BUBBLE_COUNT_LABEL` (число + назва пункту/області) |
 | `map.origin-notice` | Пояснення геомітки | `PERSISTENT_CHIP`, `LEGEND_BAR`, `PIN_CARD_LABEL` (можна поєднувати; хоча б один постійний — D-14) |

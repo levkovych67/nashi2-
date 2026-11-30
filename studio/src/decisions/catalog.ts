@@ -52,6 +52,7 @@ export const DECISIONS = [
     'REGION_PLACE_PIN',
     'PLACE_PIN',
     'CHOROPLETH_PLACE_PIN',
+    'DOTS_PIN',
   ),
   decision(
     'map.pin',

@@ -17,15 +17,15 @@
     },
     "map.initial-view": {
       "status": "APPROVED",
-      "variant": "UKRAINE_WITH_NEAR_ME_PROMPT",
+      "variant": "UKRAINE",
       "approvedBy": "Bohdan Levkovych",
-      "approvedAt": "2026-11-25"
+      "approvedAt": "2026-11-30"
     },
     "map.aggregation": {
       "status": "APPROVED",
-      "variant": "CHOROPLETH_PLACE_PIN",
+      "variant": "DOTS_PIN",
       "approvedBy": "Bohdan Levkovych",
-      "approvedAt": "2026-11-25"
+      "approvedAt": "2026-11-30"
     },
     "map.pin": {
       "status": "APPROVED",
