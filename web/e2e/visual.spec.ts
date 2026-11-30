@@ -125,6 +125,12 @@ test('map: pin level', async ({ page }) => {
   await shot(page, 'map-pin.png')
 })
 
+test('design admin (development only): the three morphs, BUBBLE recommended and chosen', async ({ page }) => {
+  await page.goto('/design-admin')
+  await expect(page.getByTestId('morph-bubble').getByTestId('pin')).toHaveCount(6)
+  await shot(page, 'design-admin.png')
+})
+
 test('musician profile window', async ({ page }) => {
   await page.goto('/?musician=okean-elzy')
   await expect(page.getByTestId('musician-preview')).toBeVisible({ timeout: 15_000 })
@@ -223,6 +229,15 @@ test.describe('dark theme (evening)', () => {
   test('map: the random music player', async ({ page }) => {
     await radioShot(page, 'dark-map-radio.png')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+
+  test('design admin: the decisions table', async ({ page }) => {
+    await page.goto('/design-admin')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByTestId('morph-iris').getByTestId('pin')).toHaveCount(6)
+    await page.getByTestId('design-admin').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(page.getByTestId('design-admin-reset')).toBeInViewport()
+    await shot(page, 'dark-design-admin.png')
   })
 
   test('musician page top', async ({ page }) => {
