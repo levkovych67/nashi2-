@@ -65,9 +65,9 @@
     },
     "musician.preview": {
       "status": "APPROVED",
-      "variant": "BOTTOM_SHEET",
+      "variant": "FLOATING_CARD",
       "approvedBy": "Bohdan Levkovych",
-      "approvedAt": "2026-11-25"
+      "approvedAt": "2026-11-30"
     },
     "musician.page": {
       "status": "APPROVED",

@@ -28,21 +28,18 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 
 /** Mock data is answered inside the page, so the response is patched there: hasAudio=false for Okean Elzy. */
-async function withoutAudio(page: Page, what: 'pins' | 'musician') {
-  await page.addInitScript((kind) => {
+async function withoutAudio(page: Page) {
+  await page.addInitScript(() => {
     const original = window.fetch.bind(window)
     window.fetch = async (...args) => {
       const res = await original(...args)
       const url = args[0] instanceof Request ? args[0].url : String(args[0])
-      const hit = kind === 'pins' ? /\/map\/pins/.test(url) : /\/musicians\/okean-elzy$/.test(url)
-      if (!hit) return res
+      if (!/\/musicians\/okean-elzy$/.test(url)) return res
       const body = await res.json()
-      if (kind === 'pins') {
-        for (const p of body.pins) if (p.slug === 'okean-elzy') p.hasAudio = false
-      } else body.hasAudio = false
+      body.hasAudio = false
       return new Response(JSON.stringify(body), { status: res.status, headers: res.headers })
     }
-  }, what)
+  })
 }
 
 const likes = (page: Page): Locator[] => [page.getByTestId('likes-count')]
@@ -93,10 +90,10 @@ test('map: pin level', async ({ page }) => {
   await shot(page, 'map-pin.png')
 })
 
-test('musician preview', async ({ page }) => {
+test('musician profile window', async ({ page }) => {
   await page.goto('/?musician=okean-elzy')
   await expect(page.getByTestId('musician-preview')).toBeVisible({ timeout: 15_000 })
-  // the card first shows the pin, then the details (place, likes): shoot it complete
+  // the window first shows the pin, then the details: shoot it complete
   await expect(page.getByTestId('musician-preview').getByTestId('likes-count')).toBeVisible()
   await shot(page, 'preview.png', likes(page))
 })
@@ -140,7 +137,7 @@ test('suggestion form: review step', async ({ page }) => {
 })
 
 test('empty state: musician page without a fragment', async ({ page }) => {
-  await withoutAudio(page, 'musician')
+  await withoutAudio(page)
   await page.goto('/m/okean-elzy')
   await expect(page.getByText(text('musician.noAudio'))).toBeVisible()
   // the hero is covered by musician-page.png; here the audio area with the empty state is scrolled into view
@@ -150,13 +147,12 @@ test('empty state: musician page without a fragment', async ({ page }) => {
   await shot(page, 'empty-no-fragment-page.png', likes(page))
 })
 
-test('empty state: preview without a fragment', async ({ page }) => {
-  await withoutAudio(page, 'pins')
-  await page.goto('/?musician=okean-elzy')
-  const card = page.getByTestId('musician-preview')
-  await expect(card.getByText(text('musician.noAudio'))).toBeVisible({ timeout: 15_000 })
-  await expect(card.getByTestId('likes-count')).toBeVisible()
-  await shot(page, 'empty-no-fragment-preview.png', likes(page))
+test('empty state: profile window without works', async ({ page }) => {
+  await page.goto('/?musician=999')
+  const notice = page.getByTestId('musician-preview').getByTestId('musician-no-works')
+  await expect(notice).toBeVisible({ timeout: 15_000 })
+  await notice.scrollIntoViewIfNeeded()
+  await shot(page, 'empty-no-works-preview.png', likes(page))
 })
 
 test('empty state: nothing found in the region filter', async ({ page, isMobile }) => {

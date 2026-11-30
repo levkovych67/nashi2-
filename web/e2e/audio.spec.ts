@@ -64,20 +64,24 @@ test.describe('desktop hover', () => {
 test.describe('mobile tap', () => {
   test.beforeEach(({ isMobile }) => test.skip(!isMobile, 'tap is a phone gesture'))
 
-  test('tap opens the preview and plays, a second tap stops', async ({ page }) => {
+  test('tap opens the profile window and plays, closing it stops', async ({ page }) => {
     // not the first visit: the approved near-me prompt stacks extra controls over the map, and this test is about the pins
     await page.addInitScript(() => window.localStorage.setItem('nashi.nearMeSeen', '1'))
     await openAudioPin(page)
-    // the controls cover the top of the map and the preview sheet the bottom: tap the highest pin between them
+    // the controls cover the top of the map: tap the highest pin below them
     const pins = await page.locator('[data-testid="pin"][data-has-audio="true"]').all()
     const tops = await Promise.all(pins.map(async (p) => (await p.boundingBox())!.y))
     const free = tops.map((y, i) => ({ y, i })).filter(({ y }) => y > 130)
     const pin = pins[free.sort((a, b) => a.y - b.y)[0].i]
     await pin.tap()
-    await expect(page.getByTestId('musician-preview')).toBeVisible()
+    const preview = page.getByTestId('musician-preview')
+    await expect(preview).toBeVisible()
     await expect.poll(() => audioStatus(page), { timeout: 3_000 }).toBe('playing')
-    await page.waitForTimeout(700) // two taps within 500 ms are the map's double-tap zoom, not two presses
-    await pin.tap()
+    await expect(pin).toHaveAttribute('aria-pressed', 'true')
+    // the window covers the map, so the pin cannot be tapped again: the × closes the window and the fragment
+    await preview.getByRole('button', { name: text('common.close') }).tap()
+    await expect(preview).toBeHidden()
     await expect.poll(() => audioStatus(page), { timeout: 3_000 }).toBe('idle')
+    await expect(pin).toHaveAttribute('aria-pressed', 'false')
   })
 })

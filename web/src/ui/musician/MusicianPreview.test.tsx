@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE } from '../../api/client'
@@ -11,15 +12,22 @@ import type { AudioEngine, EngineState } from '../../core/audio/engine'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import { CopyContext, createCopy } from '../../core/i18n/copy'
 import { LikesRoot } from '../../core/likes/LikesRoot'
+import decisions from '../../design/decisions.json'
 import okean from '../../../../contracts/fixtures/musicians/okean-elzy.json'
+import noWorks from '../../../../contracts/fixtures/musicians/999.json'
 import { MusicianPreview } from './MusicianPreview'
 
 type Musician = components['schemas']['MusicianDetails']
 type MapPin = components['schemas']['MapPin']
+type DecisionsFile = Parameters<typeof loadDesignConfig>[0]
 
 const t = createCopy({})
 const MUSICIAN = okean as Musician
-const PIN: MapPin = { id: MUSICIAN.id, slug: MUSICIAN.slug, name: MUSICIAN.name, kind: 'BAND', lat: 49.84, lon: 24.03, region: 'LVIV', placeId: 'Q36036', hasAudio: true }
+const NO_WORKS = noWorks as Musician
+const pinOf = (m: Musician, over: Partial<MapPin> = {}): MapPin => ({
+  id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: 49.84, lon: 24.03, region: 'LVIV', placeId: 'Q36036', hasAudio: m.hasAudio, ...over,
+})
+const PIN = pinOf(MUSICIAN, { thumbUrl: 'https://img.example/okean-t.jpg' })
 
 function fakeEngine() {
   let state: EngineState = { status: 'idle', musicianId: null, clipId: null }
@@ -42,98 +50,223 @@ function fakeEngine() {
   return { engine, plays }
 }
 
-function serve(m: Musician, hasAudio = m.hasAudio) {
+function serve(m: Musician) {
   server.use(
-    http.get(`${API_BASE}/musicians/${m.slug}`, () => HttpResponse.json({ ...m, hasAudio })),
+    http.get(`${API_BASE}/musicians/${m.slug}`, () => HttpResponse.json(m)),
     http.get(`${API_BASE}/musicians/${m.id}/fragment`, () =>
-      hasAudio
+      m.hasAudio
         ? HttpResponse.json({ clipId: 'c1', title: 'Демоетюд 2', url: '/a.wav', startSec: 0, durationSec: 15, fadeInMs: 0, fadeOutMs: 0, source: 'UPLOAD', attribution: 'Тестове джерело звуку' })
         : new HttpResponse(null, { status: 204 }),
     ),
   )
 }
 
-function renderPreview(pin: MapPin, engine = fakeEngine().engine, onClose = vi.fn()) {
+/** A pin (the trigger) that opens the window, as the map does; closing the window unmounts it. */
+function Harness({ pin, onClose, onShowOnMap }: { pin: MapPin; onClose(): void; onShowOnMap?(pin: MapPin): void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" data-testid="trigger" onClick={() => setOpen(true)}>
+        {pin.name}
+      </button>
+      {open && (
+        <MusicianPreview
+          pin={pin}
+          onShowOnMap={onShowOnMap}
+          onClose={() => {
+            onClose()
+            setOpen(false)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+let app: HTMLElement
+
+function open(pin: MapPin, { engine = fakeEngine().engine, onClose = vi.fn(), onShowOnMap = vi.fn() } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={client}>
-      <DesignContext.Provider value={loadDesignConfig(null)}>
+      {/* the approved decisions: musician.preview = FLOATING_CARD */}
+      <DesignContext.Provider value={loadDesignConfig(decisions as DecisionsFile)}>
         <CopyContext.Provider value={t}>
           <AudioEngineContext.Provider value={engine}>
             <LikesRoot>
               <MemoryRouter>
-                <div style={{ position: 'relative' }}>
-                  <MusicianPreview pin={pin} onClose={onClose} />
-                </div>
+                <Harness pin={pin} onClose={onClose} onShowOnMap={onShowOnMap} />
               </MemoryRouter>
             </LikesRoot>
           </AudioEngineContext.Provider>
         </CopyContext.Provider>
       </DesignContext.Provider>
     </QueryClientProvider>,
+    { container: app.appendChild(document.createElement('div')) },
   )
+  const trigger = screen.getByTestId('trigger')
+  trigger.focus()
+  fireEvent.click(trigger)
+  return { trigger, onClose, onShowOnMap, dialog: screen.getByRole('dialog') }
 }
 
-beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}))
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  app = document.body.appendChild(document.createElement('div'))
+  app.id = 'root'
+})
 afterEach(() => {
   cleanup()
+  app.remove()
   vi.restoreAllMocks()
 })
 
-describe('MusicianPreview', () => {
-  it('shows the name as the sheet title beside the close button right away', () => {
+describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
+  it('is a modal dialog labelled by the name, over the app, with the full profile', async () => {
     serve(MUSICIAN)
-    renderPreview(PIN)
-    const head = screen.getByTestId('musician-preview').querySelector('.n-sheet__head') as HTMLElement
-    expect(within(head).getByRole('heading', { name: 'Океан Ельзи' })).toBeTruthy()
-    expect(within(head).getByRole('button', { name: t('common.close') })).toBeTruthy()
+    const { dialog } = open(PIN)
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(dialog.dataset.testid).toBe('musician-preview')
+    expect(app.contains(dialog)).toBe(false) // portalled out of the app, which goes inert
+    expect(screen.getByRole('dialog', { name: 'Океан Ельзи' })).toBe(dialog)
+    await within(dialog).findByTestId('musician-biography')
+    for (const id of ['musician-name', 'musician-image', 'musician-origin', 'musician-music', 'musician-materials', 'musician-projects', 'musician-products', 'musician-music-links', 'like-button', 'audio-player']) {
+      expect(within(dialog).getByTestId(id), id).toBeTruthy()
+    }
+    expect(screen.getByRole('dialog', { name: 'Океан Ельзи' })).toBe(dialog) // now labelled by the profile's heading
+    await waitFor(() => expect(within(dialog).getByTestId('likes-count').textContent).toMatch(/5\s?313/))
   })
 
-  it('renders photo, origin place and notice, sound, like and the link to the page', async () => {
+  it('has no «Відкрити профіль» and no text close button: only the round ×', async () => {
     serve(MUSICIAN)
-    renderPreview(PIN)
-    const card = screen.getByTestId('musician-preview')
-    await waitFor(() => expect(within(card).getByTestId('likes-count').textContent).toMatch(/5\s?313/))
-    expect(within(card).getByTestId('preview-photo').querySelector('img')).toBeTruthy()
-    expect(card.textContent).toContain('Місце заснування: Львів')
-    expect(within(card).getByTestId('preview-origin-notice').textContent).toBe(t('map.originNotice'))
-    expect(within(card).getByTestId('audio-player')).toBeTruthy()
-    expect(within(card).getByTestId('like-button')).toBeTruthy()
-    const link = within(card).getByRole('link', { name: t('preview.openProfile') })
-    expect(link.getAttribute('href')).toBe('/m/okean-elzy')
+    const { dialog } = open(PIN)
+    await within(dialog).findByTestId('musician-biography')
+    expect(within(dialog).queryByText('Відкрити профіль')).toBeNull()
+    expect(within(dialog).queryByText(t('common.close'))).toBeNull()
+    const close = within(dialog).getByRole('button', { name: t('common.close') })
+    expect(close.textContent).toBe('')
+    expect(close.querySelector('svg')).toBeTruthy()
   })
 
-  it('falls back to the monogram without a photo', async () => {
-    serve({ ...MUSICIAN, images: [] })
-    renderPreview(PIN)
-    const photo = screen.getByTestId('preview-photo')
-    await screen.findByTestId('likes-count')
+  it('shows the pin and a loading state at once, then the details', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    server.use(
+      http.get(`${API_BASE}/musicians/${MUSICIAN.slug}`, async () => {
+        await gate
+        return HttpResponse.json(MUSICIAN)
+      }),
+    )
+    const { dialog } = open(PIN)
+    expect(within(dialog).getByRole('heading', { name: 'Океан Ельзи' })).toBeTruthy()
+    expect(within(dialog).getByTestId('preview-photo').querySelector('img')?.getAttribute('src')).toBe(PIN.thumbUrl)
+    expect(within(dialog).getByRole('status').textContent).toBe(t('common.loading'))
+    release()
+    expect(await within(dialog).findByTestId('musician-biography')).toBeTruthy()
+    expect(within(dialog).queryByTestId('preview-loading')).toBeNull()
+  })
+
+  it('falls back to the initials without a pin photo while loading', () => {
+    server.use(http.get(`${API_BASE}/musicians/${MUSICIAN.slug}`, () => new Promise<never>(() => {})))
+    const { dialog } = open({ ...PIN, thumbUrl: undefined })
+    const photo = within(dialog).getByTestId('preview-photo')
     expect(photo.querySelector('img')).toBeNull()
     expect(photo.textContent).toBe('ОЕ')
   })
 
-  it('shows musician.noAudio instead of the player when there is no audio', async () => {
-    serve(MUSICIAN, false)
-    renderPreview({ ...PIN, hasAudio: false })
-    await screen.findByTestId('likes-count')
-    expect(screen.queryByRole('button', { name: t('preview.play') })).toBeNull()
-    expect(screen.getByText(t('musician.noAudio'))).toBeTruthy()
+  it('a failed load says what happened and retry loads the profile', async () => {
+    let fail = true
+    server.use(http.get(`${API_BASE}/musicians/${MUSICIAN.slug}`, () => (fail ? HttpResponse.error() : HttpResponse.json(MUSICIAN))))
+    const { dialog } = open(PIN)
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(t('errors.network'))
+    fail = false
+    fireEvent.click(within(dialog).getByRole('button', { name: t('errors.retry') }))
+    expect(await within(dialog).findByTestId('musician-biography')).toBeTruthy()
   })
 
-  it('plays the fragment from the card and shows its title and source', async () => {
+  it('a musician the server does not know says not found, without a retry', async () => {
+    const { dialog } = open(pinOf(MUSICIAN, { slug: 'no-such-musician' }))
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(t('errors.notFound'))
+    expect(within(dialog).queryByRole('button', { name: t('errors.retry') })).toBeNull()
+  })
+
+  it('takes focus, keeps the app behind inert and still, and gives focus back to the pin on close', async () => {
+    serve(MUSICIAN)
+    const { dialog, trigger } = open(PIN)
+    expect(document.activeElement).toBe(dialog)
+    expect(app.hasAttribute('inert')).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    fireEvent.click(within(dialog).getByRole('button', { name: t('common.close') }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(app.hasAttribute('inert')).toBe(false)
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('traps Tab inside: from the last control to the first and back', async () => {
+    serve(MUSICIAN)
+    const { dialog } = open(PIN)
+    await within(dialog).findByTestId('musician-biography')
+    const focusable = [...dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    expect(first.getAttribute('aria-label')).toBe(t('common.close')) // the × comes first
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    dialog.focus() // the window itself (on open): Shift+Tab goes to the last control
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it.each([
+    ['the ×', (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: t('common.close') }))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['a click on the backdrop', () => fireEvent.click(screen.getByTestId('dialog-backdrop'))],
+  ])('closes with %s', (_, act) => {
+    serve(MUSICIAN)
+    const { dialog, onClose } = open(PIN)
+    act(dialog)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a click inside the window does not close it', async () => {
+    serve(MUSICIAN)
+    const { dialog, onClose } = open(PIN)
+    fireEvent.click(await within(dialog).findByTestId('musician-biography'))
+    fireEvent.click(dialog)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('«Показати на карті» closes the window and hands the pin to the map instead of navigating', async () => {
+    serve(MUSICIAN)
+    const { dialog, onClose, onShowOnMap } = open(PIN)
+    const show = await within(dialog).findByRole('button', { name: t('musician.showOnMap') })
+    expect(within(dialog).queryByRole('link', { name: t('musician.showOnMap') })).toBeNull()
+    fireEvent.click(show)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onShowOnMap).toHaveBeenCalledWith(PIN)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('plays the fragment from the window and shows its title and source', async () => {
     serve(MUSICIAN)
     const { engine, plays } = fakeEngine()
-    renderPreview(PIN, engine)
-    fireEvent.click(await screen.findByRole('button', { name: t('preview.play') }))
+    const { dialog } = open(PIN, { engine })
+    fireEvent.click(await within(dialog).findByRole('button', { name: t('preview.play') }))
     await waitFor(() => expect(plays).toEqual([MUSICIAN.id]))
-    expect(await screen.findByText('Тестове джерело звуку')).toBeTruthy()
+    expect(await within(dialog).findByText('Тестове джерело звуку')).toBeTruthy()
   })
 
-  it('close button calls onClose', () => {
-    serve(MUSICIAN)
-    const onClose = vi.fn()
-    renderPreview(PIN, undefined, onClose)
-    fireEvent.click(screen.getByRole('button', { name: t('common.close') }))
-    expect(onClose).toHaveBeenCalled()
+  it('without any works shows the «Роботи не знайдено» notice in place of music and materials', async () => {
+    serve(NO_WORKS)
+    const { dialog } = open(pinOf(NO_WORKS))
+    const notice = await within(dialog).findByTestId('musician-no-works')
+    expect(within(notice).getByRole('link', { name: t('musician.noWorks.cta') }).getAttribute('href')).toBe('/suggest')
+    expect(within(dialog).queryByTestId('musician-materials')).toBeNull()
+    expect(within(dialog).queryByTestId('musician-music')).toBeNull()
   })
 })

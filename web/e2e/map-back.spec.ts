@@ -1,27 +1,27 @@
 import { expect, test } from '@playwright/test'
-import { activatePin, mapEl, openLvivPins, settled, text } from './helpers/map'
+import { mapEl, openLvivPins, settled } from './helpers/map'
 
-test('Back from a musician page returns to the same place on the map, with the preview open', async ({ page, isMobile }) => {
-  await openLvivPins(page)
+test('Back from a page opened in the profile window returns to the same place on the map, with the window open', async ({ page }) => {
+  // the fixtures hold details (and so a link to another page) for this musician; the deep link opens its window
+  await page.goto('/?musician=okean-elzy')
   const map = mapEl(page)
-  const pin = page.getByTestId('pin').first()
-  await settled(pin)
-  const slug = (await pin.getAttribute('data-slug'))!
-  await activatePin(pin, isMobile)
+  await expect(map).toHaveAttribute('data-level', 'PIN', { timeout: 15_000 })
   const preview = page.getByTestId('musician-preview')
-  await expect(preview).toBeVisible()
+  await expect(preview.getByTestId('musician-name')).toHaveText('Океан Ельзи')
+  const selected = page.locator('[data-testid="pin"][data-slug="okean-elzy"]')
+  await settled(selected)
   const zoom = (await map.getAttribute('data-zoom'))!
-  const selected = page.locator(`[data-testid="pin"][data-slug="${slug}"]`)
   const where = (await selected.boundingBox())!
 
-  await preview.getByRole('link', { name: text('preview.openProfile') }).click()
-  await expect(page).toHaveURL(new RegExp(`/m/${slug}$`))
+  // a project with its own page is a link out of the window
+  await preview.getByTestId('musician-projects').getByRole('link', { name: 'Вакарчук' }).click()
+  await expect(page).toHaveURL(/\/m\/sviatoslav-vakarchuk$/)
   await expect(map).toHaveCount(0)
 
   await page.goBack()
   await expect(map).toHaveAttribute('data-level', 'PIN')
   await expect(map).toHaveAttribute('data-zoom', zoom)
-  await expect(page.getByTestId('musician-preview')).toBeVisible()
+  await expect(page.getByTestId('musician-preview').getByTestId('musician-name')).toHaveText('Океан Ельзи')
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
   await settled(selected)
   const back = (await selected.boundingBox())!

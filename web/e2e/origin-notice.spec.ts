@@ -16,8 +16,11 @@ test('origin notice stays visible on every level', async ({ page, isMobile }) =>
   await drillInto(page, 'Львів', 'PIN')
   await expect(notice).toBeVisible()
 
-  // the musician preview repeats the explanation and does not hide the legend
+  // the profile window covers the map; the origin card in it repeats the explanation
   await activatePin(page.getByTestId('pin').first(), isMobile)
-  await expect(page.getByTestId('musician-preview')).toContainText(originNoticeText)
+  await expect(page.getByTestId('musician-preview')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(notice).toBeVisible()
+  await page.goto('/?musician=okean-elzy')
+  await expect(page.getByTestId('musician-preview').getByTestId('musician-origin').getByTestId('origin-notice')).toHaveText(originNoticeText)
 })

@@ -1,6 +1,6 @@
 /*
- * Musician page, its reusable controls (like, player) and the map preview card; the About page reuses the page
- * frame. Colours, fonts and sizes come only from the --n-* tokens (D-68). Buttons and cards: ../controls.css.
+ * Musician page, its reusable controls (like, player) and the profile window on the map; the About page reuses the
+ * page frame. Colours, fonts and sizes come only from the --n-* tokens (D-68). Buttons and cards: ../controls.css.
  */
 
 .n-musician {
@@ -638,77 +638,176 @@
   display: none;
 }
 
-/* preview card inside the map's bottom sheet (musician.preview) */
-.n-preview {
+/* musician.preview = FLOATING_CARD: the profile window over the map (variants/ProfileDialog.tsx). A layer over the
+   whole viewport: the backdrop dims the map and the top bar; the window is a pane of the page background with the
+   profile's cards on it. Phone: 8 px in from the edges, below the top bar (--n-dialog-top, measured), radius 24.
+   Desktop: centred, up to 880 px wide and 90dvh high. */
+.n-dialog {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--n-space-4);
-  padding-top: var(--n-space-3);
+  box-sizing: border-box;
+  padding:
+    calc(var(--n-dialog-top, 0px) + var(--n-space-2))
+    max(var(--n-space-2), env(safe-area-inset-right))
+    max(var(--n-space-2), env(safe-area-inset-bottom))
+    max(var(--n-space-2), env(safe-area-inset-left));
 }
 
-.n-preview__head {
+.n-dialog__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--n-color-overlay);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: n-dialog-fade var(--n-motion-duration-base) var(--n-motion-easing-standard);
+}
+
+.n-dialog__panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--n-color-card-edge);
+  border-radius: var(--n-radius-lg);
+  background-color: var(--n-color-bg);
+  background-image: var(--n-page-gradient, none);
+  color: var(--n-color-text);
+  box-shadow: var(--n-shadow-lg);
+  animation: n-dialog-in var(--n-motion-duration-base) var(--n-motion-easing-standard);
+}
+
+.n-dialog__panel:focus {
+  outline: none;
+}
+
+/* the × floats over the scrolling profile, always in reach */
+.n-dialog__close {
+  position: absolute;
+  z-index: 1;
+  top: var(--n-space-3);
+  right: var(--n-space-3);
+  background: var(--n-color-surface);
+  box-shadow: var(--n-shadow-md);
+}
+
+.n-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.n-dialog .n-musician__page {
+  max-width: none;
+  margin: 0;
+  padding: var(--n-space-5) var(--n-space-4) var(--n-space-6);
+}
+
+/* the name keeps clear of the × */
+.n-dialog .n-musician__header {
+  padding-right: calc(var(--n-size-touch-min) + var(--n-space-2));
+}
+
+/* While the details load (or fail): the pin's photo, kind and name, then the status */
+.n-dialog__pin {
   display: flex;
   align-items: center;
   gap: var(--n-space-4);
+  min-width: 0;
 }
 
-.n-preview__photo {
+.n-dialog__pin .n-musician__header {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0;
+}
+
+.n-dialog__photo {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   margin: 0;
   overflow: hidden;
   border-radius: var(--n-radius-md);
-  background: repeating-linear-gradient(
-    135deg,
-    var(--n-color-surface),
-    var(--n-color-surface) 8px,
-    var(--n-color-surface-raised) 8px,
-    var(--n-color-surface-raised) 16px
-  );
+  background: var(--n-color-surface-raised);
   box-shadow: inset 0 0 0 1px var(--n-color-border);
   color: var(--n-color-text-muted);
   font: var(--n-font-weight-heading) var(--n-font-size-xl) / 1 var(--n-font-family-display);
 }
 
-.n-preview__photo img {
+.n-dialog__photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.n-preview__info {
+.n-dialog__status {
   display: flex;
   flex-direction: column;
-  gap: var(--n-space-1);
-  min-width: 0;
-}
-
-.n-preview__eyebrow {
-  margin: 0;
-  color: var(--n-color-text);
-  font-size: var(--n-font-size-sm);
-}
-
-.n-preview__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--n-space-3);
-}
-
-.n-preview__notice {
+  align-items: flex-start;
+  gap: var(--n-space-4);
   margin: 0;
   color: var(--n-color-text-muted);
-  font-size: var(--n-font-size-xs);
-  font-weight: var(--n-font-weight-light);
-  line-height: 1.45;
 }
 
-.n-preview .n-player__none {
-  font-size: var(--n-font-size-sm);
+.n-dialog__status p {
+  margin: 0;
+}
+
+@keyframes n-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes n-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-dialog__backdrop,
+  .n-dialog__panel {
+    animation: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .n-dialog {
+    align-items: center;
+    padding: 5dvh var(--n-space-6);
+  }
+
+  .n-dialog__panel {
+    flex: none;
+    width: min(880px, 100%);
+    max-height: 90dvh;
+  }
+
+  .n-dialog .n-musician__page {
+    padding: var(--n-space-8);
+  }
+
+  .n-dialog .n-musician__name {
+    font-size: var(--n-font-size-2xl);
+  }
+
+  /* like a Diia document: the portrait on the left, the name and the text beside it */
+  .n-dialog .n-musician__lead {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    grid-template-areas:
+      'gallery header'
+      'gallery like'
+      'gallery text';
+    gap: var(--n-space-4) var(--n-space-8);
+  }
 }

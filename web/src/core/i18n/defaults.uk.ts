@@ -14,7 +14,6 @@ export const DEFAULT_COPY = {
   "cluster.ariaLabel": "{name}, музикантів: {count}",
   "pin.ariaLabel": "{name}, {place}",
   "pin.noAudio": "Фрагмента немає",
-  "preview.openProfile": "Відкрити профіль",
   "preview.play": "Слухати фрагмент",
   "preview.stop": "Зупинити",
   "musician.originLabel.BIRTH": "Місце народження: {place}",

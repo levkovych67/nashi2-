@@ -495,7 +495,7 @@ studio/handoff/
 
 Обов'язкові ключі: `app.name`, `app.tagline`, `map.originNotice`, `map.soundOn`, `map.soundOff`,
 `map.soundBlockedHint`, `map.nearMe`, `map.nearMeDenied`, `map.resultsCount`, `map.backToUkraine`,
-`cluster.ariaLabel`, `pin.ariaLabel`, `pin.noAudio`, `preview.openProfile`, `preview.play`, `preview.stop`,
+`cluster.ariaLabel`, `pin.ariaLabel`, `pin.noAudio`, `preview.play`, `preview.stop`,
 `musician.originLabel.BIRTH`, `musician.originLabel.FORMATION`, `musician.originLabel.ORIGIN`,
 `musician.precisionNote.CITY`, `musician.likeAria`, `musician.likesCount`, `musician.listenOn`,
 `musician.youtubeChannel`, `musician.textSource`, `musician.photoCredit`, `musician.noAudio`,

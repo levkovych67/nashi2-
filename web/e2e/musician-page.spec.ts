@@ -49,8 +49,8 @@ test('page shows all blocks and «Показати на карті» goes to the
   await expect(page).toHaveURL(/\/\?musician=okean-elzy$/)
 })
 
-test('page from map preview and back to map', async ({ page, isMobile }) => {
-  // the fixtures hold a page for this musician only; the deep link brings the camera to its pin, then the pin is used
+test('a pin opens the same profile in a window; «Показати на карті» there stays on the map', async ({ page, isMobile }) => {
+  // the fixtures hold details for this musician; the deep link brings the camera to its pin, then the pin is used
   await page.goto('/?musician=okean-elzy')
   const pin = page.locator('[data-testid="pin"][data-slug="okean-elzy"]')
   await expect(pin).toBeVisible({ timeout: 15_000 })
@@ -59,11 +59,20 @@ test('page from map preview and back to map', async ({ page, isMobile }) => {
   await settled(pin) // the camera has stopped
   await activatePin(pin, isMobile)
   const preview = page.getByTestId('musician-preview')
-  await expect(preview.getByRole('heading', { name: 'Океан Ельзи' })).toBeVisible()
-  await preview.getByRole('link', { name: text('preview.openProfile') }).click()
-  await expect(page).toHaveURL(/\/m\/okean-elzy$/)
-  await expect(page.getByTestId('musician-name')).toHaveText('Океан Ельзи')
+  await expect(preview.getByRole('heading', { name: 'Океан Ельзи', level: 1 })).toBeVisible()
+  // the whole profile, as on /m/okean-elzy
+  for (const id of ['musician-biography', 'musician-origin', 'musician-music', 'musician-materials', 'musician-projects', 'like-button']) {
+    await expect(preview.getByTestId(id), id).toBeAttached()
+  }
+  await preview.getByRole('button', { name: text('musician.showOnMap') }).click()
+  await expect(preview).toBeHidden()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(mapEl(page)).toBeVisible()
+  await expect(pin).toBeFocused()
+
+  // the page's own «Показати на карті» opens the window on the map
+  await page.goto('/m/okean-elzy')
   await page.getByRole('link', { name: text('musician.showOnMap') }).click()
   await expect(mapEl(page)).toBeVisible()
-  await expect(page.getByTestId('musician-preview').getByRole('heading', { name: 'Океан Ельзи' })).toBeVisible()
+  await expect(page.getByTestId('musician-preview').getByRole('heading', { name: 'Океан Ельзи', level: 1 })).toBeVisible()
 })

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { mapEl, settled, text } from './helpers/map'
 
-test('?musician=<slug> flies to the pin and opens its preview', async ({ page }) => {
+test('?musician=<slug> flies to the pin and opens its profile window', async ({ page }) => {
   await page.goto('/?musician=okean-elzy')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'PIN', { timeout: 15_000 })
   const preview = page.getByTestId('musician-preview')
-  await expect(preview.getByRole('heading', { name: 'Океан Ельзи' })).toBeVisible()
-  await expect(preview.getByTestId('preview-origin-notice')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Океан Ельзи' })).toBeVisible()
+  await expect(preview.getByTestId('musician-origin').getByTestId('origin-notice')).toBeAttached()
   await expect(page).not.toHaveURL(/musician=/)
   // the camera lands at the pin: it ends up near the centre of the map
   const pin = page.locator('[data-testid="pin"][data-slug="okean-elzy"]')

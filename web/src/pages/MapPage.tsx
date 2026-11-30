@@ -69,7 +69,7 @@ export default function MapPage() {
             </MapControls>
             <Toast message={map.toast} />
             {previewPin ? (
-              <MusicianPreview pin={previewPin} onClose={handlers.closeSheets} />
+              <MusicianPreview key={previewPin.id} pin={previewPin} onClose={handlers.closeSheets} onShowOnMap={handlers.showPin} />
             ) : (
               stack && (
                 <BottomSheet label={stack.title} title={stack.title} testId="pin-stack" onClose={handlers.closeSheets}>

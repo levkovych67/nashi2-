@@ -32,6 +32,8 @@ export interface MapHandlers extends MarkerHandlers {
   /** Fits the regions; a single region opens at least at its place level. */
   openRegions(regions: RegionStat[], animate: boolean): void
   closeSheets(): void
+  /** «Показати на карті» from the profile window: brings the pin to the middle of the map, close enough to stand alone. */
+  showPin(pin: MapPin): void
   backToUkraine(): void
   /** Writes the region filter (?region=) and moves the camera to the chosen regions, or back to all of Ukraine. */
   applyRegions(codes: string[]): void
@@ -145,6 +147,9 @@ export function useMapController() {
       onViewport: (next) => setViewport((prev) => (sameViewport(prev, next) ? prev : next)),
       openRegions,
       closeSheets,
+      showPin(pin) {
+        camera({ ...placeCamera(pin.lon, pin.lat, prefersReducedMotion()), zoom: PIN_ZOOM })
+      },
       onRegion(item) {
         const region = now().regions?.find((r) => r.code === item.code)
         if (region) openRegions([region], true)
