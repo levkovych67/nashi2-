@@ -12,7 +12,7 @@ import { budgetStatus, CAP_SAFETY, capMessage, recordSpend } from "../claude/spe
 import type { Config } from "../config.ts";
 import { defaultBudget, primaryDiscipline, type Discipline } from "../disciplines.ts";
 import { selectTargets } from "../estimate.ts";
-import { updateTargets, type AdminClient } from "../export/export.ts";
+import { removedOnServer, updateTargets, type AdminClient } from "../export/export.ts";
 import type { SourceOptions } from "../sources/fetch.ts";
 import type { WorkCandidate } from "../sources/types.ts";
 import { emptyState, readState, writeState } from "../store/state.ts";
@@ -213,7 +213,8 @@ export async function exportPortraits(
       const overlay = await readOverlay(cfg.dataDir, t.id);
       if (!hasContent(overlay)) continue;
       const state = await readState(t.id, cfg.dataDir);
-      if (state?.export?.status === "removed") {
+      // taken off the site by `remove`, or by someone outside the scraper: the portrait mode does not bring it back
+      if (state?.export?.status === "removed" || removedOnServer(t, state)) {
         s.removed++;
         continue;
       }

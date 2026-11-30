@@ -239,15 +239,18 @@ describe("runPortraits and its export (D-143)", () => {
   it("never replaces a profile on the site this data dir does not know, nor one taken off with remove; --dry-run sends nothing", async () => {
     const unknown = musician({ id: "u1", slug: "u1", enrichment: { contentHash: "f".repeat(64), updatedAt: "x" } });
     const removed = musician({ id: "r1", slug: "r1" });
+    const removedOutside = musician({ id: "s1", slug: "s1" }); // we sent it, someone deleted it on the server
     const fresh = musician({ id: "n1", slug: "n1" });
-    await setup([unknown, removed, fresh]);
-    for (const t of [unknown, removed, fresh]) await writeOverlay(dir, portraitOverlay(t));
+    await setup([unknown, removed, removedOutside, fresh]);
+    for (const t of [unknown, removed, removedOutside, fresh]) await writeOverlay(dir, portraitOverlay(t));
     await writeState({ id: "r1", slug: "r1", export: { at: "x", contentHash: "", status: "removed", reason: "remove", errors: [] } }, dir);
+    await writeState({ id: "s1", slug: "s1", export: { at: "x", contentHash: "a".repeat(64), status: "done", errors: [] } }, dir);
     const server = new FakeServer();
-    const dry = await runPortraits(cfg(), { admin: server, source: noNetwork }, { ids: ["u1", "r1", "n1"], export: true, dryRun: true });
-    expect(dry.export).toMatchObject({ wouldExport: 1, unknownOnServer: 1, removed: 1, exported: 0 });
+    const ids = ["u1", "r1", "s1", "n1"];
+    const dry = await runPortraits(cfg(), { admin: server, source: noNetwork }, { ids, export: true, dryRun: true });
+    expect(dry.export).toMatchObject({ wouldExport: 1, unknownOnServer: 1, removed: 2, exported: 0 });
     expect(server.puts).toEqual([]);
-    const real = await runPortraits(cfg(), { admin: server, source: noNetwork }, { ids: ["u1", "r1", "n1"], export: true });
+    const real = await runPortraits(cfg(), { admin: server, source: noNetwork }, { ids, export: true });
     expect(server.puts.map((p) => p.id)).toEqual(["n1"]);
     expect(real.export?.unknownOnServer).toBe(1);
   });
