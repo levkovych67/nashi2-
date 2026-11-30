@@ -85,7 +85,7 @@ test('the slot turns from Цибуля to Дріл Мото, and only its active
   await expect(slot.locator('a, button').and(page.locator(':not([inert])'))).toHaveCount(1)
 })
 
-test('the «+», the bell, the menu and the slot are round 44 × 44 icon buttons named by their labels', async ({ page }) => {
+test('the «+», the bell and the slot are round 44 × 44 icon buttons named by their labels; no menu (D-121)', async ({ page }) => {
   await page.goto('/about')
   // the About page has its own «Запропонувати музиканта» call to action: the bar's «+» by its test id, then its name
   const plus = page.getByTestId('suggest-open')
@@ -93,21 +93,19 @@ test('the «+», the bell, the menu and the slot are round 44 × 44 icon buttons
   await expect(plus).toHaveAttribute('title', text('submit.title'))
   await expect(plus).toHaveText('')
   const bell = page.getByRole('button', { name: text('nav.recentUnread') })
-  const menu = page.getByRole('button', { name: text('nav.menu'), exact: true })
-  await expect(menu).toHaveAttribute('title', text('nav.menu'))
-  await expect(menu).toHaveText('')
   await expect(bell).toHaveText('')
+  await expect(page.getByTestId('menu-open')).toHaveCount(0)
   const slot = page.getByTestId('nav-slot')
-  const boxes = await Promise.all([plus, bell, menu, slot].map(async (el) => (await el.boundingBox())!))
+  const boxes = await Promise.all([plus, bell, slot].map(async (el) => (await el.boundingBox())!))
   for (const b of boxes) expect([Math.round(b.width), Math.round(b.height)]).toEqual([44, 44])
   // in this order, evenly spaced
-  for (let i = 1; i < 3; i++) expect(boxes[i].x - (boxes[i - 1].x + 44)).toBeCloseTo(boxes[i + 1].x - (boxes[i].x + 44), 0)
+  expect(boxes[1].x - (boxes[0].x + 44)).toBeCloseTo(boxes[2].x - (boxes[1].x + 44), 0)
   expect(boxes[0].x).toBeLessThan(boxes[1].x)
-  await menu.click()
-  await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('link', { name: text('nav.about') })).toBeVisible()
+  // «Про проєкт» is the slot's last phase, a link to the page; the slot has no bell of its own
+  await expect(slot.locator('[data-slot="about"]')).toHaveAttribute('href', '/about')
+  await expect(slot.locator('[data-slot="about"]')).toHaveAttribute('aria-label', text('nav.about'))
+  await expect(slot.locator('[data-slot="news"]')).toHaveCount(0)
   // the bar stays within a 320 px phone without a horizontal scroll, with the full logo
-  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   const logo = (await page.locator('.n-topbar__logo').boundingBox())!

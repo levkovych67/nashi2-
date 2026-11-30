@@ -68,8 +68,8 @@
   font: var(--n-font-weight-light) var(--n-font-size-sm) / 1.3 var(--n-font-family-body);
 }
 
-/* «Останні», «Меню» and the rotating slot at the right end: three round 44 × 44 icon buttons. Not positioned: their
-   panels hang from the bar itself. */
+/* «+», «Останні» and the rotating slot at the right end: three round 44 × 44 icon buttons (D-118, D-121). Not
+   positioned: «Останні» hangs from the bar itself. */
 .n-topbar__actions {
   flex: none;
   display: flex;
@@ -90,8 +90,7 @@
 }
 
 /* The unread dot on the corner of the bell: the only visual sign of «є нове» (the label says it to a reader). */
-.n-topbar__dot,
-.n-slot__dot {
+.n-topbar__dot {
   box-sizing: border-box;
   position: absolute;
   top: 9px;
@@ -132,91 +131,12 @@
   }
 }
 
-/* The menu: a document card of rows with thin dividers, like «Меню» in the Diia app */
-.n-topbar__list {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + var(--n-space-2));
-  right: max(var(--n-space-4), env(safe-area-inset-right));
-  display: flex;
-  flex-direction: column;
-  width: min(300px, calc(100vw - 2 * var(--n-space-4)));
-  margin: 0;
-  padding: var(--n-space-2) 0;
-  overflow: hidden;
-  list-style: none;
-  box-shadow: var(--n-shadow-lg);
-  transform-origin: top right;
-  animation: n-menu-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
-}
-
-@keyframes n-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-1 * var(--n-space-1))) scale(0.98);
-  }
-}
-
-.n-topbar__list li {
-  position: relative;
-}
-
-.n-topbar__list li + li::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: var(--n-space-5);
-  left: var(--n-space-5);
-  border-top: 1px solid var(--n-color-border);
-}
-
-.n-topbar__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--n-space-3);
-  min-height: var(--n-space-12);
-  padding: var(--n-space-1) var(--n-space-5);
-  color: var(--n-color-text);
-  font: var(--n-font-weight-regular) var(--n-font-size-md) / 1.3 var(--n-font-family-body);
-  letter-spacing: var(--n-letter-spacing-tight);
-  text-decoration: none;
-}
-
-.n-topbar__item:hover {
-  background: var(--n-color-surface-raised);
-}
-
-.n-topbar__item:active {
-  background: color-mix(in srgb, var(--n-color-text) 10%, var(--n-color-surface));
-}
-
-/* the current page: a heavier name and a dot */
-.n-topbar__item[aria-current='page'] {
-  font-weight: var(--n-font-weight-medium);
-}
-
-.n-topbar__item[aria-current='page']::after {
-  content: '';
-  flex: none;
-  width: var(--n-space-2);
-  height: var(--n-space-2);
-  border-radius: var(--n-radius-pill);
-  background: var(--n-color-accent);
-}
-
-.n-topbar__item:focus-visible {
-  outline: 3px solid var(--n-color-focus);
-  outline-offset: -3px;
-}
-
 .n-topbar__brand:focus-visible {
   outline: 3px solid var(--n-color-focus);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .n-topbar__list,
   .n-topbar-scrim {
     animation: none;
   }
@@ -233,10 +153,6 @@
 
   .n-topbar__actions {
     margin-left: var(--n-space-4);
-  }
-
-  .n-topbar__list {
-    right: var(--n-space-6);
   }
 }
 
@@ -256,7 +172,14 @@
   background: var(--n-color-surface);
   box-shadow: var(--n-shadow-lg);
   transform-origin: top right;
-  animation: n-menu-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
+  animation: n-panel-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
+}
+
+@keyframes n-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--n-space-1))) scale(0.98);
+  }
 }
 
 .n-recent:focus {

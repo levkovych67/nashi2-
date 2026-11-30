@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type R
 import { Link } from 'react-router-dom'
 import { useCopy, type CopyKey } from '../../core/i18n/copy'
 import { PhaseTimer } from '../../core/navSlot/phaseTimer'
-import { BellIcon, GalychynaIcon, MotoIcon, TsybuliaIcon } from './navIcons'
+import { GalychynaIcon, HelpIcon, MotoIcon, TsybuliaIcon } from './navIcons'
 
 declare global {
   interface Window {
@@ -14,7 +14,7 @@ declare global {
 // Never read in a production build: the condition is false there and the lookup is dropped.
 const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_API_MOCK === '1'
 
-export type SlotPhaseId = 'tsybulia' | 'moto' | 'galychyna' | 'yedril' | 'news'
+export type SlotPhaseId = 'tsybulia' | 'moto' | 'galychyna' | 'yedril' | 'about'
 
 export interface SlotPhase {
   id: SlotPhaseId
@@ -24,17 +24,13 @@ export interface SlotPhase {
   href?: string
   /** A page of this app. */
   to?: string
-  /** Opens «Останні» in the top bar. */
-  action?: 'news'
   icon: ReactNode
-  /** Only in the cycle while «Останні» has rows. */
-  withNews?: true
 }
 
 /**
- * The one place with the order, addresses and names of the slot's phases (D-82, D-118): Цибуля → Дріл Мото → Галичина →
- * Є, and while «Останні» has rows Останні at the end of the same cycle. No menu phase: the menu button sits right
- * before the slot. No «Написати нам» either: suggesting a musician has its own round «+» in the bar (D-118).
+ * The one place with the order, addresses and names of the slot's phases (D-82, D-118, D-121): Цибуля → Дріл Мото →
+ * Галичина → Є → Про проєкт, always five. «Про проєкт» lives here since the menu is gone; «Останні» has its own bell
+ * in the bar, and suggesting a musician its own «+» (D-118).
  */
 export const SLOT_PHASES: readonly SlotPhase[] = [
   { id: 'tsybulia', label: 'navSlot.tsybulia', href: 'https://tsybulia.radio.fm/', icon: <TsybuliaIcon /> },
@@ -50,13 +46,8 @@ export const SLOT_PHASES: readonly SlotPhase[] = [
       </span>
     ),
   },
-  { id: 'news', label: 'nav.recent', action: 'news', icon: <BellIcon />, withNews: true },
+  { id: 'about', label: 'nav.about', to: '/about', icon: <HelpIcon /> },
 ]
-
-const CYCLE = SLOT_PHASES.filter((p) => !p.withNews)
-
-/** One full cycle of the slot: without news four phases, with news five. */
-export const slotCycle = (hasNews: boolean): readonly SlotPhase[] => (hasNews ? SLOT_PHASES : CYCLE)
 
 /** Only keyboard focus holds the phase: a link clicked with the mouse keeps a focus without a ring. */
 const keyboardFocus = (el: Element | null) => {
@@ -69,15 +60,8 @@ const keyboardFocus = (el: Element | null) => {
 }
 
 export interface NavSlotProps {
-  /** «Останні» has rows: the bell joins the cycle. */
-  hasNews: boolean
-  /** Something in «Останні» is new: a dot on the bell and the label says so. */
-  unread: boolean
   /** A panel of the top bar is open: the phase holds. */
   paused: boolean
-  recentOpen: boolean
-  recentId: string
-  onNews(trigger: HTMLElement): void
 }
 
 /**
@@ -86,19 +70,17 @@ export interface NavSlotProps {
  * a finger on it, a hidden tab and an open panel pause it. Only the active action is focusable and clickable; the others
  * are inert. No live region: the automatic changes are not announced.
  */
-export function NavSlot({ hasNews, unread, paused, recentOpen, recentId, onNews }: NavSlotProps) {
+export function NavSlot({ paused }: NavSlotProps) {
   const t = useCopy()
-  const phases = slotCycle(hasNews)
+  const phases = SLOT_PHASES
   // the first render is the same on every load: phase 0, Цибуля
-  const [index, setIndex] = useState(0)
-  const active = index < phases.length ? index : 0
+  const [active, setIndex] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const timer = useRef<PhaseTimer | null>(null)
-  const initialLength = useRef(phases.length)
 
   useEffect(() => {
     const el = root.current!
-    const clock = new PhaseTimer({ length: initialLength.current, onPhase: setIndex })
+    const clock = new PhaseTimer({ length: SLOT_PHASES.length, onPhase: setIndex })
     timer.current = clock
     const releaseTouch = () => clock.resume('touch')
     // back in the tab: the same phase and its remaining time, and a real hover or focus still holds it
@@ -126,12 +108,6 @@ export function NavSlot({ hasNews, unread, paused, recentOpen, recentId, onNews 
     }
   }, [])
 
-  // a new list (the bell came or went) starts from its first phase and keeps the Fibonacci pair
-  useEffect(() => {
-    const clock = timer.current
-    if (clock && clock.length !== phases.length) clock.setLength(phases.length)
-  }, [phases.length])
-
   useEffect(() => {
     const clock = timer.current
     if (!clock) return
@@ -155,8 +131,7 @@ export function NavSlot({ hasNews, unread, paused, recentOpen, recentId, onNews 
     <div ref={root} className="n-slot" data-testid="nav-slot" data-phase={phases[active].id} {...handlers}>
       {phases.map((phase, i) => {
         const on = i === active
-        const news = phase.action === 'news'
-        const label = t(news && unread ? 'nav.recentUnread' : phase.label)
+        const label = t(phase.label)
         const common = {
           className: 'n-button n-button--icon n-slot__item',
           'data-slot': phase.id,
@@ -176,25 +151,10 @@ export function NavSlot({ hasNews, unread, paused, recentOpen, recentId, onNews 
             </a>
           )
         }
-        if (phase.to) {
-          return (
-            <Link key={key} {...common} to={phase.to}>
-              {phase.icon}
-            </Link>
-          )
-        }
         return (
-          <button
-            key={key}
-            {...common}
-            type="button"
-            aria-expanded={recentOpen}
-            aria-controls={recentId}
-            onClick={(e) => onNews(e.currentTarget)}
-          >
+          <Link key={key} {...common} to={phase.to!}>
             {phase.icon}
-            {unread && <span className="n-slot__dot" aria-hidden="true" />}
-          </button>
+          </Link>
         )
       })}
     </div>

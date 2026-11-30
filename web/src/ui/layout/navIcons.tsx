@@ -19,10 +19,12 @@ const line = {
 /** A 24 px line icon in currentColor, decorative (the name is on the control around it). */
 export const Line = ({ children }: { children: ReactNode }) => <svg {...line}>{children}</svg>
 
-/** «Меню»: three lines. */
-export const MenuIcon = () => (
+/** «Про проєкт», the slot's last phase: a question mark in a circle (tabler help-circle). */
+export const HelpIcon = () => (
   <Line>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+    <path d="M12 16v.01" />
+    <path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" />
   </Line>
 )
 

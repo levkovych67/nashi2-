@@ -1,51 +1,36 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCopy } from '../../../core/i18n/copy'
-import { BellIcon, MenuIcon, PlusIcon } from '../navIcons'
+import { BellIcon, PlusIcon } from '../navIcons'
 import { NavSlot } from '../NavSlot'
 import { RecentPanel } from '../RecentPanel'
 import { useRecent } from '../useRecent'
 import '../layout.css'
 
-type Panel = 'menu' | 'recent'
-
-/** Whether focus can go back to `el`: still in the page and not an inactive (inert) phase of the slot. */
-const focusable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]')
-
 /**
- * nav.structure = TOP_BAR_MENU: a top bar with the identity logo and three round 44 × 44 icon buttons at the right: the
- * bell of «Останні» (D-78), the menu of the app sections, and the rotating slot (D-81). One panel at a time; Esc, a
- * click outside (on the blurred page under the bar) or a route change close it, and Esc gives the focus back to the
- * button that opened it.
+ * nav.structure = TOP_BAR_MENU: a top bar with the identity logo (it goes to the map) and three round 44 × 44 icon
+ * buttons at the right: «+» to suggest a musician (D-118), the bell of «Останні» (D-78) and the rotating slot (D-81),
+ * whose last phase is «Про проєкт» (D-121). No menu: there is nothing left for it. Esc, a click outside (on the blurred
+ * page under the bar) or a route change close «Останні»; Esc gives the focus back to the bell.
  */
 export function TopBarMenu() {
   const t = useCopy()
   const recent = useRecent()
-  const [open, setOpen] = useState<Panel | null>(null)
+  const [open, setOpen] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
   const recentButton = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLElement | null>(null)
-  const listId = useId()
   const recentId = useId()
   const headingId = useId()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [, setSearchParams] = useSearchParams()
 
-  const toggle = (which: Panel, from: HTMLElement) => {
-    trigger.current = from
-    setOpen((current) => (current === which ? null : which))
-  }
   const close = (refocus: boolean) => {
-    const which = open
-    setOpen(null)
-    if (!refocus) return
-    const back = focusable(trigger.current) ? trigger.current : which === 'recent' ? recentButton.current : menuButton.current
-    back?.focus()
+    setOpen(false)
+    if (refocus) recentButton.current?.focus()
   }
-  useEffect(() => setOpen(null), [pathname])
+  useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +38,7 @@ export function TopBarMenu() {
       if (e.key === 'Escape') close(true)
     }
     const onPointer = (e: PointerEvent) => {
-      if (!actions.current?.contains(e.target as Node)) setOpen(null)
+      if (!actions.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -63,21 +48,21 @@ export function TopBarMenu() {
     }
   }, [open])
 
-  // Into «Останні» when it opens: Tab then walks its rows. The menu list follows its button, so Tab reaches it next.
+  // Into «Останні» when it opens: Tab then walks its rows.
   useEffect(() => {
-    if (open === 'recent') panel.current?.focus({ preventScroll: true })
+    if (open) panel.current?.focus({ preventScroll: true })
   }, [open])
 
   // opening marks everything read, also the musicians that arrive while it is open
   const { markSeen } = recent
   useEffect(() => {
-    if (open === 'recent') markSeen()
+    if (open) markSeen()
   }, [open, markSeen])
 
   // The profile window opens over the map: there by the map's own ?musician= (it flies to the pin and drops the
   // parameter), from another page by going to the map with it.
   const openMusician = (slug: string) => {
-    setOpen(null)
+    setOpen(false)
     if (pathname === '/') {
       setSearchParams(
         (sp) => {
@@ -118,14 +103,14 @@ export function TopBarMenu() {
             data-unread={recent.unread}
             aria-label={recentLabel}
             title={recentLabel}
-            aria-expanded={open === 'recent'}
+            aria-expanded={open}
             aria-controls={recentId}
-            onClick={(e) => toggle('recent', e.currentTarget)}
+            onClick={() => setOpen((o) => !o)}
           >
             <BellIcon />
             {recent.unread && <span className="n-topbar__dot" aria-hidden="true" />}
           </button>
-          {open === 'recent' && (
+          {open && (
             <RecentPanel
               ref={panel}
               id={recentId}
@@ -137,49 +122,13 @@ export function TopBarMenu() {
               onRetry={recent.retry}
               onClose={() => close(true)}
               onMusician={openMusician}
-              onNavigate={() => setOpen(null)}
+              onNavigate={() => setOpen(false)}
             />
           )}
-          <nav className="n-topbar__nav" aria-label={t('nav.menu')}>
-            <button
-              ref={menuButton}
-              type="button"
-              className="n-button n-button--icon n-topbar__icon n-topbar__menu"
-              data-testid="menu-open"
-              aria-label={t('nav.menu')}
-              title={t('nav.menu')}
-              aria-expanded={open === 'menu'}
-              aria-controls={listId}
-              onClick={(e) => toggle('menu', e.currentTarget)}
-            >
-              <MenuIcon />
-            </button>
-            {open === 'menu' && (
-              <ul id={listId} className="n-card n-topbar__list">
-                <li>
-                  <NavLink to="/" end className="n-topbar__item">
-                    {t('nav.map')}
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/about" className="n-topbar__item">
-                    {t('nav.about')}
-                  </NavLink>
-                </li>
-              </ul>
-            )}
-          </nav>
-          <NavSlot
-            hasNews={recent.rows.length > 0}
-            unread={recent.unread}
-            paused={open !== null}
-            recentOpen={open === 'recent'}
-            recentId={recentId}
-            onNews={(el) => toggle('recent', el)}
-          />
+          <NavSlot paused={open} />
         </div>
       </header>
-      {/* the page below blurred while a panel is open; a press on it is outside the bar and closes the panel */}
+      {/* the page below blurred while «Останні» is open; a press on it is outside the bar and closes it */}
       {open && <div className="n-topbar-scrim" aria-hidden="true" data-testid="topbar-scrim" />}
     </>
   )

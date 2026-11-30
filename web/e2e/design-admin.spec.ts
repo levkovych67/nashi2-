@@ -21,8 +21,8 @@ test('the page: three previews of real pins, BUBBLE recommended and on the map; 
   await expect(choose(page, 'drop')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   // not a link of the site's navigation
-  await page.getByTestId('menu-open').click()
-  await expect(page.getByRole('link', { name: /адмінка|design/i })).toHaveCount(0)
+  await expect(page.locator('.n-topbar').getByRole('link', { name: /адмінка|design/i })).toHaveCount(0)
+  await expect(page.locator('.n-topbar [href*="design"]')).toHaveCount(0)
 })
 
 test('«Програти» plays the dots into pins and back: the pins flow back into their dots and go', async ({ page }) => {

@@ -139,13 +139,13 @@ test('musician profile window', async ({ page }) => {
   await shot(page, 'preview.png', likes(page))
 })
 
-test('top bar menu open: the page below is blurred, the bar stays sharp', async ({ page }) => {
+test('top bar «Останні» open: the page below is blurred, the bar stays sharp', async ({ page }) => {
   await page.goto('/')
   await dotsReady(page)
-  await page.getByRole('button', { name: text('nav.menu'), exact: true }).click()
+  await page.getByTestId('recent-open').click()
   await expect(page.getByTestId('topbar-scrim')).toBeVisible()
-  await expect(page.getByRole('link', { name: text('nav.about') })).toBeVisible()
-  await shot(page, 'menu-open.png')
+  await expect(page.getByRole('dialog', { name: text('recent.title') }).getByTestId('recent-musician')).toHaveCount(10)
+  await shot(page, 'recent-open.png')
 })
 
 test('musician page top', async ({ page }) => {

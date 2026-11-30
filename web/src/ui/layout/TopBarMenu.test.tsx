@@ -29,7 +29,6 @@ function renderBar(path = '/') {
 }
 
 const recentButton = () => screen.getByTestId('recent-open')
-const menuButton = () => screen.getByTestId('menu-open')
 const panel = () => screen.getByRole('dialog', { name: 'Останні додані' })
 
 beforeEach(() => {
@@ -45,27 +44,22 @@ afterEach(() => {
 })
 
 describe('TopBarMenu', () => {
-  it('«Меню» and «Останні» are round icon buttons named by aria-label and title, with no visible text', () => {
+  it('«Останні» is a round icon button named by aria-label and title, with no visible text', () => {
     renderBar()
-    for (const [button, name] of [[menuButton(), 'Меню'], [recentButton(), 'Останні — є нове']] as const) {
-      expect(button.getAttribute('aria-label')).toBe(name)
-      expect(button.getAttribute('title')).toBe(name)
-      expect(button.textContent).toBe('')
-      expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-      expect(button.classList.contains('n-button--icon')).toBe(true)
-    }
-    expect(screen.getByRole('button', { name: 'Меню' })).toBe(menuButton())
-    expect(menuButton().getAttribute('aria-controls')).toBeTruthy()
+    const button = recentButton()
+    expect(button.getAttribute('aria-label')).toBe('Останні — є нове')
+    expect(button.getAttribute('title')).toBe('Останні — є нове')
+    expect(button.textContent).toBe('')
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(button.classList.contains('n-button--icon')).toBe(true)
   })
 
-  it('opens a menu with the map and the about page; the suggestion form is not in it (D-118)', () => {
+  it('has no menu: no «Меню» button and no list of sections; the logo goes to the map (D-121)', () => {
     renderBar()
-    const button = menuButton()
-    expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
-    fireEvent.click(button)
-    expect(button.getAttribute('aria-expanded')).toBe('true')
-    const hrefs = Object.fromEntries(screen.getAllByRole('link').filter((a) => a.closest('ul')).map((a) => [a.textContent, a.getAttribute('href')]))
-    expect(hrefs).toEqual({ Карта: '/', 'Про проєкт': '/about' })
+    expect(screen.queryByTestId('menu-open')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Меню' })).toBeNull()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Наші' }).getAttribute('href')).toBe('/')
   })
 
   it('suggesting a musician is its own round «+» before the bell, named by its label (D-118)', () => {
@@ -79,36 +73,16 @@ describe('TopBarMenu', () => {
     expect(screen.getAllByRole('link', { name: 'Запропонувати музиканта' })).toHaveLength(1)
   })
 
-  it('closes on Escape and gives the focus back to the button', () => {
-    renderBar()
-    const button = menuButton()
-    fireEvent.click(button)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
-    expect(document.activeElement).toBe(button)
-  })
-
-  it('keeps one panel open at a time', () => {
-    renderBar()
-    fireEvent.click(menuButton())
-    fireEvent.click(recentButton())
-    expect(panel()).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
-    expect(menuButton().getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(menuButton())
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  it('the right side is the «+», the bell, the menu and the slot, which starts at Цибуля and has no menu phase', () => {
+  it('the right side is the «+», the bell and the slot, which starts at Цибуля and has no bell of its own (D-121)', () => {
     renderBar()
     const slot = screen.getByTestId('nav-slot')
     const actions = slot.parentElement!
     const plus = screen.getByTestId('suggest-open')
-    const part = (el: Element) =>
-      el === plus ? 'plus' : el.contains(recentButton()) ? 'bell' : el.contains(menuButton()) ? 'menu' : el === slot ? 'slot' : el.tagName
-    expect([...actions.children].map(part)).toEqual(['plus', 'bell', 'menu', 'slot'])
+    const part = (el: Element) => (el === plus ? 'plus' : el.contains(recentButton()) ? 'bell' : el === slot ? 'slot' : el.tagName)
+    expect([...actions.children].map(part)).toEqual(['plus', 'bell', 'slot'])
     expect(slot.dataset.phase).toBe('tsybulia')
-    expect(slot.querySelector('[data-slot="menu"]')).toBeNull()
+    expect(slot.querySelector('[data-slot="news"]')).toBeNull()
+    expect(slot.querySelector('[data-slot="about"]')?.getAttribute('href')).toBe('/about')
   })
 })
 
@@ -165,10 +139,8 @@ describe('«Останні»', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it.each([
-    ['«Останні»', recentButton],
-    ['the menu', menuButton],
-  ])('%s lays the blurred scrim over the page below the bar; a press on it closes the panel', (_, button) => {
+  it('«Останні» lays the blurred scrim over the page below the bar; a press on it closes the panel', () => {
+    const button = recentButton
     renderBar()
     expect(screen.queryByTestId('topbar-scrim')).toBeNull()
     fireEvent.click(button())
