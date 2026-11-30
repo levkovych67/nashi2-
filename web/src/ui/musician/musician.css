@@ -449,7 +449,7 @@
 
 .n-like__count {
   white-space: nowrap;
-  font: var(--n-font-weight-heading) var(--n-font-size-xl) / 1 var(--n-font-family-display);
+  font: var(--n-font-weight-heading) var(--n-font-size-lg) / 1 var(--n-font-family-display);
   letter-spacing: var(--n-letter-spacing-tight);
   font-variant-numeric: tabular-nums;
 }
@@ -557,6 +557,10 @@
 
   .n-musician__name {
     font-size: var(--n-font-size-3xl);
+  }
+
+  .n-musician .n-like__count {
+    font-size: var(--n-font-size-xl);
   }
 
   .n-musician__lead {
@@ -691,10 +695,6 @@
   font-size: var(--n-font-size-xs);
   font-weight: var(--n-font-weight-light);
   line-height: 1.45;
-}
-
-.n-preview .n-like__count {
-  font-size: var(--n-font-size-lg);
 }
 
 .n-preview .n-player__none {

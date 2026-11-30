@@ -36,9 +36,12 @@
     color var(--n-motion-duration-fast) ease-in-out;
 }
 
-:where(.n-button:hover) {
-  border-color: var(--n-color-text);
-  background: var(--n-color-surface-raised);
+/* hover only where there is a pointer that hovers: a tap on a phone must not leave the button looking hovered */
+@media (hover: hover) {
+  :where(.n-button:hover) {
+    border-color: var(--n-color-text);
+    background: var(--n-color-surface-raised);
+  }
 }
 
 :where(.n-button:active) {
@@ -56,9 +59,11 @@
   color: var(--n-color-on-accent);
 }
 
-:where(.n-button--primary:hover) {
-  border-color: var(--n-color-accent-hover);
-  background: var(--n-color-accent-hover);
+@media (hover: hover) {
+  :where(.n-button--primary:hover) {
+    border-color: var(--n-color-accent-hover);
+    background: var(--n-color-accent-hover);
+  }
 }
 
 :where(.n-button--primary:active) {
@@ -70,9 +75,11 @@
   background: transparent;
 }
 
-:where(.n-button--ghost:hover) {
-  border-color: transparent;
-  background: var(--n-color-surface-raised);
+@media (hover: hover) {
+  :where(.n-button--ghost:hover) {
+    border-color: transparent;
+    background: var(--n-color-surface-raised);
+  }
 }
 
 :where(.n-button--compact) {
