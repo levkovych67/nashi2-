@@ -1,8 +1,10 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import Map, { type MapInstance, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { BBox, MapLevel } from '../../core/map/aggregation'
 import { ukraineCamera, type CameraMove } from '../../core/map/camera'
+import { applyMapPaint, withMapPaint } from '../../core/map/mapTheme'
+import { useTheme } from '../../core/theme/ThemeRoot'
 import { baseMapStyle } from './baseStyle'
 import { mapLimits, MAX_ZOOM, prefersReducedMotion, zoomBy, type Size } from './viewport'
 import { ZoomButtons } from './ZoomButtons'
@@ -42,7 +44,7 @@ function useElementSize(ref: RefObject<HTMLElement | null>): Size | null {
  * MapLibre map with an uncontrolled camera that opens on the whole of Ukraine (or a remembered camera), with +/− zoom
  * buttons. Reports the
  * viewport after load and after every move; `level` and the zoom are exposed as `data-level` / `data-zoom` for tests
- * and the skin.
+ * and the skin. The basemap opens in the colours of the current theme and is recoloured in place when it changes.
  */
 export function MapView({ ref, level, initialCamera, onViewport, onBackgroundClick, children }: {
   ref?: Ref<MapRef>
@@ -56,11 +58,17 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
   const box = useRef<HTMLDivElement>(null)
   // The size must be known before the map mounts: the minimum zoom depends on it.
   const size = useElementSize(box)
-  const mapStyle = useMemo(() => baseMapStyle(import.meta.env as Record<string, string | undefined>), [])
+  const theme = useTheme()
+  // The style of the theme at mount; later theme changes go through setPaintProperty below, never a style reload.
+  const [mapStyle] = useState(() => withMapPaint(baseMapStyle(import.meta.env as Record<string, string | undefined>), theme))
   const overview = useMemo(overviewCamera, [])
   const limits = useMemo(() => (size ? mapLimits(size, overview.padding) : null), [size, overview])
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (map) applyMapPaint(map, theme)
+  }, [map, theme])
 
   const report = ({ target }: { target: MapInstance }) => {
     const b = target.getBounds()
