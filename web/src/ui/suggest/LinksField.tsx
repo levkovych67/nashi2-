@@ -32,6 +32,7 @@ export function LinksField({ id, label, hint, links, onChange, error, rowErrors 
             <div className="n-suggest__inline">
               <input
                 {...describe(rowId, i === 0, rowError)}
+                className="n-field"
                 data-field={`links[${i}]`}
                 type="url"
                 inputMode="url"
@@ -44,7 +45,7 @@ export function LinksField({ id, label, hint, links, onChange, error, rowErrors 
               {links.length > 1 && (
                 <button
                   type="button"
-                  className="n-suggest__btn"
+                  className="n-button n-button--icon n-suggest__remove"
                   aria-label={t('submit.link.remove', { n: i + 1 })}
                   onClick={() => onChange(links.filter((_, j) => j !== i))}
                 >
@@ -62,7 +63,7 @@ export function LinksField({ id, label, hint, links, onChange, error, rowErrors 
         )
       })}
       {links.length < MAX_LINKS && (
-        <button type="button" className="n-suggest__btn n-suggest__add" onClick={() => onChange([...links, ''])}>
+        <button type="button" className="n-button n-button--compact n-suggest__add" onClick={() => onChange([...links, ''])}>
           {t('submit.link.add')}
         </button>
       )}

@@ -48,6 +48,7 @@ export function PlaceAutocomplete({ id, field, label, hint, value, onChange, err
     <Field id={id} label={label} hint={hint} error={error}>
       <input
         {...describe(id, true, error)}
+        className="n-field"
         data-field={field}
         role="combobox"
         aria-autocomplete="list"

@@ -14,10 +14,10 @@ export const SuggestSuccess = forwardRef<HTMLHeadingElement, { name: string; onA
       </h2>
       <p>{t('submit.successText', { name })}</p>
       <div className="n-suggest__actions">
-        <Link className="n-suggest__btn" to="/">
+        <Link className="n-button" to="/">
           {t('errors.backToMap')}
         </Link>
-        <button type="button" className="n-suggest__btn n-suggest__btn--primary" onClick={onAnother}>
+        <button type="button" className="n-button n-button--primary" onClick={onAnother}>
           {t('submit.another')}
         </button>
       </div>

@@ -120,7 +120,7 @@ export function ImagesField({ id, label, hint, images, onChange, onBusy, max, ma
               </div>
               <button
                 type="button"
-                className="n-suggest__btn"
+                className="n-button n-button--icon n-suggest__remove"
                 disabled={busy}
                 aria-label={t('submit.photo.remove', { name: file.name })}
                 onClick={() => {

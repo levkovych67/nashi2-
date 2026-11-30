@@ -195,6 +195,7 @@ export function SuggestForm() {
             <Field id={f('name')} label={t('submit.field.name.label')} hint={t('submit.field.name.hint')} error={err('name')}>
               <input
                 {...describe(f('name'), true, err('name'))}
+                className="n-field"
                 data-field="name"
                 autoComplete="off"
                 maxLength={100}
@@ -209,6 +210,7 @@ export function SuggestForm() {
                   <input
                     type="radio"
                     name={f('kind')}
+                    className="n-choice"
                     data-field={kind === 'PERSON' ? 'kind' : undefined}
                     value={kind}
                     checked={state.kind === kind}
@@ -257,6 +259,7 @@ export function SuggestForm() {
             >
               <textarea
                 {...describe(f('summary'), true, err('summary'))}
+                className="n-field"
                 data-field="summary"
                 rows={5}
                 value={state.summary}
@@ -288,6 +291,7 @@ export function SuggestForm() {
               <div className="n-suggest__inline">
                 <input
                   {...describe(f('genre'), true)}
+                  className="n-field"
                   data-field="genres"
                   autoComplete="off"
                   maxLength={40}
@@ -304,7 +308,7 @@ export function SuggestForm() {
                 />
                 <button
                   type="button"
-                  className="n-suggest__btn"
+                  className="n-button"
                   disabled={state.genres.length >= MAX_GENRES || state.genreInput.trim().length < 2}
                   onClick={() => update({ genres: allGenres(state), genreInput: '' })}
                 >
@@ -329,6 +333,7 @@ export function SuggestForm() {
             <Field id={f('youtube')} label={t('submit.field.youtubeChannelUrl.label')} hint={t('submit.field.youtubeChannelUrl.hint')} error={err('youtubeChannelUrl')}>
               <input
                 {...describe(f('youtube'), true, err('youtubeChannelUrl'))}
+                className="n-field"
                 data-field="youtubeChannelUrl"
                 type="url"
                 inputMode="url"
@@ -341,6 +346,7 @@ export function SuggestForm() {
             <Field id={f('wikipedia')} label={t('submit.field.wikipediaUrl.label')} hint={t('submit.field.wikipediaUrl.hint')} error={err('wikipediaUrl')}>
               <input
                 {...describe(f('wikipedia'), true, err('wikipediaUrl'))}
+                className="n-field"
                 data-field="wikipediaUrl"
                 type="url"
                 inputMode="url"
@@ -404,6 +410,7 @@ export function SuggestForm() {
             <Field id={f('contact')} label={t('submit.field.contact.label')} hint={t('submit.field.contact.hint')} error={err('contact')}>
               <input
                 {...describe(f('contact'), true, err('contact'))}
+                className="n-field"
                 data-field="contact"
                 autoComplete="off"
                 value={state.contact}
@@ -414,6 +421,7 @@ export function SuggestForm() {
               <label className="n-suggest__consent">
                 <input
                   {...describe(f('consent'), false, err('consent'))}
+                  className="n-choice"
                   data-field="consent"
                   type="checkbox"
                   checked={state.consent}
@@ -449,11 +457,11 @@ export function SuggestForm() {
       {/* mousedown must not blur the focused field: its error line would appear and shift the button before the click lands */}
       <div className="n-suggest__actions" onMouseDown={(e) => e.preventDefault()}>
         {step > 0 && (
-          <button type="button" className="n-suggest__btn" aria-disabled={sending || busy} onClick={() => !(sending || busy) && goTo(step - 1)}>
+          <button type="button" className="n-button" aria-disabled={sending || busy} onClick={() => !(sending || busy) && goTo(step - 1)}>
             {t('submit.back')}
           </button>
         )}
-        <button type="submit" className="n-suggest__btn n-suggest__btn--primary" aria-disabled={sending || busy} onClick={(e) => (sending || busy) && e.preventDefault()}>
+        <button type="submit" className="n-button n-button--primary" aria-disabled={sending || busy} onClick={(e) => (sending || busy) && e.preventDefault()}>
           {submitLabel}
         </button>
       </div>
