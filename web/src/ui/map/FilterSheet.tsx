@@ -47,7 +47,7 @@ export function FilterSheet({ slot, options, selected, activeCount, onApply }: {
   }
   return (
     <>
-      <button type="button" className="n-map-button" data-testid="filters-open" aria-expanded={open} onClick={() => setOpen(true)}>
+      <button type="button" className="n-button n-button--compact n-map-button" data-testid="filters-open" aria-expanded={open} onClick={() => setOpen(true)}>
         {t('filters.title')}
         {activeCount > 0 && ` (${activeCount})`}
       </button>

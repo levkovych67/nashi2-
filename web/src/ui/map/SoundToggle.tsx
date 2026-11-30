@@ -6,7 +6,7 @@ export function SoundToggle({ muted, blocked, onToggle }: { muted: boolean; bloc
   const t = useCopy()
   return (
     <div className="n-sound">
-      <button type="button" className="n-map-button" data-testid="sound-toggle" data-muted={muted} onClick={onToggle}>
+      <button type="button" className="n-button n-button--compact n-map-button" data-testid="sound-toggle" data-muted={muted} onClick={onToggle}>
         <span className="n-icon n-icon--sound" aria-hidden="true" />
         {muted ? t('map.soundOff') : t('map.soundOn')}
       </button>

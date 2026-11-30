@@ -42,7 +42,7 @@ export function NearMeButton({ onClick }: { onClick(): void }) {
       )}
       <button
         type="button"
-        className={prompt ? 'n-map-button n-map-button--primary' : 'n-map-button'}
+        className={prompt ? 'n-button n-button--compact n-button--primary n-map-button' : 'n-button n-button--compact n-map-button'}
         data-testid="near-me"
         data-prompt={prompt}
         aria-describedby={prompt ? hintId : undefined}

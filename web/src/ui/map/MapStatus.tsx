@@ -11,7 +11,7 @@ export function MapStatus({ loading, error, onRetry }: { loading: boolean; error
     return (
       <div className="n-map-status n-map-status--error" role="alert" data-testid="map-error">
         <p>{t(error)}</p>
-        <button type="button" className="n-map-button n-map-button--primary" data-testid="map-retry" onClick={onRetry}>
+        <button type="button" className="n-button n-button--compact n-button--primary" data-testid="map-retry" onClick={onRetry}>
           {t('errors.retry')}
         </button>
       </div>

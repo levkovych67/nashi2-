@@ -27,7 +27,7 @@ export function RegionFilter({ options, selected, onApply, onReset }: {
     <div className="n-region-filter">
       <input
         type="search"
-        className="n-region-filter__search"
+        className="n-field n-region-filter__search"
         aria-label={t('filters.region')}
         placeholder={t('filters.region')}
         aria-controls={listId}
@@ -37,7 +37,7 @@ export function RegionFilter({ options, selected, onApply, onReset }: {
       <div id={listId} className="n-region-filter__list" role="group" aria-label={t('filters.region')}>
         {matches.map((o) => (
           <label key={o.value} className="n-region-filter__option">
-            <input type="checkbox" checked={draft.includes(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} />
+            <input type="checkbox" className="n-choice" checked={draft.includes(o.value)} onChange={(e) => toggle(o.value, e.target.checked)} />
             <span>{o.label}</span>
             {o.count !== undefined && <small>{o.count}</small>}
           </label>
@@ -45,10 +45,10 @@ export function RegionFilter({ options, selected, onApply, onReset }: {
         {matches.length === 0 && <p role="status">{t('list.empty')}</p>}
       </div>
       <div className="n-region-filter__actions">
-        <button type="button" className="n-map-button n-map-button--plain" onClick={onReset}>
+        <button type="button" className="n-button" onClick={onReset}>
           {t('filters.reset')}
         </button>
-        <button type="button" className="n-map-button n-map-button--primary" onClick={() => onApply(draft)}>
+        <button type="button" className="n-button n-button--primary" onClick={() => onApply(draft)}>
           {t('filters.apply')}
         </button>
       </div>
