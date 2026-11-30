@@ -48,7 +48,7 @@ test('NFR-03: at pin level in Kyiv (603 musicians in the fixtures) the map holds
   await expect(map).toHaveAttribute('data-level', 'DOTS')
   await expect(markers).toHaveCount(0)
   await tapDots(page, KYIV)
-  await expect(page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()).toBeVisible()
+  await expect(page.getByTestId('pin').first()).toBeVisible()
   await count()
   // every pin zoom over the city centre, up to 17, with the map's own keyboard zoom (there are no buttons, D-95): the
   // clusters split into ever more markers on the way
@@ -59,6 +59,8 @@ test('NFR-03: at pin level in Kyiv (603 musicians in the fixtures) the map holds
     await expect(map).not.toHaveAttribute('data-zoom', zoom)
     await expect(map).toHaveAttribute('data-level', 'PIN')
     await count()
+    // a pin is a dot or an avatar, never a number (D-105)
+    await expect(page.getByTestId('cluster-bubble')).toHaveCount(0)
   }
   test.info().annotations.push({ type: 'markers', description: counted.join(' → ') })
   expect(Math.max(...counted)).toBeGreaterThan(counted[0]) // the sweep did reach denser views than the first step

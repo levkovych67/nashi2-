@@ -34,7 +34,7 @@ test('the credits go at the first touch of the map, before their five seconds (D
 test('a tap on the dots of a city brings its pins; «До всієї України» goes back to the dots', async ({ page }) => {
   await page.goto('/')
   await tapDots(page, LVIV)
-  const marker = page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()
+  const marker = page.getByTestId('pin').first()
   await expect(marker).toBeVisible()
   await page.getByTestId('back-to-ukraine').click()
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
@@ -42,19 +42,27 @@ test('a tap on the dots of a city brings its pins; «До всієї Украї�
   await expect(page.getByTestId('back-to-ukraine')).toHaveCount(0)
 })
 
-test('the pins pop up as they appear (D-94)', async ({ page }) => {
+test('the pins flow out of their dots: the BUBBLE morph, 0–100 ms apart (D-108)', async ({ page }) => {
   await page.goto('/')
   await tapDots(page, LVIV)
-  const marker = page.locator('.n-marker--pop').first()
-  await expect(marker).toBeVisible()
-  const pop = await marker.evaluate((el) => {
-    const s = getComputedStyle(el)
-    return { name: s.animationName, fill: s.animationFillMode, delay: parseFloat(s.animationDelay) * 1000 }
+  const pin = page.locator('[data-testid="pin"].n-morph--bubble').first()
+  await expect(pin).toBeAttached()
+  const morph = await pin.evaluate((el) => {
+    const visual = getComputedStyle(el.querySelector('.n-pin-morph')!)
+    return {
+      button: getComputedStyle(el).animationName,
+      name: visual.animationName,
+      fill: visual.animationFillMode,
+      delay: parseFloat(visual.animationDelay) * 1000,
+      dot: getComputedStyle(el.querySelector('.n-pin-morph__dot')!).animationName,
+      skin: getComputedStyle(el.querySelector('.n-pin-morph__skin')!).animationName,
+    }
   })
-  expect(pop.name).toBe('n-pin-pop')
-  expect(pop.fill).toBe('backwards')
-  expect(pop.delay).toBeGreaterThanOrEqual(0)
-  expect(pop.delay).toBeLessThanOrEqual(180)
+  // the marker's own button does not move: MapLibre owns the marker element's transform
+  expect(morph.button).toBe('none')
+  expect(morph).toMatchObject({ name: 'n-bubble-in', fill: 'backwards', dot: 'n-bubble-dot-in', skin: 'n-bubble-skin-in' })
+  expect(morph.delay).toBeGreaterThanOrEqual(0)
+  expect(morph.delay).toBeLessThanOrEqual(100)
 })
 
 test('the core three levels (injected REGION_PLACE_PIN) still drill down region → place → pins', async ({ page }) => {
@@ -109,12 +117,8 @@ test('touch targets are at least 44px on mobile', async ({ page, isMobile }) => 
   }
 
   await openLvivPins(page)
-  for (const marker of [page.getByTestId('pin').first(), page.getByTestId('cluster-bubble').first()]) {
-    if ((await marker.count()) === 0) continue
-    // measured at rest: the pop-up animation scales the button while it runs (D-94)
-    await marker.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-    const box = (await marker.boundingBox())!
-    expect(box.width).toBeGreaterThanOrEqual(44)
-    expect(box.height).toBeGreaterThanOrEqual(44)
-  }
+  // the button is the touch target; only the visual inside it flows out of the dot (D-108)
+  const box = (await page.getByTestId('pin').first().boundingBox())!
+  expect(box.width).toBeGreaterThanOrEqual(44)
+  expect(box.height).toBeGreaterThanOrEqual(44)
 })

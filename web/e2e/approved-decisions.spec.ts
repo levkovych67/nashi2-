@@ -14,7 +14,8 @@ test('approved DOTS_PIN: the overview is dots without markers; a tap on a city e
 
   await tapDots(page, LVIV)
   expect(Number(await map.getAttribute('data-zoom'))).toBeCloseTo(10.5, 1)
-  await expect(page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()).toBeVisible()
+  await expect(page.getByTestId('pin').first()).toBeVisible()
+  await expect(page.getByTestId('cluster-bubble')).toHaveCount(0)
   await expect(page.getByTestId('region-bubble')).toHaveCount(0)
   await expect(page.getByTestId('place-bubble')).toHaveCount(0)
 })

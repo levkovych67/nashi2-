@@ -1,17 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openLvivPins, text } from './helpers/map'
+import { openLvivPins, settledPins, text, zoomInUntil } from './helpers/map'
 
 const audioStatus = (page: Page) => page.evaluate(() => window.__nashiAudioState?.status)
 const audioPin = (page: Page) => page.locator('[data-testid="pin"][data-has-audio="true"]').first()
 
-/** The city level mostly shows clusters; zoom into them until a pin with a fragment is on screen. */
+/** Lviv at pin level; closer until a pin with a fragment has room to be an avatar. */
 async function openAudioPin(page: Page) {
   await openLvivPins(page)
-  await expect(async () => {
-    if ((await audioPin(page).count()) === 0) await page.getByTestId('cluster-bubble').first().click({ timeout: 2_000 })
-    await expect(audioPin(page)).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 20_000 })
+  await zoomInUntil(page, audioPin(page))
   await page.waitForTimeout(800) // the camera has stopped
+  await settledPins(page)
 }
 
 test.describe('desktop hover', () => {
@@ -73,7 +71,9 @@ test.describe('mobile tap', () => {
     const pins = await page.locator('[data-testid="pin"][data-has-audio="true"]').all()
     const tops = await Promise.all(pins.map(async (p) => (await p.boundingBox())!.y))
     const free = tops.map((y, i) => ({ y, i })).filter(({ y }) => y > 130)
-    const pin = pins[free.sort((a, b) => a.y - b.y)[0].i]
+    // by its slug: the markers' order on the page is not the pin's identity
+    const slug = await pins[free.sort((a, b) => a.y - b.y)[0].i].getAttribute('data-slug')
+    const pin = page.locator(`[data-testid="pin"][data-slug="${slug}"]`)
     await pin.tap()
     const preview = page.getByTestId('musician-preview')
     await expect(preview).toBeVisible()

@@ -85,7 +85,7 @@ test('the map controls, the pins and their clusters are reachable by keyboard an
 
   await openLvivPins(page)
   await page.locator('body').focus()
-  expect(await tabTo(['pin', 'cluster-bubble']), 'Tab reaches a pin or a cluster').toBe(true)
+  expect(await tabTo(['pin']), 'Tab reaches a pin').toBe(true)
   expect(await focusRing()).toBe(true)
   const pin = page.getByTestId('pin').first()
   await pin.focus()
@@ -100,9 +100,9 @@ test('reduced motion makes camera moves instant and the pins appear without popp
   await page.goto('/')
   await tapDots(page, LVIV)
   // the camera is already at rest: a marker does not move between two consecutive frames, nor does it animate
-  const place = page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()
+  const place = page.getByTestId('pin').first()
   await expect(place).toBeInViewport({ timeout: 1_000 })
-  expect(await place.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+  expect(await place.evaluate((el) => getComputedStyle(el.querySelector('.n-pin-morph')!).animationName)).toBe('none')
   const moved = await place.evaluate(
     (el) =>
       new Promise<boolean>((resolve) => {

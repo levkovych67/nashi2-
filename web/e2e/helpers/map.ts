@@ -59,14 +59,33 @@ export async function tapDots(page: Page, at: [number, number]) {
   }).toPass({ timeout: 20_000 })
 }
 
-/** Ukraine → a tap on the dots of Lviv → its pins; clusters are tapped open until a single pin shows. */
+/** Ukraine → a tap on the dots of Lviv → the pins that have room flow out of their dots (D-106). */
 export async function openLvivPins(page: Page) {
   await page.goto('/')
   await tapDots(page, LVIV)
-  await expect(async () => {
-    if ((await page.getByTestId('pin').count()) === 0) await page.getByTestId('cluster-bubble').first().click({ timeout: 3_000 })
-    await expect(page.getByTestId('pin').first()).toBeVisible({ timeout: 3_000 })
-  }).toPass({ timeout: 20_000 })
+  await expect(page.getByTestId('pin').first()).toBeVisible()
+  await settledPins(page)
+}
+
+/** The pins at rest: their morphs (and pop-ups) have finished, the leaving ones are gone. */
+export async function settledPins(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => ((a.effect as KeyframeEffect).target as Element | null)?.closest('.n-marker')).length), { timeout: 10_000 })
+    .toBe(0)
+  await expect(page.locator('[data-testid="pin"][data-leaving]')).toHaveCount(0)
+}
+
+/** Zooms the map in a step at a time with its own keyboard zoom (there are no buttons, D-95) until `target` shows. */
+export async function zoomInUntil(page: Page, target: Locator) {
+  const map = mapEl(page)
+  await page.locator('canvas.maplibregl-canvas').focus()
+  while ((await target.count()) === 0) {
+    const zoom = (await map.getAttribute('data-zoom'))!
+    if (Number(zoom) >= 16.99) break
+    await page.keyboard.press('Equal')
+    await expect(map).not.toHaveAttribute('data-zoom', zoom)
+  }
+  await expect(target.first()).toBeVisible()
 }
 
 /** Phones tap (touch → audio gesture), desktops click with the mouse (hover plays, click opens the preview). */
