@@ -9,7 +9,6 @@ import { RECENT_MUSICIANS } from '../../api/queries'
 import type { components } from '../../api/types.gen'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import type { DesignConfig } from '../../core/design/types'
-import { loadGeo } from '../../core/map/geo'
 import { useMapController } from './useMapController'
 
 type MapPin = components['schemas']['MapPin']
@@ -57,12 +56,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   window.localStorage.clear()
 })
-
-function stubPosition(lon: number, lat: number) {
-  vi.stubGlobal('navigator', {
-    geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { longitude: lon, latitude: lat } }) },
-  })
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -160,48 +153,6 @@ describe('useMapController', () => {
       server.use(http.get('*/map/pins', () => new HttpResponse(null, { status: 500 })))
       const { result } = setup()
       await waitFor(() => expect(result.current.loadError).toBe('errors.generic'))
-    })
-
-    it('near me while the regions did not load says the load error, not that the region is unknown', async () => {
-      server.use(http.get('*/map/regions', () => HttpResponse.error()))
-      stubPosition(24.03, 49.84)
-      const { result } = setup()
-      await waitFor(() => expect(result.current.loadError).toBe('errors.network'))
-      act(() => result.current.handlers.nearMe())
-      await act(async () => {
-        await loadGeo()
-        await Promise.resolve()
-      })
-      await waitFor(() => expect(result.current.toast).toBe('Перевірте підключення й спробуйте ще раз.'))
-    })
-  })
-
-  describe('near me', () => {
-    it('shows the toast when the position is outside Ukraine', async () => {
-      stubPosition(-0.12, 51.5)
-      const { result } = setup()
-      act(() => result.current.handlers.nearMe())
-      await waitFor(() => expect(result.current.toast).toBe('Не вдалося визначити область. Виберіть її на карті.'))
-    })
-
-    it('shows the toast when the position is refused', () => {
-      vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (_: unknown, fail: () => void) => fail() } })
-      const { result } = setup()
-      act(() => result.current.handlers.nearMe())
-      expect(result.current.toast).toBe('Не вдалося визначити область. Виберіть її на карті.')
-    })
-
-    it('inside Ukraine: no toast and no ?region written', async () => {
-      stubPosition(24.03, 49.84)
-      const { result } = setup()
-      await waitFor(() => expect(result.current.resultsCount).toBe(3661)) // every query has answered
-      act(() => result.current.handlers.nearMe())
-      await act(async () => {
-        await loadGeo() // the lookup waits for the geometry
-        await Promise.resolve()
-      })
-      expect(result.current.toast).toBeNull()
-      expect(search).toBe('')
     })
   })
 
@@ -308,11 +259,11 @@ describe('useMapController', () => {
     })
   })
 
-  it('counts the musicians that match the filters', async () => {
+  it('the dots stand for the musicians that match the filters', async () => {
     const { result } = setup()
-    await waitFor(() => expect(result.current.resultsCount).toBe(3661))
+    await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
     act(() => result.current.handlers.applyRegions(['LVIV']))
-    await waitFor(() => expect(result.current.resultsCount).toBe(484))
+    await waitFor(() => expect(result.current.dotPins).toHaveLength(484))
   })
 
   describe('back from another page', () => {
@@ -449,7 +400,7 @@ describe('useMapController', () => {
     })
   })
 
-  describe('APPROVED CHOROPLETH_PLACE_PIN + UKRAINE_WITH_NEAR_ME_PROMPT (the studio proposal)', () => {
+  describe('CHOROPLETH_PLACE_PIN (an alternative of the catalog)', () => {
     const approved = loadDesignConfig({
       schemaVersion: 1,
       decisions: {
@@ -462,11 +413,10 @@ describe('useMapController', () => {
 
     it('shades every region by its count at region level, with numerals and the legend', async () => {
       const { result } = setup(approved)
-      await waitFor(() => expect(result.current.resultsCount).toBe(3661))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
       act(() => result.current.handlers.onViewport(UKRAINE))
       expect(result.current.level).toBe('REGION')
       expect(result.current.numeralRegions).toBe(true)
-      expect(result.current.choroplethLegend).toBe(true)
       const opacity = result.current.fillOpacity
       expect(Object.keys(opacity)).toHaveLength(27)
       expect(opacity.KYIV_CITY).toBeCloseTo(0.6) // most musicians: darkest
@@ -474,23 +424,21 @@ describe('useMapController', () => {
       expect(opacity.LVIV).toBeGreaterThan(opacity.ODESA)
     })
 
-    it('drops the shading and the legend below region level; a selected region still stands out', async () => {
+    it('drops the shading below region level; a selected region still stands out', async () => {
       const { result } = setup(approved)
       await waitFor(() => expect(result.current.regionOptions).toBeDefined())
       act(() => result.current.handlers.applyRegions(['LVIV']))
       act(() => result.current.handlers.onViewport(LVIV_PLACES))
       expect(result.current.level).toBe('PLACE')
-      expect(result.current.choroplethLegend).toBe(false)
       await waitFor(() => expect(result.current.fillOpacity).toEqual({ LVIV: 0.35 }))
     })
 
     it('the PROPOSED default (REGION_PLACE_PIN) has neither', async () => {
       const { result } = setup()
-      await waitFor(() => expect(result.current.resultsCount).toBe(3661))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
       act(() => result.current.handlers.onViewport(UKRAINE))
       expect(result.current.level).toBe('REGION')
       expect(result.current.numeralRegions).toBe(false)
-      expect(result.current.choroplethLegend).toBe(false)
       expect(result.current.fillOpacity).toEqual({})
     })
   })

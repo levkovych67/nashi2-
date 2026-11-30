@@ -51,13 +51,16 @@ test.describe('desktop hover', () => {
   test('muted: hover does not start audio', async ({ page }) => {
     await openAudioPin(page)
     await page.mouse.click(5, 300)
-    await page.getByTestId('sound-toggle').click()
-    await expect(page.getByTestId('sound-toggle')).toHaveText(text('map.soundOff'))
+    const sound = page.getByTestId('sound-toggle')
+    await sound.click()
+    await expect(sound).toHaveAttribute('aria-pressed', 'true')
+    await expect(sound).toHaveAccessibleName(text('map.soundUnmute'))
     await audioPin(page).hover()
     await page.waitForTimeout(800)
     expect(await audioStatus(page)).toBe('idle')
-    await page.getByTestId('sound-toggle').click()
-    await expect(page.getByTestId('sound-toggle')).toHaveText(text('map.soundOn'))
+    await sound.click()
+    await expect(sound).toHaveAttribute('aria-pressed', 'false')
+    await expect(sound).toHaveAccessibleName(text('map.soundMute'))
   })
 })
 
@@ -65,8 +68,6 @@ test.describe('mobile tap', () => {
   test.beforeEach(({ isMobile }) => test.skip(!isMobile, 'tap is a phone gesture'))
 
   test('tap opens the profile window and plays, closing it stops', async ({ page }) => {
-    // not the first visit: the approved near-me prompt stacks extra controls over the map, and this test is about the pins
-    await page.addInitScript(() => window.localStorage.setItem('nashi.nearMeSeen', '1'))
     await openAudioPin(page)
     // the controls cover the top of the map: tap the highest pin below them
     const pins = await page.locator('[data-testid="pin"][data-has-audio="true"]').all()

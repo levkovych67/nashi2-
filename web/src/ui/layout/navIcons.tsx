@@ -16,7 +16,8 @@ const line = {
   focusable: false,
 } as const
 
-const Line = ({ children }: { children: ReactNode }) => <svg {...line}>{children}</svg>
+/** A 24 px line icon in currentColor, decorative (the name is on the control around it). */
+export const Line = ({ children }: { children: ReactNode }) => <svg {...line}>{children}</svg>
 
 /** «Меню»: three lines. */
 export const MenuIcon = () => (

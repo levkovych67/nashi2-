@@ -2,13 +2,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import Map, { type MapInstance, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { BBox, MapLevel } from '../../core/map/aggregation'
-import { collapseAttributionLater } from '../../core/map/attribution'
 import { ukraineCamera, type CameraMove } from '../../core/map/camera'
 import { applyMapPaint, withMapPaint } from '../../core/map/mapTheme'
 import { useTheme } from '../../core/theme/ThemeRoot'
 import { baseMapStyle } from './baseStyle'
-import { mapLimits, MAX_ZOOM, prefersReducedMotion, zoomBy, type Size } from './viewport'
-import { ZoomButtons } from './ZoomButtons'
+import { MapCredits } from './MapCredits'
+import { mapLimits, MAX_ZOOM, type Size } from './viewport'
 import './map.css'
 
 export interface Viewport { zoom: number; bbox: BBox; center: [lon: number, lat: number] }
@@ -44,10 +43,11 @@ function useElementSize(ref: RefObject<HTMLElement | null>): Size | null {
 }
 
 /**
- * MapLibre map with an uncontrolled camera that opens on the whole of Ukraine (or a remembered camera), with +/− zoom
- * buttons. Reports the
- * viewport after load and after every move; `level` and the zoom are exposed as `data-level` / `data-zoom` for tests
- * and the skin. The basemap opens in the colours of the current theme and is recoloured in place when it changes.
+ * MapLibre map with an uncontrolled camera that opens on the whole of Ukraine (or a remembered camera). No zoom buttons
+ * (D-95): fingers pinch, a mouse wheels or double-clicks, the keyboard zooms with + and − on the focused map. Reports
+ * the viewport after load and after every move; `level`, the zoom and the centre are exposed as `data-level`,
+ * `data-zoom` and `data-center` (lon,lat) for tests and the skin. The basemap opens in the colours of the current
+ * theme and is recoloured in place when it changes. The credits are our own MapCredits (D-102), not MapLibre's control.
  */
 export function MapView({ ref, level, initialCamera, onViewport, onBackgroundClick, dotsLayerId, onDotsClick, children }: {
   ref?: Ref<MapRef>
@@ -71,19 +71,18 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
   const limits = useMemo(() => (size ? mapLimits(size, overview.padding) : null), [size, overview])
   const [map, setMap] = useState<MapInstance | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
+  const [center, setCenter] = useState<[number, number] | null>(null)
   const [overDots, setOverDots] = useState(false)
 
   useEffect(() => {
     if (map) applyMapPaint(map, theme)
   }, [map, theme])
 
-  // the credits fold to the (i) five seconds after they show (or on the first drag, MapLibre's own)
-  useEffect(() => (box.current ? collapseAttributionLater(box.current) : undefined), [])
-
   const report = ({ target }: { target: MapInstance }) => {
     const b = target.getBounds()
     const c = target.getCenter()
     setZoom(target.getZoom())
+    setCenter([c.lng, c.lat])
     onViewport({ zoom: target.getZoom(), bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], center: [c.lng, c.lat] })
   }
   const onLoad = ({ target }: { target: MapInstance }) => {
@@ -111,7 +110,14 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
   }
 
   return (
-    <div ref={box} className="n-map" data-testid="map" data-level={level ?? undefined} data-zoom={zoom?.toFixed(2)}>
+    <div
+      ref={box}
+      className="n-map"
+      data-testid="map"
+      data-level={level ?? undefined}
+      data-zoom={zoom?.toFixed(2)}
+      data-center={center?.map((v) => v.toFixed(5)).join(',')}
+    >
       {limits && (
         <Map
           ref={ref}
@@ -129,7 +135,7 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
           touchPitch={false}
           maxPitch={0}
           renderWorldCopies={false}
-          attributionControl={{ compact: true }}
+          attributionControl={false}
           onLoad={onLoad}
           onMoveEnd={report}
           onClick={onClick}
@@ -140,15 +146,7 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
           {children}
         </Map>
       )}
-      {limits && map && zoom !== null && (
-        <ZoomButtons
-          zoom={zoom}
-          minZoom={limits.reachableMinZoom}
-          maxZoom={MAX_ZOOM}
-          onZoomIn={() => zoomBy(map, 1, prefersReducedMotion())}
-          onZoomOut={() => zoomBy(map, -1, prefersReducedMotion())}
-        />
-      )}
+      {map && <MapCredits map={map} />}
     </div>
   )
 }

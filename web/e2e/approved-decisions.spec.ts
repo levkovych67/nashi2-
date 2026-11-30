@@ -1,39 +1,38 @@
 import { expect, test } from '@playwright/test'
-import { useRegionPlaceDefaults, bubble, mapEl, text } from './helpers/map'
+import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
+import { dotsCount, LVIV, mapEl, tapDots, useRegionPlaceDefaults } from './helpers/map'
 
-// What the map does with the customer's approved decisions (decisions.json: all 17 APPROVED on 2026-11-25), and, via an
-// injected override, with the core's plain defaults that the approval replaced.
+// What the map does with the owner's approved decisions (decisions.json: DOTS_PIN and UKRAINE since 2026-11-30, D-91,
+// D-95), and, via an injected override, with the core's three levels of bubbles that DOTS_PIN replaced.
 
-test('approved CHOROPLETH_PLACE_PIN: numerals and the «Менше — Більше» key at region level only', async ({ page }) => {
+test('approved DOTS_PIN: the overview is dots without markers; a tap on a city eases in to its pins (D-91, D-93)', async ({ page }) => {
   await page.goto('/')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  const legend = page.getByTestId('choropleth-legend')
-  await expect(legend).toHaveText(`${text('map.choroplethLess')}${text('map.choroplethMore')}`)
-  await expect(bubble(page, 'Львівська область').locator('.n-bubble--numeral')).toBeVisible()
+  const map = mapEl(page)
+  await expect(map).toHaveAttribute('data-level', 'DOTS')
+  await expect.poll(() => dotsCount(page)).toBe(pinsFile.pins.length)
+  await expect(page.locator('.maplibregl-marker')).toHaveCount(0)
 
-  await bubble(page, 'Львівська область').click()
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'PLACE')
-  await expect(legend).toHaveCount(0)
+  await tapDots(page, LVIV)
+  expect(Number(await map.getAttribute('data-zoom'))).toBeCloseTo(10.5, 1)
+  await expect(page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()).toBeVisible()
+  await expect(page.getByTestId('region-bubble')).toHaveCount(0)
+  await expect(page.getByTestId('place-bubble')).toHaveCount(0)
 })
 
-test('approved UKRAINE_WITH_NEAR_ME_PROMPT: the prompt with its caption until it is pressed', async ({ page, context }) => {
-  await context.grantPermissions(['geolocation'])
-  await context.setGeolocation({ longitude: 24.03, latitude: 49.84 })
+test('approved UKRAINE: no «Біля мене», no count, no legend and no zoom buttons over the map (D-95)', async ({ page }) => {
   await page.goto('/')
-  const button = page.getByTestId('near-me')
-  await expect(button).toHaveAttribute('data-prompt', 'true')
-  await expect(page.getByTestId('near-me-hint')).toHaveText(text('map.nearMePrompt'))
-  await button.click()
-  await expect(page.getByTestId('near-me-hint')).toHaveCount(0)
-  await expect(button).toHaveAttribute('data-prompt', 'false')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'PLACE')
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await expect(page.getByTestId('sound-toggle')).toBeVisible()
+  for (const id of ['near-me', 'near-me-hint', 'results-count', 'choropleth-legend', 'zoom']) {
+    await expect(page.getByTestId(id)).toHaveCount(0)
+  }
+  await expect(page.locator('.maplibregl-ctrl-attrib, .maplibregl-ctrl-zoom-in')).toHaveCount(0)
 })
 
-test('the plain core defaults (REGION_PLACE_PIN, UKRAINE) still work when injected: no key, no prompt', async ({ page }) => {
+test('the core three levels (REGION_PLACE_PIN) still work when injected: region bubbles, no dots', async ({ page }) => {
   await useRegionPlaceDefaults(page)
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
   await expect(page.getByTestId('region-bubble').first()).toBeVisible()
-  await expect(page.getByTestId('choropleth-legend')).toHaveCount(0)
-  await expect(page.getByTestId('near-me')).toHaveAttribute('data-prompt', 'false')
+  await expect(page.locator('.n-map-stage')).not.toHaveAttribute('data-dots', /./)
 })

@@ -3,19 +3,16 @@ import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
 import { resolveVariant } from '../ui/variants'
 import { BackToUkraine } from '../ui/map/BackToUkraine'
-import { ChoroplethLegend } from '../ui/map/ChoroplethLegend'
 import type { FilterSheet } from '../ui/map/FilterSheet'
 import { MapControls } from '../ui/map/MapControls'
 import { MapMarkers } from '../ui/map/MapMarkers'
 import { MapStatus } from '../ui/map/MapStatus'
 import { MapOverlays } from '../ui/map/MapOverlays'
 import { MapView } from '../ui/map/MapView'
-import { NearMeButton } from '../ui/map/NearMeButton'
 import { OriginNotice } from '../ui/map/OriginNotice'
 import { DOTS_LAYER_ID, PinDots } from '../ui/map/PinDots'
 import { PinStackList } from '../ui/map/PinStackList'
 import { MusicianPreview } from '../ui/musician/MusicianPreview'
-import { ResultsCount } from '../ui/map/ResultsCount'
 import { SoundToggle } from '../ui/map/SoundToggle'
 import { useMapController } from '../ui/map/useMapController'
 
@@ -33,7 +30,8 @@ export default function MapPage() {
     <div className="n-map-screen">
       <div className="n-map-body">
         {Filters && map.regionOptions && <Filters slot="panel" {...filterProps} />}
-        <div className="n-map-stage">
+        {/* data-dots: how many dots the map draws (the filtered pins), for tests; there is no count on screen (D-95) */}
+        <div className="n-map-stage" data-dots={map.dots ? map.dotPins.length : undefined}>
           <MapView
             ref={map.mapRef}
             level={map.level}
@@ -59,16 +57,9 @@ export default function MapPage() {
           </MapView>
           <MapControls
             sound={<SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />}
-            count={
-              <>
-                {map.choroplethLegend && <ChoroplethLegend />}
-                {map.resultsCount !== null && <ResultsCount count={map.resultsCount} />}
-              </>
-            }
             status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
           >
             {Filters && map.regionOptions && <Filters slot="button" {...filterProps} />}
-            <NearMeButton onClick={handlers.nearMe} />
             {map.showBack && <BackToUkraine onClick={handlers.backToUkraine} />}
           </MapControls>
           <Toast message={map.toast} />

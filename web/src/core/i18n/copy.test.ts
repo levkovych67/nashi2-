@@ -11,8 +11,8 @@ const ERROR_CODES = [
 ]
 // docs/02-contracts.md section 8
 const REQUIRED = [
-  'app.name', 'app.tagline', 'map.originNotice', 'map.soundOn', 'map.soundOff', 'map.soundBlockedHint',
-  'map.nearMe', 'map.nearMeDenied', 'map.resultsCount', 'map.backToUkraine', 'cluster.ariaLabel', 'pin.ariaLabel',
+  'app.name', 'app.tagline', 'map.originNotice', 'map.soundBlockedHint', 'map.backToUkraine', 'cluster.ariaLabel',
+  'pin.ariaLabel',
   'pin.noAudio', 'preview.play', 'preview.stop', 'musician.originLabel.BIRTH',
   'musician.originLabel.FORMATION', 'musician.originLabel.ORIGIN', 'musician.precisionNote.CITY',
   'musician.likeAria', 'musician.likesCount', 'musician.listenOn', 'musician.youtubeChannel',

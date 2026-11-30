@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react'
 import { BottomSheet } from '../layout/BottomSheet'
 import { useCopy } from '../../core/i18n/copy'
+import { FilterIcon } from './mapIcons'
 import { RegionFilter, type RegionOption } from './RegionFilter'
 import { useDesktop } from './useDesktop'
 
 /**
  * filters.region = SHEET_LIST. From 1024 px a left panel (`slot="panel"`, a flex sibling that narrows the map);
- * below, a «Фільтри» button (`slot="button"`, with the number of active conditions) that opens the same list in a
- * bottom sheet positioned against the map overlay it is rendered in. The other slot renders nothing.
+ * below, a round funnel button (`slot="button"`, D-101) that opens the same list in a bottom sheet positioned against
+ * the map overlay it is rendered in. Active conditions show as an accent dot on its corner; only its name says how many.
+ * The other slot renders nothing.
  */
 export function FilterSheet({ slot, options, selected, activeCount, onApply }: {
   slot: 'panel' | 'button'
@@ -47,9 +49,18 @@ export function FilterSheet({ slot, options, selected, activeCount, onApply }: {
   }
   return (
     <>
-      <button type="button" className="n-button n-button--compact n-map-button" data-testid="filters-open" aria-expanded={open} onClick={() => setOpen(true)}>
-        {t('filters.title')}
-        {activeCount > 0 && ` (${activeCount})`}
+      <button
+        type="button"
+        className="n-button n-button--icon n-map-button n-map-icon"
+        data-testid="filters-open"
+        data-active={activeCount > 0 || undefined}
+        aria-label={activeCount > 0 ? t('filters.activeAria', { count: activeCount }) : t('filters.title')}
+        title={t('filters.title')}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <FilterIcon />
+        {activeCount > 0 && <span className="n-map-icon__dot" aria-hidden="true" />}
       </button>
       {open && (
         <BottomSheet label={t('filters.title')} title={t('filters.title')} testId="filters-sheet" onClose={close}>

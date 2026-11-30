@@ -1,5 +1,5 @@
 import { expect, test, type Request } from '@playwright/test'
-import { bubble, drillInto, mapEl, text } from './helpers/map'
+import { KYIV, mapEl, tapDots } from './helpers/map'
 
 // Acceptance checks named in the ТЗ (docs/tasks/02-tech-team-task.md): §5 likes «E2E (100 тапів = +100)» and
 // NFR-03 «Playwright-тест кількості маркерів».
@@ -42,24 +42,22 @@ test('NFR-03: at pin level in Kyiv (603 musicians in the fixtures) the map holds
     counted.push(n)
     expect(n).toBeLessThanOrEqual(300)
   }
-  const step = async (name: 'map.zoomIn' | 'map.zoomOut') => {
-    const zoom = (await map.getAttribute('data-zoom'))!
-    await page.getByRole('button', { name: text(name) }).click()
-    await expect(map).not.toHaveAttribute('data-zoom', zoom)
-    await expect(map).toHaveAttribute('data-level', 'PIN')
-  }
 
   await page.goto('/')
-  await expect(map).toHaveAttribute('data-level', 'REGION')
-  await bubble(page, 'Київ').click()
-  await expect(map).toHaveAttribute('data-level', 'PLACE')
-  await drillInto(page, 'Київ', 'PIN')
-  await expect(page.getByTestId('pin').first()).toBeVisible()
+  // the overview is dots, no DOM markers at all (D-104)
+  await expect(map).toHaveAttribute('data-level', 'DOTS')
+  await expect(markers).toHaveCount(0)
+  await tapDots(page, KYIV)
+  await expect(page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()).toBeVisible()
   await count()
-  // every pin zoom over the city centre, up to 17: the clusters split into ever more markers on the way
-  const zoomIn = page.getByRole('button', { name: text('map.zoomIn') })
-  while (await zoomIn.isEnabled()) {
-    await step('map.zoomIn')
+  // every pin zoom over the city centre, up to 17, with the map's own keyboard zoom (there are no buttons, D-95): the
+  // clusters split into ever more markers on the way
+  await page.locator('canvas.maplibregl-canvas').focus()
+  while (Number(await map.getAttribute('data-zoom')) < 16.99) {
+    const zoom = (await map.getAttribute('data-zoom'))!
+    await page.keyboard.press('Equal')
+    await expect(map).not.toHaveAttribute('data-zoom', zoom)
+    await expect(map).toHaveAttribute('data-level', 'PIN')
     await count()
   }
   test.info().annotations.push({ type: 'markers', description: counted.join(' → ') })

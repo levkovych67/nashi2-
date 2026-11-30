@@ -1,36 +1,43 @@
 import { expect, test } from '@playwright/test'
 import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
-import { mapEl, openFilters, resultsCount, text } from './helpers/map'
+import { dotsCount, mapEl, openFilters, text } from './helpers/map'
 
 const pins = pinsFile.pins
 const lviv = pins.filter((p) => p.region === 'LVIV').length
+const activeName = (count: number) => text('filters.activeAria').replace('{count}', String(count))
 
 test('region filter writes URL, survives reload, reset clears', async ({ page, isMobile }) => {
   await page.goto('/')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  await expect.poll(() => resultsCount(page)).toBe(pins.length)
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await expect.poll(() => dotsCount(page)).toBe(pins.length)
 
   await openFilters(page, isMobile)
   await page.getByRole('checkbox', { name: /Львівська область/ }).check()
   await page.getByRole('button', { name: text('filters.apply') }).click()
   await expect(page).toHaveURL(/[?&]region=LVIV\b/)
-  await expect.poll(() => resultsCount(page)).toBe(lviv)
-  if (isMobile) await expect(page.getByTestId('filters-open')).toContainText('(1)')
+  await expect.poll(() => dotsCount(page)).toBe(lviv)
+  if (isMobile) {
+    // a round button: the dot says filters are on, only its name says how many (D-101)
+    const button = page.getByTestId('filters-open')
+    await expect(button).toHaveAccessibleName(activeName(1))
+    await expect(button).toHaveAttribute('data-active', 'true')
+    await expect(button).toHaveText('')
+  }
 
   await page.reload()
   await expect(page).toHaveURL(/[?&]region=LVIV\b/)
-  await expect.poll(() => resultsCount(page)).toBe(lviv)
+  await expect.poll(() => dotsCount(page)).toBe(lviv)
 
   await openFilters(page, isMobile)
   await page.getByRole('button', { name: text('filters.reset') }).click()
   await expect(page).not.toHaveURL(/region=/)
-  await expect.poll(() => resultsCount(page)).toBe(pins.length)
+  await expect.poll(() => dotsCount(page)).toBe(pins.length)
+  if (isMobile) await expect(page.getByTestId('filters-open')).toHaveAccessibleName(text('filters.title'))
 })
 
-test('?region=LVIV counts the LVIV musicians from the fixtures', async ({ page }) => {
+test('?region=LVIV draws only the LVIV musicians from the fixtures', async ({ page }) => {
   await page.goto('/?region=LVIV')
-  await expect.poll(() => resultsCount(page)).toBe(lviv)
-  await expect(page.getByTestId('results-count')).toContainText(String(lviv))
+  await expect.poll(() => dotsCount(page)).toBe(lviv)
 })
 
 test('the region list is searchable and several regions combine', async ({ page, isMobile }) => {
@@ -44,7 +51,7 @@ test('the region list is searchable and several regions combine', async ({ page,
   await page.getByRole('button', { name: text('filters.apply') }).click()
   await expect(page).toHaveURL(/region=LVIV(,|%2C)KYIV\b/)
   const expected = pins.filter((p) => p.region === 'LVIV' || p.region === 'KYIV').length
-  await expect.poll(() => resultsCount(page)).toBe(expected)
+  await expect.poll(() => dotsCount(page)).toBe(expected)
 })
 
 test('on a phone the filter sheet keeps close, apply and reset on screen', async ({ page, isMobile }) => {

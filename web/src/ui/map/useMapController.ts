@@ -11,7 +11,6 @@ import { useCopy } from '../../core/i18n/copy'
 import { loadErrorKey } from '../../core/i18n/loadError'
 import type { AggregationMode, BBox, MapItem } from '../../core/map/aggregation'
 import { clusterCamera, placeCamera, regionsCamera, ukraineCamera, type CameraMove } from '../../core/map/camera'
-import { regionAt } from '../../core/map/geo'
 import { readMapMemory, saveMapMemory } from '../../core/map/mapMemory'
 import { useMapModel } from '../../core/map/useMapModel'
 import { useToast } from '../layout/Toast'
@@ -39,8 +38,6 @@ export interface MapHandlers extends MarkerHandlers {
   backToUkraine(): void
   /** Writes the region filter (?region=) and moves the camera to the chosen regions, or back to all of Ukraine. */
   applyRegions(codes: string[]): void
-  /** Position → region → camera. Does not write ?region. A refusal or a position outside Ukraine shows a toast. */
-  nearMe(): void
   toggleSound(): void
   /** A tap on the dots (DOTS_PIN): eases to it, half a zoom past the place threshold, where its pins pop up (D-93). */
   onDots(lngLat: [lon: number, lat: number]): void
@@ -144,9 +141,9 @@ export function useMapController() {
   const previewPin = previewId ? pinById.get(previewId) : undefined
   const playingId = audio.status === 'playing' ? audio.musicianId : null
 
-  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, loadError, retry })
+  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, retry })
   useLayoutEffect(() => {
-    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: audio.status === 'blocked', notify: toast.show, loadError, retry }
+    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: audio.status === 'blocked', notify: toast.show, retry }
   })
 
   const handlers = useMemo<MapHandlers>(() => {
@@ -222,32 +219,6 @@ export function useMapController() {
         const selected = all?.filter((r) => codes.includes(r.code)) ?? []
         if (selected.length > 0) openRegions(selected, true)
         else camera(ukraineCamera(NO_INSETS, prefersReducedMotion()))
-      },
-      nearMe() {
-        const refuse = () => now().notify(now().t('map.nearMeDenied'))
-        if (!navigator.geolocation) {
-          refuse()
-          return
-        }
-        // without the regions (or their geometry) the position cannot be placed: say why, not "no region found"
-        const unavailable = () => now().notify(now().t(now().loadError ?? 'errors.network'))
-        navigator.geolocation.getCurrentPosition(
-          ({ coords }) => {
-            regionAt(coords.longitude, coords.latitude).then(
-              (code) => {
-                if (!code) return refuse() // outside Ukraine
-                const { regions: all } = now()
-                if (!all) return unavailable()
-                const region = all.find((r) => r.code === code)
-                if (region) openRegions([region], true)
-                else refuse()
-              },
-              unavailable,
-            )
-          },
-          refuse,
-          { timeout: 10_000, maximumAge: 60_000 },
-        )
       },
       toggleSound() {
         const { muted: wasMuted, blocked, stop: stopAudio } = now()
@@ -339,8 +310,6 @@ export function useMapController() {
     dotPins: visiblePins,
     placeMaxZoom,
     fillOpacity,
-    /** The regions are shaded by count (CHOROPLETH_PLACE_PIN at region level): the key «Менше — Більше» explains it. */
-    choroplethLegend: choropleth,
     muted,
     blocked: audio.status === 'blocked',
     toast: toast.message,
@@ -348,8 +317,6 @@ export function useMapController() {
     loading: loading && !loadError,
     /** Copy key of a failed load; the map offers a retry. */
     loadError,
-    /** Musicians matching the filters; null until the pins have loaded. */
-    resultsCount: pins ? visiblePins.length : null,
     activeFilterCount: activeFilterCount(filters),
     selectedRegions: filters.region ?? [],
     regionOptions: filterDefs?.find((d) => d.key === 'region')?.options,

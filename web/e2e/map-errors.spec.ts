@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mapEl, text } from './helpers/map'
+import { dotsCount, mapEl, text } from './helpers/map'
 
 // The mock API answers the map endpoints with an error while window.__nashiMockFail names them (see mocks/handlers.ts).
 const failWith = (page: Page, fail: Record<string, number | 'network'>) =>
@@ -11,26 +11,23 @@ test('API down: the map says so instead of staying empty, and retry loads it', a
   await page.goto('/')
   const alert = page.getByTestId('map-error')
   await expect(alert).toContainText(text('errors.network'), { timeout: 15_000 })
-  await expect(page.getByTestId('region-bubble')).toHaveCount(0)
 
   await recover(page)
   await alert.getByRole('button', { name: text('errors.retry') }).click()
   await expect(alert).toBeHidden()
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  await expect.poll(() => page.getByTestId('region-bubble').count()).toBeGreaterThanOrEqual(20)
-  await expect(page.getByTestId('results-count')).toBeVisible()
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await expect.poll(() => dotsCount(page)).toBeGreaterThan(3000)
 })
 
-test('a server error on the pins keeps the regions on the map and offers a retry', async ({ page }) => {
+test('a server error on the pins: no dots and a retry, which brings them (D-104)', async ({ page }) => {
   await failWith(page, { '/map/pins': 500 })
   await page.goto('/')
   const alert = page.getByTestId('map-error')
   await expect(alert).toContainText(text('errors.generic'), { timeout: 15_000 })
-  await expect.poll(() => page.getByTestId('region-bubble').count()).toBeGreaterThanOrEqual(20)
-  await expect(page.getByTestId('results-count')).toHaveCount(0)
+  expect(await dotsCount(page)).toBe(0)
 
   await recover(page)
   await page.getByTestId('map-retry').click()
   await expect(alert).toBeHidden()
-  await expect(page.getByTestId('results-count')).toBeVisible()
+  await expect.poll(() => dotsCount(page)).toBeGreaterThan(3000)
 })

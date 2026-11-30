@@ -1,14 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import { BottomSheet } from '../layout/BottomSheet'
 import { Toast, useToast } from '../layout/Toast'
 import { FilterSheet } from './FilterSheet'
-import { ChoroplethLegend } from './ChoroplethLegend'
 import { MapStatus } from './MapStatus'
-import { ZoomButtons } from './ZoomButtons'
-import { NearMeButton } from './NearMeButton'
 import { RegionFilter } from './RegionFilter'
 import { SoundToggle } from './SoundToggle'
 import { EqualizerBadge } from './variants/EqualizerBadge'
@@ -104,73 +99,24 @@ describe('BottomSheet', () => {
   })
 })
 
-describe('NearMeButton', () => {
-  const withView = (variant: string, children: ReactNode) => (
-    <DesignContext.Provider
-      value={loadDesignConfig({ schemaVersion: 1, decisions: { 'map.initial-view': { variant, status: 'APPROVED' } } })}
-    >
-      {children}
-    </DesignContext.Provider>
-  )
-
-  it('is a plain button while map.initial-view is UKRAINE (the PROPOSED default)', () => {
-    render(<NearMeButton onClick={() => {}} />)
-    expect(screen.getByTestId('near-me').dataset.prompt).toBe('false')
-  })
-
-  it('is a prompt on the first open with UKRAINE_WITH_NEAR_ME_PROMPT, and only asks when pressed', () => {
-    const onClick = vi.fn()
-    render(withView('UKRAINE_WITH_NEAR_ME_PROMPT', <NearMeButton onClick={onClick} />))
-    const button = screen.getByTestId('near-me')
-    expect(button.dataset.prompt).toBe('true')
-    expect(onClick).not.toHaveBeenCalled()
-    fireEvent.click(button)
-    expect(onClick).toHaveBeenCalledTimes(1)
-    expect(button.dataset.prompt).toBe('false')
-  })
-
-  it('does not prompt again after it has been seen', () => {
-    window.localStorage.setItem('nashi.nearMeSeen', '1')
-    render(withView('UKRAINE_WITH_NEAR_ME_PROMPT', <NearMeButton onClick={() => {}} />))
-    expect(screen.getByTestId('near-me').dataset.prompt).toBe('false')
-    expect(screen.queryByTestId('near-me-hint')).toBeNull()
-  })
-
-  it('the prompt carries the handoff caption, which describes the button and goes once it is pressed', () => {
-    render(withView('UKRAINE_WITH_NEAR_ME_PROMPT', <NearMeButton onClick={() => {}} />))
-    const hint = screen.getByTestId('near-me-hint')
-    expect(hint.textContent).toBe('Знайдіть музикантів зі своєї області')
-    const button = screen.getByTestId('near-me')
-    expect(button.getAttribute('aria-describedby')).toBe(hint.id)
-    fireEvent.click(button)
-    expect(screen.queryByTestId('near-me-hint')).toBeNull()
-    expect(button.getAttribute('aria-describedby')).toBeNull()
-  })
-
-  it('has no caption while map.initial-view is UKRAINE', () => {
-    render(<NearMeButton onClick={() => {}} />)
-    expect(screen.queryByTestId('near-me-hint')).toBeNull()
-  })
-})
-
-describe('ChoroplethLegend', () => {
-  it('reads «Менше музикантів — Більше» around a decorative scale', () => {
-    render(<ChoroplethLegend />)
-    const legend = screen.getByTestId('choropleth-legend')
-    expect(legend.textContent).toBe('Менше музикантівБільше')
-    expect(legend.querySelector('[aria-hidden="true"]')).not.toBeNull()
-  })
-})
-
 describe('SoundToggle', () => {
-  it('names the current state and toggles', () => {
+  it('is a round icon button: the speaker, crossed out while muted; its name says what a press does (D-96)', () => {
     const onToggle = vi.fn()
     const { rerender } = render(<SoundToggle muted={false} blocked={false} onToggle={onToggle} />)
-    expect(screen.getByTestId('sound-toggle').textContent).toBe('Звук увімкнено')
-    fireEvent.click(screen.getByTestId('sound-toggle'))
+    const button = screen.getByTestId('sound-toggle')
+    expect(button).toBe(screen.getByRole('button', { name: 'Вимкнути звук' }))
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    expect(button.dataset.muted).toBe('false')
+    expect(button.textContent).toBe('')
+    expect(button.querySelectorAll('svg path')).toHaveLength(3)
+    fireEvent.click(button)
     expect(onToggle).toHaveBeenCalledTimes(1)
     rerender(<SoundToggle muted blocked={false} onToggle={onToggle} />)
-    expect(screen.getByTestId('sound-toggle').textContent).toBe('Звук вимкнено')
+    expect(button).toBe(screen.getByRole('button', { name: 'Увімкнути звук' }))
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(button.dataset.muted).toBe('true')
+    // the crossed-out speaker has the slash
+    expect(button.querySelector('path[d="M3 3l18 18"]')).not.toBeNull()
   })
 
   it('shows the hint only while the browser blocks sound', () => {
@@ -206,16 +152,28 @@ describe('FilterSheet', () => {
 
   beforeEach(() => props.onApply.mockClear())
 
-  it('on a phone: a button with the number of active conditions opens the list in a sheet; apply closes it', () => {
+  it('on a phone: a round funnel button opens the list in a sheet; apply closes it', () => {
     render(<FilterSheet slot="button" {...props} />)
     const open = screen.getByTestId('filters-open')
-    expect(open.textContent).toBe('Фільтри (2)')
+    expect(open.textContent).toBe('')
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(open)
     expect(screen.getByRole('dialog', { name: 'Фільтри' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Застосувати' }))
     expect(props.onApply).toHaveBeenCalledWith(['LVIV', 'KYIV'])
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('active filters: a dot on the corner, the number only in the name (D-101)', () => {
+    const { rerender } = render(<FilterSheet slot="button" {...props} />)
+    const open = screen.getByTestId('filters-open')
+    expect(open).toBe(screen.getByRole('button', { name: 'Фільтри, застосовано: 2' }))
+    expect(open.dataset.active).toBe('true')
+    expect(open.querySelector('.n-map-icon__dot')?.getAttribute('aria-hidden')).toBe('true')
+    rerender(<FilterSheet slot="button" {...props} selected={[]} activeCount={0} />)
+    expect(open).toBe(screen.getByRole('button', { name: 'Фільтри' }))
+    expect(open.dataset.active).toBeUndefined()
+    expect(open.querySelector('.n-map-icon__dot')).toBeNull()
   })
 
   it('the panel slot is empty on a phone', () => {
@@ -259,32 +217,5 @@ describe('MapStatus', () => {
   it('renders nothing when the map is ready', () => {
     const { container } = render(<MapStatus loading={false} error={null} onRetry={() => {}} />)
     expect(container.textContent).toBe('')
-  })
-})
-
-describe('ZoomButtons', () => {
-  const props = { minZoom: 5, maxZoom: 17, onZoomIn: vi.fn(), onZoomOut: vi.fn() }
-
-  it('is a named group of two labelled buttons that zoom in and out', () => {
-    render(<ZoomButtons zoom={8} {...props} />)
-    expect(screen.getByRole('group', { name: 'Масштаб карти' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Збільшити масштаб' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Зменшити масштаб' }))
-    expect(props.onZoomIn).toHaveBeenCalledTimes(1)
-    expect(props.onZoomOut).toHaveBeenCalledTimes(1)
-  })
-
-  it('disables the direction that is at its limit', () => {
-    const { rerender } = render(<ZoomButtons zoom={17} {...props} />)
-    expect((screen.getByRole('button', { name: 'Збільшити масштаб' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Зменшити масштаб' }) as HTMLButtonElement).disabled).toBe(false)
-    rerender(<ZoomButtons zoom={5} {...props} />)
-    expect((screen.getByRole('button', { name: 'Збільшити масштаб' }) as HTMLButtonElement).disabled).toBe(false)
-    expect((screen.getByRole('button', { name: 'Зменшити масштаб' }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('draws its symbols, so there is no text to translate', () => {
-    render(<ZoomButtons zoom={8} {...props} />)
-    expect(screen.getByRole('group').textContent).toBe('')
   })
 })

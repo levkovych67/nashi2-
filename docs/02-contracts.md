@@ -496,8 +496,7 @@ studio/handoff/
 Плоский JSON «ключ → рядок», множина — ICU MessageFormat (`{count, plural, one {…} few {…} many {…} other {…}}`).
 Продукт має тексти за замовчуванням для **всіх** ключів нижче; handoff їх перекриває.
 
-Обов'язкові ключі: `app.name`, `app.tagline`, `map.originNotice`, `map.soundOn`, `map.soundOff`,
-`map.soundBlockedHint`, `map.nearMe`, `map.nearMeDenied`, `map.resultsCount`, `map.backToUkraine`,
+Обов'язкові ключі: `app.name`, `app.tagline`, `map.originNotice`, `map.soundBlockedHint`, `map.backToUkraine`,
 `cluster.ariaLabel`, `pin.ariaLabel`, `pin.noAudio`, `preview.play`, `preview.stop`,
 `musician.originLabel.BIRTH`, `musician.originLabel.FORMATION`, `musician.originLabel.ORIGIN`,
 `musician.precisionNote.CITY`, `musician.likeAria`, `musician.likesCount`, `musician.listenOn`,
