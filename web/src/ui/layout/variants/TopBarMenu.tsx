@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCopy } from '../../../core/i18n/copy'
 import { BellIcon } from '../navIcons'
+import { NavSlot } from '../NavSlot'
 import { RecentPanel } from '../RecentPanel'
 import { useRecent } from '../useRecent'
 import '../layout.css'
@@ -12,9 +13,9 @@ type Panel = 'menu' | 'recent'
 const focusable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]')
 
 /**
- * nav.structure = TOP_BAR_MENU: a top bar with the identity logo, «Останні» (D-78) and a «Меню» button that opens the
- * app sections. One panel at a time; Esc, a click outside or a route change close it, and Esc gives the focus back to the
- * button that opened it.
+ * nav.structure = TOP_BAR_MENU: a top bar with the identity logo, «Останні» (D-78), a «Меню» button that opens the app
+ * sections, and the rotating slot (D-81). One panel at a time; Esc, a click outside or a route change close it, and Esc
+ * gives the focus back to the button that opened it.
  */
 export function TopBarMenu() {
   const t = useCopy()
@@ -163,6 +164,17 @@ export function TopBarMenu() {
             </ul>
           )}
         </nav>
+        <NavSlot
+          hasNews={recent.rows.length > 0}
+          unread={recent.unread}
+          paused={open !== null}
+          menuOpen={open === 'menu'}
+          recentOpen={open === 'recent'}
+          menuId={listId}
+          recentId={recentId}
+          onMenu={(el) => toggle('menu', el)}
+          onNews={(el) => toggle('recent', el)}
+        />
       </div>
     </header>
   )

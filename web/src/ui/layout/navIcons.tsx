@@ -1,4 +1,4 @@
-// Icons of the top bar: «Останні» and the kinds of its rows.
+// Icons of the top bar: the rotating slot (ROTATING-NAV-BUTTON-PROMPT.md section 5) and the kinds of «Останні» rows.
 // Inline SVG in currentColor, decorative: the name is on the link or button around them.
 
 import type { ReactNode } from 'react'
@@ -17,6 +17,56 @@ const line = {
 } as const
 
 const Line = ({ children }: { children: ReactNode }) => <svg {...line}>{children}</svg>
+
+/** Menu: three lines (the app's «Меню» is a text button; the slot needs an icon). */
+export const MenuIcon = () => (
+  <Line>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Line>
+)
+
+/** Цибуля: the onion of the Є.Дріл slot. */
+export const TsybuliaIcon = () => (
+  <Line>
+    <path d="M10 7C10 5 8 3 7 2M12 7V2M14 7c0-2 2-4 3-5" />
+    <path d="M10 7c-1 3-6 4-6 8a8 6 0 0 0 16 0c0-4-5-5-6-8Z" />
+    <path d="M10 8c0 3-2 5-2 8 0 2 2 5 4 5s4-3 4-5c0-3-2-5-2-8M12 9v12" />
+  </Line>
+)
+
+/** Writing to us: the chat bubble of the Є.Дріл and Tsybulia slots (tabler message-circle). */
+export const ChatIcon = () => (
+  <Line>
+    <path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1" />
+  </Line>
+)
+
+/** Дріл Мото: the rider of the Є.Дріл slot. */
+export const MotoIcon = () => (
+  <Line>
+    <circle cx="6" cy="17" r="3" />
+    <circle cx="18" cy="17" r="3" />
+    <path d="M6 17l3.5 -6h4l2 6m-7 -1h6m-3 -5l2.5 -3h2.5l1 3" />
+    <path d="M10 11l-1 -3l2 -2h2.5" />
+    <path d="M12 6a2.25 2.25 0 1 0 -2.25 -2.25a2.25 2.25 0 0 0 2.25 2.25z" />
+    <path d="M10 3.75h2.5" />
+  </Line>
+)
+
+/** Галичина: the original geometry of the company mark. */
+export const GalychynaIcon = () => (
+  <svg viewBox="27 28 350 350" width={24} height={24} fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+    <rect x="27" y="28" width="350" height="39" />
+    <rect x="27" y="28" width="39" height="350" />
+    <rect x="27" y="339" width="194" height="39" />
+    <rect x="237" y="339" width="140" height="39" />
+    <rect x="338" y="28" width="39" height="117" />
+    <rect x="338" y="183" width="39" height="195" />
+    <rect x="105" y="106" width="194" height="39" />
+    <rect x="183" y="106" width="38" height="272" />
+    <rect x="237" y="183" width="140" height="39" />
+  </svg>
+)
 
 /** «Останні»: a bell (tabler bell). */
 export const BellIcon = () => (

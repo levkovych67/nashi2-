@@ -74,6 +74,15 @@ describe('TopBarMenu', () => {
     fireEvent.click(menuButton())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  it('the slot is the last control of the bar and starts at the menu, which opens the same menu', () => {
+    renderBar()
+    const slot = screen.getByTestId('nav-slot')
+    expect(slot.dataset.phase).toBe('menu')
+    fireEvent.click(slot.querySelector('[data-active="true"]')!)
+    expect(screen.getByRole('link', { name: 'Карта' })).toBeTruthy()
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true')
+  })
 })
 
 describe('«Останні»', () => {
