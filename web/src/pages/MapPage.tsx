@@ -1,5 +1,4 @@
 import { useDesign } from '../core/design/config'
-import { AppShell } from '../ui/layout/AppShell'
 import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
 import { resolveVariant } from '../ui/variants'
@@ -30,57 +29,55 @@ export default function MapPage() {
     onApply: handlers.applyRegions,
   }
   return (
-    <AppShell>
-      <div className="n-map-screen">
-        <div className="n-map-body">
-          {Filters && map.regionOptions && <Filters slot="panel" {...filterProps} />}
-          <div className="n-map-stage">
-            <MapView
-              ref={map.mapRef}
-              level={map.level}
-              initialCamera={map.initialCamera}
-              onViewport={handlers.onViewport}
-              onBackgroundClick={handlers.closeSheets}
-            >
-              <MapOverlays fillOpacity={map.fillOpacity} />
-              <MapMarkers
-                items={map.items}
-                names={map.names}
-                placeName={map.placeName}
-                numeralRegions={map.numeralRegions}
-                playingId={map.playingId}
-                selectedId={map.previewId}
-                handlers={handlers}
-              />
-            </MapView>
-            <MapControls
-              sound={<SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />}
-              count={
-                <>
-                  {map.choroplethLegend && <ChoroplethLegend />}
-                  {map.resultsCount !== null && <ResultsCount count={map.resultsCount} />}
-                </>
-              }
-              status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
-            >
-              {Filters && map.regionOptions && <Filters slot="button" {...filterProps} />}
-              <NearMeButton onClick={handlers.nearMe} />
-              {map.showBack && <BackToUkraine onClick={handlers.backToUkraine} />}
-            </MapControls>
-            <Toast message={map.toast} />
-            {previewPin ? (
-              <MusicianPreview key={previewPin.id} pin={previewPin} onClose={handlers.closeSheets} onShowOnMap={handlers.showPin} />
-            ) : (
-              stack && (
-                <BottomSheet label={stack.title} title={stack.title} testId="pin-stack" onClose={handlers.closeSheets}>
-                  <PinStackList pins={stack.pins} onSelect={handlers.onPin} />
-                </BottomSheet>
-              )
-            )}
-          </div>
+    <div className="n-map-screen">
+      <div className="n-map-body">
+        {Filters && map.regionOptions && <Filters slot="panel" {...filterProps} />}
+        <div className="n-map-stage">
+          <MapView
+            ref={map.mapRef}
+            level={map.level}
+            initialCamera={map.initialCamera}
+            onViewport={handlers.onViewport}
+            onBackgroundClick={handlers.closeSheets}
+          >
+            <MapOverlays fillOpacity={map.fillOpacity} />
+            <MapMarkers
+              items={map.items}
+              names={map.names}
+              placeName={map.placeName}
+              numeralRegions={map.numeralRegions}
+              playingId={map.playingId}
+              selectedId={map.previewId}
+              handlers={handlers}
+            />
+          </MapView>
+          <MapControls
+            sound={<SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />}
+            count={
+              <>
+                {map.choroplethLegend && <ChoroplethLegend />}
+                {map.resultsCount !== null && <ResultsCount count={map.resultsCount} />}
+              </>
+            }
+            status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
+          >
+            {Filters && map.regionOptions && <Filters slot="button" {...filterProps} />}
+            <NearMeButton onClick={handlers.nearMe} />
+            {map.showBack && <BackToUkraine onClick={handlers.backToUkraine} />}
+          </MapControls>
+          <Toast message={map.toast} />
+          {previewPin ? (
+            <MusicianPreview key={previewPin.id} pin={previewPin} onClose={handlers.closeSheets} onShowOnMap={handlers.showPin} />
+          ) : (
+            stack && (
+              <BottomSheet label={stack.title} title={stack.title} testId="pin-stack" onClose={handlers.closeSheets}>
+                <PinStackList pins={stack.pins} onSelect={handlers.onPin} />
+              </BottomSheet>
+            )
+          )}
         </div>
-        <OriginNotice />
       </div>
-    </AppShell>
+      <OriginNotice />
+    </div>
   )
 }

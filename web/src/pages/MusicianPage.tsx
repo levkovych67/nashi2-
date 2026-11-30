@@ -4,7 +4,6 @@ import { useMusician } from '../api/queries'
 import { useDesign } from '../core/design/config'
 import { useCopy } from '../core/i18n/copy'
 import { loadErrorKey } from '../core/i18n/loadError'
-import { AppShell } from '../ui/layout/AppShell'
 import type { MusicianPageSkinProps } from '../ui/musician/variants/EditorialPage'
 import { resolveVariant } from '../ui/variants'
 import NotFoundPage from './NotFoundPage'
@@ -23,29 +22,27 @@ export default function MusicianPage() {
   if (error instanceof ApiProblem && error.status === 404) return <NotFoundPage />
   const description = data && (data.summary ?? data.description ?? data.tagline)
   return (
-    <AppShell>
-      <div className="n-musician">
-        {data && (
-          <>
-            <title>{`${data.name} — ${t('app.name')}`}</title>
-            {description && <meta name="description" content={shorten(description)} />}
-            {Page && <Page musician={data} />}
-          </>
-        )}
-        {isPending && (
-          <p role="status" className="n-musician__page n-musician__status" data-testid="page-loading">
-            {t('common.loading')}
-          </p>
-        )}
-        {error && (
-          <div role="alert" className="n-musician__page n-musician__status" data-testid="page-error">
-            <p>{t(loadErrorKey(error))}</p>
-            <button type="button" className="n-button n-button--primary" onClick={() => void refetch()}>
-              {t('errors.retry')}
-            </button>
-          </div>
-        )}
-      </div>
-    </AppShell>
+    <div className="n-musician">
+      {data && (
+        <>
+          <title>{`${data.name} — ${t('app.name')}`}</title>
+          {description && <meta name="description" content={shorten(description)} />}
+          {Page && <Page musician={data} />}
+        </>
+      )}
+      {isPending && (
+        <p role="status" className="n-musician__page n-musician__status" data-testid="page-loading">
+          {t('common.loading')}
+        </p>
+      )}
+      {error && (
+        <div role="alert" className="n-musician__page n-musician__status" data-testid="page-error">
+          <p>{t(loadErrorKey(error))}</p>
+          <button type="button" className="n-button n-button--primary" onClick={() => void refetch()}>
+            {t('errors.retry')}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }

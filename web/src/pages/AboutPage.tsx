@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { useCopy } from '../core/i18n/copy'
-import { AppShell } from '../ui/layout/AppShell'
 import { ExternalLink } from '../ui/musician/ExternalLink'
 import '../ui/musician/musician.css'
 
@@ -10,35 +9,33 @@ const FONT_LICENSE_URL = 'https://thedigital.gov.ua/fonts'
 export default function AboutPage() {
   const t = useCopy()
   return (
-    <AppShell>
-      <div className="n-musician" data-testid="about-page">
-        <div className="n-musician__page n-musician__page--doc">
-          <header className="n-musician__header">
-            <h1 className="n-musician__name">{t('about.title')}</h1>
-            <p className="n-musician__tagline">{t('app.tagline')}</p>
-          </header>
-          <div className="n-card n-musician__text">
-            <p className="n-musician__paragraph">{t('about.intro')}</p>
-          </div>
-          <section className="n-card n-musician__section">
-            <h2>{t('about.sourcesTitle')}</h2>
-            <ul className="n-musician__list">
-              <li>{t('about.source.wikipedia')}</li>
-              <li>{t('about.source.map')}</li>
-              <li>{t('about.source.borders')}</li>
-              <li>
-                <ExternalLink href={FONT_LICENSE_URL}>{t('about.source.font')}</ExternalLink>
-              </li>
-            </ul>
-          </section>
-          <div className="n-card n-card--accent n-musician__text n-musician__cta">
-            <p className="n-musician__paragraph">{t('about.suggest')}</p>
-            <Link className="n-button n-button--primary" to="/suggest">
-              {t('submit.title')}
-            </Link>
-          </div>
+    <div className="n-musician" data-testid="about-page">
+      <div className="n-musician__page n-musician__page--doc">
+        <header className="n-musician__header">
+          <h1 className="n-musician__name">{t('about.title')}</h1>
+          <p className="n-musician__tagline">{t('app.tagline')}</p>
+        </header>
+        <div className="n-card n-musician__text">
+          <p className="n-musician__paragraph">{t('about.intro')}</p>
+        </div>
+        <section className="n-card n-musician__section">
+          <h2>{t('about.sourcesTitle')}</h2>
+          <ul className="n-musician__list">
+            <li>{t('about.source.wikipedia')}</li>
+            <li>{t('about.source.map')}</li>
+            <li>{t('about.source.borders')}</li>
+            <li>
+              <ExternalLink href={FONT_LICENSE_URL}>{t('about.source.font')}</ExternalLink>
+            </li>
+          </ul>
+        </section>
+        <div className="n-card n-card--accent n-musician__text n-musician__cta">
+          <p className="n-musician__paragraph">{t('about.suggest')}</p>
+          <Link className="n-button n-button--primary" to="/suggest">
+            {t('submit.title')}
+          </Link>
         </div>
       </div>
-    </AppShell>
+    </div>
   )
 }
