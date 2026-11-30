@@ -56,7 +56,15 @@
   --n-font-weight-medium: 500;
   /* e-Ukraine has no bold: the heaviest face is Medium */
   --n-font-weight-bold: 500;
+  /* secondary text (metadata, hints, notes): e-Ukraine Light */
+  --n-font-weight-light: 300;
+  /* headings: e-UkraineHead Regular, the face index.html preloads (Medium stays for emphasis only) */
+  --n-font-weight-heading: 400;
+  /* buttons and headings, as on diia.gov.ua */
+  --n-letter-spacing-tight: -0.02em;
   --n-radius-sm: 8px;
+  /* form fields and chips */
+  --n-radius-field: 12px;
   --n-radius-md: 16px;
   --n-radius-lg: 24px;
   --n-radius-pill: 100px;
@@ -67,9 +75,15 @@
 
   --n-color-bg: #f4f6f8;
   --n-color-surface: #ffffff;
-  --n-color-surface-raised: #ffffff;
+  /* hover fills, placeholders and insets on a white card; the plan's raised #FFFFFF made them invisible */
+  --n-color-surface-raised: #f1f4f7;
   --n-color-overlay: #ffffffb8;
+  /* decorative dividers only (below 3:1); a control's outline uses --n-color-field-border */
   --n-color-border: #dfe5ea;
+  /* outline of form fields and secondary buttons: >= 3:1 on the card, the raised fill and the page (WCAG 1.4.11) */
+  --n-color-field-border: #7b8794;
+  /* a card's edge over the page: none by day, the shadow carries it */
+  --n-color-card-edge: transparent;
   --n-color-text: #000000;
   --n-color-text-muted: #606060;
   --n-color-text-inverse: #ffffff;
@@ -119,6 +133,9 @@
   --n-color-surface-raised: #1f2329;
   --n-color-overlay: #0b0d10b8;
   --n-color-border: #2c3138;
+  --n-color-field-border: #6b7480;
+  /* shadows barely show on a dark page: a hairline outlines the cards */
+  --n-color-card-edge: #2c3138;
   --n-color-text: #ffffff;
   --n-color-text-muted: #a5abb3;
   --n-color-text-inverse: #000000;
@@ -166,6 +183,9 @@
   background-color: var(--n-color-bg);
   background-image: var(--n-page-gradient);
   background-attachment: fixed;
+  font: var(--n-font-weight-regular) var(--n-font-size-md) / var(--n-font-line-height-normal) var(--n-font-family-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Every focusable element; components with their own :focus-visible rule (more specific) keep it. */

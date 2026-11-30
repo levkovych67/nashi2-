@@ -51,6 +51,7 @@ const TEXT: [fg: string, bg: string][] = [
   ['color-on-like', 'color-like'],
   ['color-link', 'color-bg'],
   ['color-link', 'color-surface'],
+  ['color-link', 'color-surface-raised'],
   ['color-danger', 'color-bg'],
   ['color-danger', 'color-surface'],
   ['color-success', 'color-surface'],
@@ -61,10 +62,13 @@ const TEXT: [fg: string, bg: string][] = [
   ['color-map-label', 'color-map-land'],
 ]
 
-// WCAG 1.4.11: focus rings, control fills and map marks against what they sit on >= 3:1. --n-color-border and the
-// region lines are decorative dividers (the plan's #DFE5EA cannot reach 3:1 on white); controls get their edge from
-// a fill (accent) or the focus ring instead.
+// WCAG 1.4.11: focus rings, control outlines and fills, and map marks against what they sit on >= 3:1.
+// --n-color-border and the region lines are decorative dividers (the plan's #DFE5EA cannot reach 3:1 on white); form
+// fields and secondary buttons are outlined with --n-color-field-border, which can.
 const UI: [fg: string, bg: string][] = [
+  ['color-field-border', 'color-bg'],
+  ['color-field-border', 'color-surface'],
+  ['color-field-border', 'color-surface-raised'],
   ['color-focus', 'color-bg'],
   ['color-focus', 'color-surface'],
   ['color-focus', 'color-surface-raised'],
@@ -100,7 +104,18 @@ describe.each(THEMES)('diia.css, %s theme', (theme) => {
     expect(t['font-family-display']).toMatch(/^"e-UkraineHead", "e-Ukraine", "Source Sans 3", sans-serif$/)
     expect(t['font-family-body']).toMatch(/^"e-Ukraine", "Source Sans 3", sans-serif$/)
     expect([t['font-weight-regular'], t['font-weight-medium'], t['font-weight-bold']]).toEqual(['400', '500', '500'])
-    expect([t['radius-sm'], t['radius-md'], t['radius-lg'], t['radius-pill']]).toEqual(['8px', '16px', '24px', '100px'])
+    expect(t['font-weight-light']).toBe('300')
+    expect(t['letter-spacing-tight']).toBe('-0.02em')
+    expect([t['radius-sm'], t['radius-field'], t['radius-md'], t['radius-lg'], t['radius-pill']]).toEqual(['8px', '12px', '16px', '24px', '100px'])
+  })
+
+  it('headings use the preloaded e-UkraineHead Regular face', () => {
+    expect(t['font-weight-heading']).toBe('400')
+    expect(diia).toMatch(/font-family: "e-UkraineHead";\s*src: url\("\.\/fonts\/e-UkraineHead-Regular\.woff2"\) format\("woff2"\);\s*font-weight: 300 400;/)
+  })
+
+  it('the raised surface (hover fills, placeholders) differs from the card colour', () => {
+    expect(t['color-surface-raised']).not.toBe(t['color-surface'])
   })
 
   it('the page gradient is the Diia one over the page colour', () => {
@@ -118,10 +133,11 @@ describe('diia.css', () => {
   it.each([
     ['color-bg', '#f4f6f8', '#0b0d10'],
     ['color-surface', '#ffffff', '#16191e'],
-    ['color-surface-raised', '#ffffff', '#1f2329'],
+    ['color-surface-raised', '#f1f4f7', '#1f2329'],
     ['color-text', '#000000', '#ffffff'],
     ['color-text-muted', '#606060', '#a5abb3'],
     ['color-border', '#dfe5ea', '#2c3138'],
+    ['color-field-border', '#7b8794', '#6b7480'],
     ['color-accent', '#000000', '#ffffff'],
     ['color-accent-hover', '#333333', '#e0e0e0'],
     ['color-on-accent', '#ffffff', '#000000'],
