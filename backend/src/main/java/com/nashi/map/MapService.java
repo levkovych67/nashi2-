@@ -44,9 +44,10 @@ import java.util.Objects;
 /**
  * The map snapshot: one cached entry, dropped by {@link ArtistChangedEvent} and rebuilt lazily on the next read.
  * Every writer of published artists publishes that event (moderation, {@code /hide} and {@code /show}, the Wikipedia
- * import, enrichment, audio resolution and the V1 migration); {@code expireAfterWrite} of 5 minutes is only a backstop
- * for a listener that failed or a change made by hand in the database. Caffeine's {@code get(key, loader)} runs one
- * load at a time, so concurrent requests share one rebuild.
+ * import, enrichment, audio resolution, the V1 migration and, once per batch, the pin avatars of
+ * {@code AvatarBackfillJob}); {@code expireAfterWrite} of 5 minutes is only a backstop for a listener that failed or a
+ * change made by hand in the database. Caffeine's {@code get(key, loader)} runs one load at a time, so concurrent
+ * requests share one rebuild.
  * <p>
  * The version (the {@code ETag} of the map endpoints) hashes the response shape ({@link #SHAPE}), the enabled audio
  * sources (they decide {@code hasAudio} on pins) and {@code id:updatedAt} of every pinned artist, so a provider switch
