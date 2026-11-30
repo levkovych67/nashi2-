@@ -35,5 +35,5 @@ test('a reload keeps the camera; a fresh visit (new tab) still opens on the whol
   await expect(mapEl(page)).toHaveAttribute('data-level', 'PIN')
   const fresh = await page.context().newPage()
   await fresh.goto('/')
-  await expect(mapEl(fresh)).toHaveAttribute('data-level', 'REGION')
+  await expect(mapEl(fresh)).toHaveAttribute('data-level', 'DOTS')
 })

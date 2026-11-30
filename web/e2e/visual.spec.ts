@@ -3,7 +3,8 @@ import { useRegionPlaceDefaults, bubble, mapEl, openFilters, openLvivPins, settl
 
 // Visual baselines of the key screens on phone and desktop. MSW fixtures and the blank map style keep them deterministic.
 // Remote photos (Wikimedia, a band's own site) are answered locally with a flat SVG, animations are frozen, the top
-// bar's rotating slot stays on its first phase, and the likes count is masked. The theme follows the device clock
+// bar's rotating slot stays on its first phase, the map credits stay on screen, and the likes count is masked. The
+// Deezer widget of the random music is a flat page of its colour. The theme follows the device clock
 // (light 10:00–18:00, D-77), so the clock is fixed: midday for the light baselines, evening for the dark ones at the end.
 
 const SHOT = { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide', timeout: 40_000 } as const
@@ -19,8 +20,16 @@ test.beforeEach(async ({ page, baseURL }) => {
   test.setTimeout(120_000) // screenshots wait for stillness; slow machines need room
   // Date only: the timers keep running, so the map, MSW and the debounces behave as usual
   await page.clock.setFixedTime(MIDDAY)
-  // the rotating slot of the top bar holds its first phase (Цибуля) instead of turning under the camera
-  await page.addInitScript(() => (window.__nashiSlotFrozen = true))
+  // the rotating slot of the top bar holds its first phase (Цибуля) instead of turning under the camera; the map
+  // credits do not fade out in the middle of a shot
+  await page.addInitScript(() => {
+    window.__nashiSlotFrozen = true
+    window.__nashiCreditsHeld = true
+  })
+  // page routes win over the context's: the widget is a page, not a photo
+  await page.route('https://widget.deezer.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0;background:#a238ff"></body>' }),
+  )
   // Every remote request is a photo here (the map style is blank, the rest is local). It goes through the MSW service
   // worker, which page.route never sees, so the route sits on the context.
   const local = new URL(baseURL!).hostname
@@ -51,31 +60,55 @@ async function shot(page: Page, name: string, mask: Locator[] = []) {
   await expect(page).toHaveScreenshot(name, { ...SHOT, mask })
 }
 
-test('map: region level (approved: choropleth key, near-me prompt)', async ({ page }) => {
+/** The map overview as dots (DOTS_PIN): the dots are WebGL, so the shot waits until two frames match. */
+async function dotsReady(page: Page) {
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', /^[1-9]/)
+  await expect(page.getByTestId('map-credits')).toBeVisible()
+}
+
+/**
+ * The random music playing Жадан і Собаки (the only musician with a track in Kharkiv oblast). The shot is the top of
+ * the map: the player and the controls under it. A clip, not the whole page: headless Chromium composites the
+ * cross-origin widget into a full-page capture a second time, at a wrong place.
+ */
+async function radioShot(page: Page, name: string) {
+  await page.goto('/?region=KHARKIV')
+  await dotsReady(page)
+  await page.getByTestId('radio-play').click()
+  const player = page.getByTestId('radio-player')
+  await expect(player).toHaveAttribute('data-status', 'playing')
+  await expect(player.locator('img')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const stage = (await page.locator('.n-map-stage').boundingBox())!
+  const sound = (await page.getByTestId('sound-toggle').boundingBox())!
+  const clip = { x: stage.x, y: stage.y, width: stage.width, height: sound.y + sound.height + 16 - stage.y }
+  await expect(page).toHaveScreenshot(name, { ...SHOT, clip })
+}
+
+test('map: the overview as dots (approved DOTS_PIN), round controls, the credits', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  await expect(page.getByTestId('choropleth-legend')).toBeVisible()
-  await expect(page.getByTestId('near-me-hint')).toBeVisible()
-  const first = bubble(page, 'Львівська область')
-  await expect(first).toBeVisible()
-  await settled(first)
-  await shot(page, 'map-region.png')
+  await dotsReady(page)
+  await shot(page, 'map-dots.png')
 })
 
-test('map: region level with the core defaults (REGION_PLACE_PIN, no key, no prompt)', async ({ page }) => {
+test('map: the random music player over the map', async ({ page }) => {
+  await radioShot(page, 'map-radio.png')
+})
+
+test('map: region level with the core defaults (REGION_PLACE_PIN)', async ({ page }) => {
   await useRegionPlaceDefaults(page)
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  await expect(page.getByTestId('choropleth-legend')).toHaveCount(0)
-  await expect(page.getByTestId('near-me-hint')).toHaveCount(0)
   const first = bubble(page, 'Львівська область')
   await expect(first).toBeVisible()
   await settled(first)
   await shot(page, 'map-region-default.png')
 })
 
-test('map: place level', async ({ page }) => {
+test('map: place level (REGION_PLACE_PIN)', async ({ page }) => {
+  await useRegionPlaceDefaults(page)
   await page.goto('/')
   await bubble(page, 'Львівська область').click()
   await expect(mapEl(page)).toHaveAttribute('data-level', 'PLACE')
@@ -102,9 +135,7 @@ test('musician profile window', async ({ page }) => {
 
 test('top bar menu open: the page below is blurred, the bar stays sharp', async ({ page }) => {
   await page.goto('/')
-  const first = bubble(page, 'Львівська область')
-  await expect(first).toBeVisible()
-  await settled(first)
+  await dotsReady(page)
   await page.getByRole('button', { name: text('nav.menu'), exact: true }).click()
   await expect(page.getByTestId('topbar-scrim')).toBeVisible()
   await expect(page.getByRole('link', { name: text('nav.about') })).toBeVisible()
@@ -181,14 +212,17 @@ test.describe('dark theme (evening)', () => {
     await page.clock.setFixedTime(EVENING)
   })
 
-  test('map: region level', async ({ page }) => {
-    await page.goto('/')
+  test('map: the dots of a filtered region (the filter button carries its dot)', async ({ page }) => {
+    await page.goto('/?region=LVIV')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-    const first = bubble(page, 'Львівська область')
-    await expect(first).toBeVisible()
-    await settled(first)
-    await shot(page, 'dark-map-region.png')
+    await dotsReady(page)
+    await expect.poll(async () => Number(await mapEl(page).getAttribute('data-zoom'))).toBeGreaterThanOrEqual(7)
+    await shot(page, 'dark-map-dots.png')
+  })
+
+  test('map: the random music player', async ({ page }) => {
+    await radioShot(page, 'dark-map-radio.png')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   })
 
   test('musician page top', async ({ page }) => {

@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink } from '../musician/ExternalLink'
 
+declare global {
+  interface Window {
+    /** e2e / mock runs only: keeps the credits on screen (visual baselines do not race their five seconds). */
+    __nashiCreditsHeld?: boolean
+  }
+}
+
+// Never read in a production build: the condition is false there and the lookup is dropped.
+const TEST_HOOKS = import.meta.env.DEV || import.meta.env.VITE_API_MOCK === '1'
+
 /** How long the credits stay when nobody touches the map (D-102). */
 export const CREDITS_MS = 5000
 
@@ -22,7 +32,7 @@ type MapEvents = {
 export function MapCredits({ map }: { map: MapEvents }) {
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
-    if (hidden) return
+    if (hidden || (TEST_HOOKS && window.__nashiCreditsHeld)) return
     const hide = () => setHidden(true)
     const onMove = (e: { originalEvent?: Event }) => {
       if (e.originalEvent) hide()

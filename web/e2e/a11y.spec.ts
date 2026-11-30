@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { mapEl, openFilters, openLvivPins, text } from './helpers/map'
+import { LVIV, mapEl, openFilters, openLvivPins, tapDots, text } from './helpers/map'
 
 async function violations(page: Page) {
   const result = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -16,9 +16,20 @@ async function violations(page: Page) {
 }
 
 test('map, musician page and suggest form have no serious or critical violations', async ({ page, isMobile }) => {
+  await page.route('https://widget.deezer.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Deezer</title></html>' }),
+  )
   await page.goto('/')
-  await expect(page.getByTestId('region-bubble').first()).toBeVisible()
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await expect(page.getByTestId('map-credits')).toBeVisible()
   expect(await violations(page), 'map').toEqual([])
+
+  // the random music's player over the map
+  await page.getByTestId('radio-play').click()
+  await expect(page.getByTestId('radio-player')).toHaveAttribute('data-status', 'playing')
+  await page.getByTestId('radio-player').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  expect(await violations(page), 'map with the music player').toEqual([])
+  await page.getByTestId('radio-close').click()
 
   await openLvivPins(page)
   await page.getByTestId('pin').first().click()
@@ -50,24 +61,32 @@ test('map, musician page and suggest form have no serious or critical violations
   expect(await violations(page), 'about').toEqual([])
 })
 
-test('pins and bubbles are reachable by keyboard and show focus', async ({ page }) => {
-  await page.goto('/')
-  const first = page.getByTestId('region-bubble').first()
-  await expect(first).toBeVisible()
+test('the map controls, the pins and their clusters are reachable by keyboard and show focus', async ({ page }) => {
   const activeId = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
-  let reached = false
-  for (let i = 0; i < 60 && !reached; i++) {
-    await page.keyboard.press('Tab')
-    reached = (await activeId()) === 'region-bubble'
+  const focusRing = () =>
+    page.evaluate(() => {
+      const s = getComputedStyle(document.activeElement!)
+      return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+    })
+  const tabTo = async (ids: string[]) => {
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab')
+      if (ids.includes((await activeId()) ?? '')) return true
+    }
+    return false
   }
-  expect(reached, 'Tab reaches a region bubble').toBe(true)
-  const outline = await page.evaluate(() => {
-    const s = getComputedStyle(document.activeElement!)
-    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), shadow: s.boxShadow }
-  })
-  expect((outline.style !== 'none' && outline.width > 0) || outline.shadow !== 'none').toBe(true)
+
+  await page.goto('/')
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  expect(await tabTo(['sound-toggle']), 'Tab reaches the sound button').toBe(true)
+  expect(await focusRing()).toBe(true)
+  expect(await tabTo(['radio-play']), 'Tab reaches ▶').toBe(true)
+  expect(await focusRing()).toBe(true)
 
   await openLvivPins(page)
+  await page.locator('body').focus()
+  expect(await tabTo(['pin', 'cluster-bubble']), 'Tab reaches a pin or a cluster').toBe(true)
+  expect(await focusRing()).toBe(true)
   const pin = page.getByTestId('pin').first()
   await pin.focus()
   await expect(pin).toBeFocused()
@@ -76,16 +95,14 @@ test('pins and bubbles are reachable by keyboard and show focus', async ({ page 
   await expect(pin).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('reduced motion makes camera moves instant', async ({ page }) => {
+test('reduced motion makes camera moves instant and the pins appear without popping', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
-  await expect(page.getByTestId('region-bubble').first()).toBeVisible()
-  await page.getByRole('button', { name: /^Львівська область, / }).first().click()
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'PLACE', { timeout: 1_000 })
-  // the camera is already at rest: a place bubble does not move between two consecutive frames
-  const place = page.getByRole('button', { name: /^Львів, / }).first()
+  await tapDots(page, LVIV)
+  // the camera is already at rest: a marker does not move between two consecutive frames, nor does it animate
+  const place = page.getByTestId('pin').or(page.getByTestId('cluster-bubble')).first()
   await expect(place).toBeInViewport({ timeout: 1_000 })
+  expect(await place.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
   const moved = await place.evaluate(
     (el) =>
       new Promise<boolean>((resolve) => {

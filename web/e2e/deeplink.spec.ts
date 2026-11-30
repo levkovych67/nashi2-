@@ -42,12 +42,12 @@ test('?musician=<unknown> opens the window, which says not found; no toast, the 
   await expect(preview.getByTestId('preview-error')).toHaveText(text('errors.notFound'), { timeout: 15_000 })
   await expect(page.getByTestId('toast')).toHaveCount(0)
   await expect(page).not.toHaveURL(/musician=/)
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
 })
 
 test('?musician=<slug> of a musician without a pin opens its window where the map is', async ({ page }) => {
   await page.goto('/?musician=kalush')
   await expect(page.getByRole('dialog', { name: 'Kalush' })).toBeVisible({ timeout: 15_000 })
   await expect(page).not.toHaveURL(/musician=/)
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
 })

@@ -73,6 +73,7 @@
 - Оновити e2e, що спиралися на бульбашки областей/міст, зум-кнопки, «Біля мене», лічильник: `a11y`, `map-drilldown`, `map-errors`, `approved-decisions`, `audio`, `visual` (переписати еталони).
 - `npm run typecheck -w web`, `npm test -w web`, `npm test -w studio`, `npm test -w contracts`, `npm run test:scripts -w web`, `npm run build -w web`, `npm run check:bundle -w web`, `./gradlew test` (backend), повний e2e.
 - Таблиця рішень у цьому файлі — джерело правди; відхилення фіксувати тут.
+- *Як зроблено:* e2e доходять до пінів дотиком по цяточках міста (`tapDots`: проєкція Меркатора з `data-center` і `data-zoom`); спуск «область → місто → пін» бульбашками лишився під підмішаним `REGION_PLACE_PIN` (ядро його підтримує). `map-zoom` і `near-me` видалено разом із кнопками. Еталони `map-region` → `map-dots` (світла тема: огляд; темна: відфільтрована область з крапкою на кнопці фільтра), нові `map-radio` / `dark-map-radio`. Знімок плеєра — обрізаний верх полотна, не вся сторінка: headless Chromium у повносторінковому знімку вдруге малює крос-доменний iframe не там. Підпис карти у знімках тримає тестовий гачок `__nashiCreditsHeld` (лише dev / мок, як `__nashiSlotFrozen`).
 
 ## Далі (не в цій роботі)
 

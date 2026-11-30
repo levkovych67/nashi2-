@@ -45,7 +45,7 @@ test('on the map a musician row opens the window directly; Esc on the panel give
 
 test('a musician without a pin (the newest, Kalush) opens the window by its slug, without a toast', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('map')).toHaveAttribute('data-level', 'REGION')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-level', 'DOTS')
   const open = page.getByTestId('recent-open')
   await open.click()
   const row = panel(page).getByTestId('recent-musician').filter({ hasText: 'Kalush' })
@@ -58,7 +58,7 @@ test('a musician without a pin (the newest, Kalush) opens the window by its slug
   await expect(page.getByTestId('toast')).toHaveCount(0)
   await expect(page).not.toHaveURL(/musician=/)
   // the camera stays on the overview
-  await expect(page.getByTestId('map')).toHaveAttribute('data-level', 'REGION')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-level', 'DOTS')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(open).toBeFocused()
