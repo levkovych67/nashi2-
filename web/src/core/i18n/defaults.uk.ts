@@ -200,6 +200,7 @@ export const DEFAULT_COPY = {
   "about.source.wikipedia": "Тексти та дані про музикантів: Вікіпедія (ліцензія CC BY-SA 4.0) і Вікідані.",
   "about.source.map": "Основа карти: OpenStreetMap, OpenMapTiles, OpenFreeMap.",
   "about.source.borders": "Межі областей: geoBoundaries.",
+  "about.source.font": "Шрифт e-Ukraine: Мінцифри (ліцензія CC BY 4.0).",
   "common.close": "Закрити",
   // Not in the contract list (section 8): product texts the studio may still override.
   "common.loading": "Завантаження…",

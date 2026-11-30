@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useCopy } from '../core/i18n/copy'
 import { AppShell } from '../ui/layout/AppShell'
+import { ExternalLink } from '../ui/musician/ExternalLink'
 import '../ui/musician/musician.css'
+
+/** e-Ukraine font by Мінцифри, CC BY 4.0: the attribution links to the official page of the fonts. */
+const FONT_LICENSE_URL = 'https://thedigital.gov.ua/fonts'
 
 export default function AboutPage() {
   const t = useCopy()
@@ -20,6 +24,9 @@ export default function AboutPage() {
               <li>{t('about.source.wikipedia')}</li>
               <li>{t('about.source.map')}</li>
               <li>{t('about.source.borders')}</li>
+              <li>
+                <ExternalLink href={FONT_LICENSE_URL}>{t('about.source.font')}</ExternalLink>
+              </li>
             </ul>
           </section>
           <div className="n-musician__text">
