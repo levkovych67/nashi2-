@@ -5,7 +5,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistStatus;
-import com.nashi.artist.ImageAsset;
 import com.nashi.artist.Origin;
 import com.nashi.audio.AudioPolicy;
 import com.nashi.geo.RegionCatalog;
@@ -52,8 +51,11 @@ public class MapService {
 
     private static final Logger LOG = LoggerFactory.getLogger(MapService.class);
     private static final String KEY = "snapshot";
-    /** Bump when the JSON of {@code /map/*} changes shape, so clients holding the old ETag get the new body. */
-    static final String SHAPE = "map-v2";
+    /**
+     * Bump when the JSON of {@code /map/*} changes shape, or what a pin shows changes without the artists changing
+     * (v3: a pin without a Wikipedia photo shows the enrichment's), so clients holding the old ETag get the new body.
+     */
+    static final String SHAPE = "map-v3";
 
     private final MongoTemplate mongo;
     private final RegionCatalog regions;
@@ -92,7 +94,8 @@ public class MapService {
         long start = System.nanoTime();
         Query query = Query.query(Criteria.where("status").is(ArtistStatus.PUBLISHED)
                 .and("pin").ne(null).and("origin.placeId").ne(null).and("origin.region").ne(null));
-        query.fields().include("slug", "name", "kind", "pin", "origin", "images", "audio", "likesCount", "updatedAt");
+        query.fields().include("slug", "name", "kind", "pin", "origin", "images", "enrichment.images", "audio",
+                "likesCount", "updatedAt");
         List<Artist> artists = new ArrayList<>(mongo.find(query, Artist.class));
         artists.sort(Comparator.comparing(Artist::getId));
 
@@ -104,7 +107,7 @@ public class MapService {
         for (Artist a : artists) {
             Origin o = a.getOrigin();
             pins.add(new MapPin(a.getId(), a.getSlug(), a.getName(), a.getKind(), round(a.getPin().getY()), round(a.getPin().getX()),
-                    o.region(), o.placeId(), thumb(a), audioPolicy.hasAudio(a)));
+                    o.region(), o.placeId(), ImageUrls.portraitThumb(a, storage), audioPolicy.hasAudio(a)));
             regionCounts.merge(o.region(), 1L, Long::sum);
             placeCounts.computeIfAbsent(o.placeId(), id -> new PlaceAcc(o)).count++;
             // "<id>:<updatedAt>" per artist, joined with '\n' (a character that is in neither part)
@@ -146,11 +149,6 @@ public class MapService {
     /** 4 decimals (about 11 m; pins are offset by 150 m or more anyway) keeps /map/pins under the NFR-02 gzip budget. */
     private static double round(double degrees) {
         return Math.round(degrees * 1e4) / 1e4;
-    }
-
-    private String thumb(Artist a) {
-        List<ImageAsset> images = a.getImages();
-        return images == null || images.isEmpty() ? null : ImageUrls.thumb(images.get(0), storage);
     }
 
     private static MessageDigest sha256() {

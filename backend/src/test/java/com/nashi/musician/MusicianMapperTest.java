@@ -71,6 +71,19 @@ class MusicianMapperTest {
     }
 
     @Test
+    void thumbFallsBackToTheFirstEnrichmentPhotoWithoutAWikipediaOne() {
+        ImageAsset stored = new ImageAsset("artists/1/e.jpg", null, "artists/1/e_t.jpg", null, "alt", null);
+        ImageAsset second = new ImageAsset(null, "https://ext/2.jpg", null, "https://ext/2_t.jpg", "alt", null);
+        Artist enrichedOnly = base().enrichment(enrichment(List.of(stored, second), List.of(), List.of(), List.of(),
+                List.of())).build();
+        Artist both = base().images(List.of(new ImageAsset(null, "https://ext/w.jpg", null, "https://ext/w_t.jpg",
+                "alt", null))).enrichment(enrichment(List.of(stored), List.of(), List.of(), List.of(), List.of())).build();
+
+        assertThat(mapper.toListItem(enrichedOnly).thumbUrl()).isEqualTo("https://cdn.test/artists/1/e_t.jpg");
+        assertThat(mapper.toListItem(both).thumbUrl()).isEqualTo("https://ext/w_t.jpg");
+    }
+
+    @Test
     void originUsesPinCoordinates() {
         Origin o = new Origin("Q1", "Львів", Region.LVIV, OriginBasis.BIRTH, PinPrecision.CITY,
                 new GeoJsonPoint(24.0, 49.8));

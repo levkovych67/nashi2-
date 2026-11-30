@@ -4,6 +4,8 @@ import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistStatus;
+import com.nashi.artist.ImageAsset;
+import com.nashi.enrichment.ArtistEnrichment;
 import com.nashi.geo.Region;
 import com.nashi.place.Place;
 import com.nashi.place.PlaceType;
@@ -19,9 +21,12 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
+import java.util.List;
+
 import static com.nashi.map.MapFixtures.KYIV_ID;
 import static com.nashi.map.MapFixtures.LVIV_ID;
 import static com.nashi.map.MapFixtures.artist;
+import static com.nashi.map.MapFixtures.withPhoto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class MapServiceIT extends MongoIT {
@@ -58,6 +63,24 @@ class MapServiceIT extends MongoIT {
 
     private void changed() {
         events.publishEvent(new ArtistChangedEvent("any"));
+    }
+
+    @Test
+    void pinWithoutAWikipediaPhotoShowsTheFirstEnrichmentPhoto() {
+        ImageAsset found = new ImageAsset(null, "https://cdn.example/full.jpg", null, "https://cdn.example/thumb.jpg",
+                "alt", null);
+        artists.save(artist("enriched", Region.LVIV, LVIV_ID, "Львів").enrichment(new ArtistEnrichment(null, null, null,
+                List.of(found), null, null, null, null, null, null, null)).build());
+        artists.save(withPhoto(artist("wiki", Region.LVIV, LVIV_ID, "Львів")).enrichment(new ArtistEnrichment(null,
+                null, null, List.of(found), null, null, null, null, null, null, null)).build());
+        changed();
+
+        assertThat(service.snapshot().pins()).filteredOn(p -> p.slug().equals("enriched")).singleElement()
+                .extracting(MapPin::thumbUrl).isEqualTo("https://cdn.example/thumb.jpg");
+        assertThat(service.snapshot().pins()).filteredOn(p -> p.slug().equals("wiki")).singleElement()
+                .extracting(MapPin::thumbUrl).isEqualTo("https://img/thumb.jpg");
+        assertThat(service.snapshot().pins()).filteredOn(p -> p.slug().equals("lviv-a")).singleElement()
+                .extracting(MapPin::thumbUrl).isNull();
     }
 
     @Test
