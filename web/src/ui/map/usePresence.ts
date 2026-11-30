@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
+const sameEntries = <T,>(a: Presence<T>[], b: Presence<T>[]) =>
+  a.length === b.length && a.every((e, i) => e.key === b[i].key && e.item === b[i].item && e.leaving === b[i].leaving)
+
 export interface Presence<T> {
   key: string
   item: T
@@ -21,8 +24,11 @@ export function usePresence<T>(items: readonly T[], keyOf: (item: T) => string, 
     const present = new Set(items.map(keyOf))
     const shown: Presence<T>[] = items.map((item) => ({ key: keyOf(item), item, leaving: false }))
     if (leaveMs > 0) for (const e of state.shown) if (!present.has(e.key)) shown.push(e.leaving ? e : { ...e, leaving: true })
-    current = { input: items, shown }
-    setState(current)
+    // a new array with the same items (an inline `[]`) changes nothing: no new state, or every render would set it again
+    if (!sameEntries(shown, state.shown)) {
+      current = { input: items, shown }
+      setState(current)
+    }
   }
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())

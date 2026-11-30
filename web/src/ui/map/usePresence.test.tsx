@@ -62,6 +62,18 @@ describe('usePresence (D-109)', () => {
     expect(view(result.current)).toEqual(['a'])
   })
 
+  it('a new array of the same items each render changes nothing and does not loop', () => {
+    const a = { id: 'a' }
+    const { result, rerender } = renderHook(() => usePresence([a], keyOf, 240))
+    const first = result.current
+    rerender()
+    rerender()
+    expect(result.current).toBe(first)
+    const { result: empty, rerender: again } = renderHook(() => usePresence([] as Item[], keyOf, 240))
+    again()
+    expect(empty.current).toEqual([])
+  })
+
   it('the same list again changes nothing (no new array, no re-render of the markers)', () => {
     const list = items('a', 'b')
     const { result, rerender } = renderHook(({ list: l }) => usePresence(l, keyOf, 240), { initialProps: { list } })
