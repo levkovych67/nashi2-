@@ -253,9 +253,7 @@
   max-height: calc(100dvh - 100% - var(--n-space-6));
   padding: 0;
   overflow: hidden;
-  background:
-    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
-    var(--n-color-surface);
+  background: var(--n-color-surface);
   box-shadow: var(--n-shadow-lg);
   transform-origin: top right;
   animation: n-menu-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
@@ -553,7 +551,7 @@ a.n-recent__row:active {
   }
 }
 
-/* Toast: polite live region above the sheets; a notice card with the Diia top line */
+/* Toast: polite live region above the sheets; a notice card */
 .n-toast-region {
   position: absolute;
   z-index: 4;
@@ -569,9 +567,7 @@ a.n-recent__row:active {
   padding: var(--n-space-3) var(--n-space-4);
   border: 1px solid var(--n-color-card-edge);
   border-radius: var(--n-radius-md);
-  background:
-    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
-    var(--n-color-surface);
+  background: var(--n-color-surface);
   color: var(--n-color-text);
   font: var(--n-font-weight-regular) var(--n-font-size-sm) / var(--n-font-line-height-normal) var(--n-font-family-body);
   box-shadow: var(--n-shadow-lg);

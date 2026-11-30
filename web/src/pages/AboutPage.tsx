@@ -29,7 +29,7 @@ export default function AboutPage() {
             </li>
           </ul>
         </section>
-        <div className="n-card n-card--accent n-musician__text n-musician__cta">
+        <div className="n-card n-musician__text n-musician__cta">
           <p className="n-musician__paragraph">{t('about.suggest')}</p>
           <Link className="n-button n-button--primary" to="/suggest">
             {t('submit.title')}

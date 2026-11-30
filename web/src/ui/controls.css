@@ -145,14 +145,6 @@
   box-shadow: var(--n-shadow-md);
 }
 
-/* The Diia accent of a notice: a straight 2px line along the top edge in the text colour (drawn as a background
-   strip, so it does not bend down the rounded corners as a border would) */
-:where(.n-card--accent) {
-  background:
-    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
-    var(--n-color-surface);
-}
-
 @media (min-width: 1024px) {
   :where(.n-card) {
     padding: var(--n-space-6) var(--n-space-7);

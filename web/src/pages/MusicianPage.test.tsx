@@ -233,7 +233,7 @@ describe('MusicianPage', () => {
     expect(within(notice).getByRole('heading', { name: t('musician.noWorks.title') })).toBeTruthy()
     expect(notice.textContent).toContain(t('musician.noWorks.text'))
     expect(within(notice).getByRole('link', { name: t('musician.noWorks.cta') }).getAttribute('href')).toBe('/suggest')
-    expect(notice.classList.contains('n-card--accent')).toBe(true)
+    expect(notice.classList.contains('n-card')).toBe(true)
     expect(screen.queryByTestId('musician-materials')).toBeNull()
     expect(screen.queryByTestId('musician-music')).toBeNull()
     expect(screen.queryByText(t('musician.noAudio'))).toBeNull()

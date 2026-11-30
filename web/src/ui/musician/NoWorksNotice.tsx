@@ -9,7 +9,7 @@ import './musician.css'
 export function NoWorksNotice() {
   const t = useCopy()
   return (
-    <section className="n-card n-card--accent n-musician__section n-musician__no-works" data-testid="musician-no-works" aria-labelledby="musician-no-works-title">
+    <section className="n-card n-musician__section n-musician__no-works" data-testid="musician-no-works" aria-labelledby="musician-no-works-title">
       <h2 id="musician-no-works-title">{t('musician.noWorks.title')}</h2>
       <p>{t('musician.noWorks.text')}</p>
       <p>

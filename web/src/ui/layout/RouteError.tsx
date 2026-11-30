@@ -22,7 +22,7 @@ export function RouteError({ reload = () => window.location.reload() }: { reload
   return (
     <div className="n-app">
       <main className="n-main">
-        <div className="n-card n-card--accent n-route-error" role="alert">
+        <div className="n-card n-route-error" role="alert">
           <h1 className="n-route-error__title">{t('errors.page')}</h1>
           <p>{t('errors.generic')}</p>
           <div className="n-route-error__actions">

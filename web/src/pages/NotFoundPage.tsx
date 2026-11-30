@@ -5,7 +5,7 @@ import { useCopy } from '../core/i18n/copy'
 export default function NotFoundPage() {
   const t = useCopy()
   return (
-    <div className="n-card n-card--accent n-route-error">
+    <div className="n-card n-route-error">
       <h1 className="n-route-error__title">{t('errors.notFound')}</h1>
       <div className="n-route-error__actions">
         <Link className="n-button n-button--primary" to="/">

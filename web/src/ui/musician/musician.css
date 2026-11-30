@@ -336,7 +336,7 @@
   font-weight: var(--n-font-weight-light);
 }
 
-/* «Роботи не знайдено»: a notice card with the Diia top line (.n-card--accent) in place of music and materials */
+/* «Роботи не знайдено»: a notice card in place of music and materials */
 .n-musician__no-works p:first-of-type {
   line-height: 1.6;
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -177,5 +177,16 @@ describe('diia.css', () => {
       expect(html).toMatch(new RegExp(`<link rel="preload" href="/src/ui/theme/fonts/${file}" as="font" type="font/woff2" crossorigin />`))
       expect(diia).toContain(`url("./fonts/${file}")`)
     }
+  })
+})
+
+describe('cards and notices', () => {
+  // The owner rejected the 2px top line in the text colour (black in the light theme, white in the dark one) on the
+  // cards and notices: a surface is outlined by its edge and its shadow only. A red line on an error notice stays.
+  it('draw no top line in the text colour', () => {
+    const dir = resolve(process.cwd(), 'src')
+    const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.css') && !f.startsWith('design'))
+    const offenders = files.filter((f) => /linear-gradient\(\s*var\(--n-color-text\)|--status-line\s*:\s*var\(--n-color-text\)/.test(read(`src/${f}`)))
+    expect(offenders).toEqual([])
   })
 })

@@ -373,11 +373,7 @@
   padding: var(--n-space-3) var(--n-space-4);
   border: 1px solid var(--n-color-card-edge);
   border-radius: var(--n-radius-md);
-  /* the Diia notice line along the top; the error note draws it in the danger colour */
-  --status-line: var(--n-color-text);
-  background:
-    linear-gradient(var(--status-line), var(--status-line)) top / 100% 2px no-repeat,
-    var(--n-color-surface);
+  background: var(--n-color-surface);
   color: var(--n-color-text);
   font: var(--n-font-weight-regular) var(--n-font-size-sm) / var(--n-font-line-height-normal) var(--n-font-family-body);
   box-shadow: var(--n-shadow-lg);
@@ -399,7 +395,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--n-space-3);
-  --status-line: var(--n-color-danger);
+  /* an error keeps a red line along the top */
+  background:
+    linear-gradient(var(--n-color-danger), var(--n-color-danger)) top / 100% 2px no-repeat,
+    var(--n-color-surface);
 }
 
 .n-map-status--error p {
@@ -429,9 +428,7 @@
   padding: var(--n-space-3) var(--n-space-4);
   border: 1px solid var(--n-color-card-edge);
   border-radius: var(--n-radius-md);
-  background:
-    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
-    var(--n-color-surface);
+  background: var(--n-color-surface);
   color: var(--n-color-text);
   font: var(--n-font-weight-regular) var(--n-font-size-sm) / 1.4 var(--n-font-family-body);
   box-shadow: var(--n-shadow-md);
