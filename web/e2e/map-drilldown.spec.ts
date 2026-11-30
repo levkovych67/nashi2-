@@ -111,6 +111,8 @@ test('touch targets are at least 44px on mobile', async ({ page, isMobile }) => 
   await openLvivPins(page)
   for (const marker of [page.getByTestId('pin').first(), page.getByTestId('cluster-bubble').first()]) {
     if ((await marker.count()) === 0) continue
+    // measured at rest: the pop-up animation scales the button while it runs (D-94)
+    await marker.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     const box = (await marker.boundingBox())!
     expect(box.width).toBeGreaterThanOrEqual(44)
     expect(box.height).toBeGreaterThanOrEqual(44)
