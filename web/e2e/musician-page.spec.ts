@@ -42,7 +42,9 @@ test('page shows all blocks and «Показати на карті» goes to the
   await page.goto('/m/okean-elzy')
   await expect(page.getByTestId('musician-name')).toHaveText('Океан Ельзи')
   await expect(page.getByTestId('musician-origin').getByTestId('origin-notice')).toBeVisible()
-  await expect(page.getByTestId('text-source')).toContainText('CC BY-SA')
+  // the fixture carries a biography: its licence stands under it, in place of the plain text's source note
+  await expect(page.getByTestId('musician-biography')).toContainText('CC BY-SA')
+  await expect(page.getByTestId('text-source')).toHaveCount(0)
   await page.getByRole('link', { name: text('musician.showOnMap') }).click()
   await expect(page).toHaveURL(/\/\?musician=okean-elzy$/)
 })
