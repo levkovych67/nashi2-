@@ -215,3 +215,34 @@
 .n-design-admin__muted {
   color: var(--n-color-text-muted);
 }
+
+/* a phone: each decision is a block — its id, the value of the file, the switch the whole width */
+@media (max-width: 640px) {
+  .n-design-admin__table thead {
+    display: none;
+  }
+
+  .n-design-admin__table,
+  .n-design-admin__table tbody,
+  .n-design-admin__table tr,
+  .n-design-admin__table th,
+  .n-design-admin__table td {
+    display: block;
+  }
+
+  .n-design-admin__table tr {
+    padding: var(--n-space-3) var(--n-space-4);
+    border-bottom: 1px solid var(--n-color-border);
+  }
+
+  .n-design-admin__table th,
+  .n-design-admin__table td {
+    padding: var(--n-space-1) 0;
+    border: 0;
+  }
+
+  .n-design-admin__select {
+    width: 100%;
+    min-width: 0;
+  }
+}
