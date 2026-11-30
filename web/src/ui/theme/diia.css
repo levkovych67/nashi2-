@@ -1,0 +1,175 @@
+/*
+ * Diia theme layer (D-87): overrides the studio's --n-* tokens (src/design/tokens.css, generated, never edited) for
+ * the light (10:00–18:00) and dark (18:00–10:00) themes. `:root[data-theme=…]` is more specific than the generated
+ * `:root`, so tokens.css stays the bottom layer. data-theme is set before the first paint by index.html and kept by
+ * src/core/theme/ThemeRoot.tsx. Values: docs/plans/2026-11-30-01-diia-redesign-plan.md, «Візуальний контракт».
+ * The map's own layers take their colours from src/core/map/mapTheme.ts (MapLibre needs literal values).
+ */
+
+/* e-Ukraine / e-Ukraine Head © Мінцифри, CC BY 4.0 (fonts/NOTICE.md; credited on the About page). */
+@font-face {
+  font-family: "e-Ukraine";
+  src: url("./fonts/e-Ukraine-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "e-Ukraine";
+  src: url("./fonts/e-Ukraine-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "e-Ukraine";
+  src: url("./fonts/e-Ukraine-Medium.woff2") format("woff2");
+  font-weight: 500 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "e-UkraineHead";
+  src: url("./fonts/e-UkraineHead-Regular.woff2") format("woff2");
+  font-weight: 300 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "e-UkraineHead";
+  src: url("./fonts/e-UkraineHead-Medium.woff2") format("woff2");
+  font-weight: 500 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Shared by both themes: type, radii */
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --n-font-family-display: "e-UkraineHead", "e-Ukraine", "Source Sans 3", sans-serif;
+  --n-font-family-body: "e-Ukraine", "Source Sans 3", sans-serif;
+  --n-font-weight-regular: 400;
+  --n-font-weight-medium: 500;
+  /* e-Ukraine has no bold: the heaviest face is Medium */
+  --n-font-weight-bold: 500;
+  --n-radius-sm: 8px;
+  --n-radius-md: 16px;
+  --n-radius-lg: 24px;
+  --n-radius-pill: 100px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --n-color-bg: #f4f6f8;
+  --n-color-surface: #ffffff;
+  --n-color-surface-raised: #ffffff;
+  --n-color-overlay: #ffffffb8;
+  --n-color-border: #dfe5ea;
+  --n-color-text: #000000;
+  --n-color-text-muted: #606060;
+  --n-color-text-inverse: #ffffff;
+  --n-color-accent: #000000;
+  --n-color-accent-hover: #333333;
+  --n-color-on-accent: #ffffff;
+  --n-color-link: #004bc1;
+  --n-color-like: #e5484d;
+  --n-color-on-like: #000000;
+  --n-color-success: #1a7f45;
+  --n-color-danger: #c8242d;
+  --n-color-focus: #0073e6;
+
+  --n-color-map-land: #ffffff;
+  --n-color-map-water: #c7dceb;
+  --n-color-map-road: #d3dce3;
+  --n-color-map-label: #3d4752;
+  --n-color-map-label-halo: #ffffff;
+  --n-color-map-ua-border: #000000;
+  --n-color-map-region-line: #9aa8b4;
+  --n-color-map-region-fill-active: #4b8bfa;
+
+  --n-color-pin-ring: #ffffff;
+  --n-color-pin-ring-audio: #4b8bfa;
+  --n-color-pin-ring-playing: #e5484d;
+  --n-color-pin-fallback-bg: #000000;
+  --n-color-pin-fallback-text: #ffffff;
+  --n-color-cluster-bg: #000000;
+  --n-color-cluster-text: #ffffff;
+  --n-color-cluster-ring: #ffffff;
+
+  --n-shadow-sm: 0 2px 8px rgb(0 0 0 / 4%);
+  --n-shadow-md: 0 4px 16px rgb(0 0 0 / 8%);
+  --n-shadow-lg: 0 12px 40px rgb(0 0 0 / 12%);
+
+  /* The Diia gradient at ~18 % over the page colour */
+  --n-page-gradient:
+    linear-gradient(color-mix(in srgb, var(--n-color-bg) 82%, transparent) 0 0),
+    linear-gradient(125deg, #c3aab2 0%, #99eecc 36%, #80c0c8 64%, #4b8bfa 100%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --n-color-bg: #0b0d10;
+  --n-color-surface: #16191e;
+  --n-color-surface-raised: #1f2329;
+  --n-color-overlay: #0b0d10b8;
+  --n-color-border: #2c3138;
+  --n-color-text: #ffffff;
+  --n-color-text-muted: #a5abb3;
+  --n-color-text-inverse: #000000;
+  --n-color-accent: #ffffff;
+  --n-color-accent-hover: #e0e0e0;
+  --n-color-on-accent: #000000;
+  --n-color-link: #8ab8ff;
+  --n-color-like: #ff6b75;
+  --n-color-on-like: #000000;
+  --n-color-success: #5bd08d;
+  --n-color-danger: #ff8a80;
+  --n-color-focus: #5aa2ff;
+
+  --n-color-map-land: #1a1f26;
+  --n-color-map-water: #0b1a26;
+  --n-color-map-road: #2c3440;
+  --n-color-map-label: #c2c8d0;
+  --n-color-map-label-halo: #1a1f26;
+  --n-color-map-ua-border: #ffffff;
+  --n-color-map-region-line: #4a5562;
+  --n-color-map-region-fill-active: #4b8bfa;
+
+  --n-color-pin-ring: #000000;
+  --n-color-pin-ring-audio: #4b8bfa;
+  --n-color-pin-ring-playing: #ff6b75;
+  --n-color-pin-fallback-bg: #ffffff;
+  --n-color-pin-fallback-text: #000000;
+  --n-color-cluster-bg: #ffffff;
+  --n-color-cluster-text: #000000;
+  --n-color-cluster-ring: #000000;
+
+  /* Weaker than in the light theme: on a dark page a 1px border outlines the surfaces */
+  --n-shadow-sm: 0 1px 4px rgb(0 0 0 / 24%);
+  --n-shadow-md: 0 4px 16px rgb(0 0 0 / 32%);
+  --n-shadow-lg: 0 12px 32px rgb(0 0 0 / 40%);
+
+  /* The Diia gradient at ~10 % over the page colour */
+  --n-page-gradient:
+    linear-gradient(color-mix(in srgb, var(--n-color-bg) 90%, transparent) 0 0),
+    linear-gradient(125deg, #c3aab2 0%, #99eecc 36%, #80c0c8 64%, #4b8bfa 100%);
+}
+
+/* The page: the gradient stays put while the content scrolls. Pages leave their own background transparent. */
+:root[data-theme] body {
+  background-color: var(--n-color-bg);
+  background-image: var(--n-page-gradient);
+  background-attachment: fixed;
+}
+
+/* Every focusable element; components with their own :focus-visible rule (more specific) keep it. */
+:focus-visible {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}

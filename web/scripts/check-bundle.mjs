@@ -4,8 +4,9 @@
 //    `/m/:slug`, `/suggest`, `/about` or the not-found page;
 //  - first-load JS of every route (start + its page chunk and what that imports) without maplibre stays under
 //    START_BUDGET_KB too, `/` included (the Ukraine geometry is fetched from /geo at runtime, not bundled);
-//  - no test files (the MSW worker, fixture audio and images) in the production build.
-import { readdirSync, readFileSync } from 'node:fs'
+//  - no test files (the MSW worker, fixture audio and images) in the production build;
+//  - every font preload of index.html names a built file that the CSS uses (else it is a 404 or a second download).
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -72,6 +73,20 @@ export const TEST_FILES = ['fixtures', 'mockServiceWorker.js']
 /** The test-only entries among the top-level entries of a dist directory. */
 export const testFilesIn = (entries) => entries.filter((e) => TEST_FILES.includes(e))
 
+/** Font preloads of the built index.html: a built asset, present, used by the CSS, fetched in CORS mode like fonts are. */
+export function fontPreloadErrors(html, css, exists) {
+  const errors = []
+  for (const [tag] of html.matchAll(/<link\b[^>]*\brel="preload"[^>]*>/g)) {
+    if (!/\bas="font"/.test(tag)) continue
+    const href = /\bhref="([^"]+)"/.exec(tag)?.[1]
+    if (!href?.startsWith('/assets/')) errors.push(`font preload ${href ?? tag}: not a built asset`)
+    else if (!exists(href)) errors.push(`font preload ${href}: missing from the build`)
+    else if (!css.includes(href)) errors.push(`font preload ${href}: no @font-face in the CSS uses it`)
+    if (!/\scrossorigin\b/.test(tag)) errors.push(`font preload ${href ?? tag}: needs crossorigin, or the font is fetched twice`)
+  }
+  return errors
+}
+
 function main() {
   const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist')
   const manifest = JSON.parse(readFileSync(join(dist, '.vite/manifest.json'), 'utf8'))
@@ -79,6 +94,9 @@ function main() {
   const { startKb, mapKb, perRoute, errors } = analyze(manifest, sizeOf)
   const stray = testFilesIn(readdirSync(dist))
   if (stray.length) errors.push(`test files in the production build: ${stray.join(', ')}`)
+  const assets = join(dist, 'assets')
+  const css = readdirSync(assets).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(assets, f), 'utf8')).join('\n')
+  errors.push(...fontPreloadErrors(readFileSync(join(dist, 'index.html'), 'utf8'), css, (href) => existsSync(join(dist, href))))
   console.log(`start JS: ${startKb.toFixed(1)} KB gzip (budget ${START_BUDGET_KB})`)
   console.log(`maplibre chunk: ${mapKb.toFixed(1)} KB gzip`)
   for (const [route, r] of Object.entries(perRoute)) {

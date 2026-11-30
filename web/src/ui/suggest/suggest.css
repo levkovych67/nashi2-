@@ -4,7 +4,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: var(--n-color-bg);
+  /* transparent: the page background (the Diia gradient) is the body's */
   color: var(--n-color-text);
   font-family: var(--n-font-family-body);
   font-size: var(--n-font-size-md);

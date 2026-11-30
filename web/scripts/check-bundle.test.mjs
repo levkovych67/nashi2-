@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { analyze, testFilesIn } from './check-bundle.mjs'
+import { analyze, fontPreloadErrors, testFilesIn } from './check-bundle.mjs'
 
 const KB = 1024
 const sizes = { 'a/index.js': 100 * KB, 'a/vendor.js': 50 * KB, 'a/maplibre-x.js': 300 * KB, 'a/MapPage.js': 10 * KB, 'a/Musician.js': 5 * KB }
@@ -51,4 +51,16 @@ test('a build without a maplibre chunk fails', () => {
 test('a production build must not ship the mock worker or the fixtures', () => {
   assert.deepEqual(testFilesIn(['assets', 'geo', 'index.html']), [])
   assert.deepEqual(testFilesIn(['assets', 'fixtures', 'geo', 'index.html', 'mockServiceWorker.js']), ['fixtures', 'mockServiceWorker.js'])
+})
+
+test('font preloads must name a built font that the CSS uses, with crossorigin', () => {
+  const link = (href, extra = ' crossorigin') => `<link rel="preload" href="${href}" as="font" type="font/woff2"${extra} />`
+  const css = '@font-face{src:url(/assets/a-1.woff2)}'
+  const exists = (href) => href === '/assets/a-1.woff2' || href === '/assets/b-2.woff2'
+  const html = (...tags) => `<head>${tags.join('')}<link rel="preload" href="/x.png" as="image"></head>`
+  assert.deepEqual(fontPreloadErrors(html(link('/assets/a-1.woff2')), css, exists), [])
+  assert.match(fontPreloadErrors(html(link('/src/ui/theme/fonts/a.woff2')), css, exists).join(), /not a built asset/)
+  assert.match(fontPreloadErrors(html(link('/assets/c-3.woff2')), css, exists).join(), /missing from the build/)
+  assert.match(fontPreloadErrors(html(link('/assets/b-2.woff2')), css, exists).join(), /no @font-face/)
+  assert.match(fontPreloadErrors(html(link('/assets/a-1.woff2', '')), css, exists).join(), /crossorigin/)
 })
