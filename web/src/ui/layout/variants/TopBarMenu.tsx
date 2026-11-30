@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCopy } from '../../../core/i18n/copy'
+import { requestSuggestClose, SUGGEST_WINDOW_ID, type SuggestState } from '../../suggest/suggestClose'
 import { BellIcon, PlusIcon } from '../navIcons'
 import { NavSlot } from '../NavSlot'
 import { RecentPanel } from '../RecentPanel'
@@ -22,8 +23,10 @@ export function TopBarMenu() {
   const panel = useRef<HTMLDivElement>(null)
   const recentId = useId()
   const headingId = useId()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
+  // the suggestion window is open over the map: the «+» is its «−» (D-122)
+  const suggesting = pathname === '/suggest'
   const [, setSearchParams] = useSearchParams()
 
   const close = (refocus: boolean) => {
@@ -85,16 +88,28 @@ export function TopBarMenu() {
         </Link>
         <p className="n-topbar__tagline">{t('app.tagline')}</p>
         <div ref={actions} className="n-topbar__actions">
-          {/* suggesting a musician: its own round «+», the form's only entry in the bar (D-118) */}
-          <NavLink
-            to="/suggest"
+          {/* Suggesting a musician: its own round «+» (D-118). It opens the window over the map (with the map's
+              filters, so the map under it stays as it was) and turns into «−» while the window is open, which closes it
+              the way × does (D-122). One element in both states, so its icon can turn. */}
+          <Link
+            to={suggesting ? '/' : { pathname: '/suggest', search: pathname === '/' ? search : '' }}
+            state={!suggesting && pathname === '/' ? ({ overMap: true } satisfies SuggestState) : undefined}
             className="n-button n-button--icon n-topbar__icon n-topbar__suggest"
             data-testid="suggest-open"
-            aria-label={t('submit.title')}
-            title={t('submit.title')}
+            data-open={suggesting || undefined}
+            aria-label={t(suggesting ? 'submit.close' : 'submit.title')}
+            title={t(suggesting ? 'submit.close' : 'submit.title')}
+            aria-expanded={suggesting}
+            aria-controls={suggesting ? SUGGEST_WINDOW_ID : undefined}
+            onClick={(e) => {
+              if (!suggesting) return
+              e.preventDefault()
+              // the window asks before losing photos; without one (not yet mounted) just go to the map
+              if (!requestSuggestClose()) navigate('/', { replace: true })
+            }}
           >
             <PlusIcon />
-          </NavLink>
+          </Link>
           <button
             ref={recentButton}
             type="button"

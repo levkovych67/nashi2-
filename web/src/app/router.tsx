@@ -23,9 +23,9 @@ const designAdminRoutes = DesignAdminPage
   : []
 
 export const routes = [
-  { path: '/', element: <MapPage /> },
+  // /suggest is the suggestion window over the map (D-122): a child of the map, so the map stays mounted under it
+  { path: '/', element: <MapPage />, children: [{ path: 'suggest', element: <SuggestPage /> }] },
   { path: '/m/:slug', element: <MusicianPage /> },
-  { path: '/suggest', element: <SuggestPage /> },
   { path: '/about', element: <AboutPage /> },
   ...designAdminRoutes,
   { path: '*', element: <NotFoundPage /> },

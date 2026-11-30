@@ -1,7 +1,7 @@
 // Performance budgets read from the built dist (run `npm run build -w web` first):
 //  - start JS (the static import graph of index.html, which every route loads) <= 180 KB gzip, with no maplibre in it;
-//  - the `maplibre` chunk (maplibre-gl + react-map-gl) is reachable from the map route `/` only, never from
-//    `/m/:slug`, `/suggest`, `/about` or the not-found page;
+//  - the `maplibre` chunk (maplibre-gl + react-map-gl) is reachable from the map routes only: `/` and `/suggest` (the
+//    suggestion window over the map, D-122), never from `/m/:slug`, `/about` or the not-found page;
 //  - first-load JS of every route (start + its page chunk and what that imports) without maplibre stays under
 //    START_BUDGET_KB too, `/` included (the Ukraine geometry is fetched from /geo at runtime, not bundled);
 //  - no test files (the MSW worker, fixture audio and images) in the production build;
@@ -15,13 +15,17 @@ import { gzipSync } from 'node:zlib'
 export const START_BUDGET_KB = 180
 export const MAP_CHUNK = 'maplibre'
 
+/** Route → the page chunks it loads (a child route loads its parent's too). */
 export const ROUTES = {
   '/': 'src/pages/MapPage.tsx',
   '/m/:slug': 'src/pages/MusicianPage.tsx',
-  '/suggest': 'src/pages/SuggestPage.tsx',
+  '/suggest': ['src/pages/MapPage.tsx', 'src/pages/SuggestPage.tsx'],
   '/about': 'src/pages/AboutPage.tsx',
   '*': 'src/pages/NotFoundPage.tsx',
 }
+
+/** The routes that show the map, so load maplibre. */
+export const MAP_ROUTES = ['/', '/suggest']
 
 /** Static import closure of a manifest entry (entry included). */
 export function closure(manifest, entry) {
@@ -38,7 +42,7 @@ export function closure(manifest, entry) {
 const isMap = (manifest, key) => manifest[key].file.endsWith('.js') && manifest[key].file.split('/').pop().startsWith(`${MAP_CHUNK}-`)
 
 /** `sizeOf(file)` returns gzip bytes. Returns the measurements and the list of broken budgets. */
-export function analyze(manifest, sizeOf, { entry = 'index.html', routes = ROUTES } = {}) {
+export function analyze(manifest, sizeOf, { entry = 'index.html', routes = ROUTES, mapRoutes = MAP_ROUTES } = {}) {
   const errors = []
   const kb = (keys) => keys.reduce((sum, k) => sum + sizeOf(manifest[k].file), 0) / 1024
   const jsOnly = (keys) => keys.filter((k) => manifest[k].file.endsWith('.js'))
@@ -52,17 +56,20 @@ export function analyze(manifest, sizeOf, { entry = 'index.html', routes = ROUTE
   if (mapKey && start.includes(mapKey)) errors.push('the start graph (index.html) loads the maplibre chunk')
 
   const perRoute = {}
-  for (const [route, page] of Object.entries(routes)) {
-    if (!manifest[page]) {
-      errors.push(`route ${route}: ${page} is not in the manifest`)
+  for (const [route, pageOrPages] of Object.entries(routes)) {
+    const pages = [pageOrPages].flat()
+    const missing = pages.filter((page) => !manifest[page])
+    if (missing.length) {
+      errors.push(`route ${route}: ${missing.join(', ')} is not in the manifest`)
       continue
     }
-    const all = jsOnly([...new Set([...closure(manifest, entry), ...closure(manifest, page)])])
+    const all = jsOnly([...new Set([...closure(manifest, entry), ...pages.flatMap((page) => closure(manifest, page))])])
     const withMap = mapKey ? all.includes(mapKey) : false
     const withoutMap = all.filter((k) => k !== mapKey)
     perRoute[route] = { kb: kb(withoutMap), mapKb: withMap ? kb([mapKey]) : 0, withMap }
-    if (route === '/' && mapKey && !withMap) errors.push('route /: the map route does not load the maplibre chunk')
-    if (route !== '/' && withMap) errors.push(`route ${route}: loads the maplibre chunk, only "/" may`)
+    const map = mapRoutes.includes(route)
+    if (map && mapKey && !withMap) errors.push(`route ${route}: the map route does not load the maplibre chunk`)
+    if (!map && withMap) errors.push(`route ${route}: loads the maplibre chunk, only the map routes may`)
     if (perRoute[route].kb > START_BUDGET_KB) errors.push(`route ${route}: ${perRoute[route].kb.toFixed(1)} KB gzip without maplibre, budget ${START_BUDGET_KB} KB`)
   }
   return { startKb, mapKb: mapKey ? kb([mapKey]) : 0, perRoute, errors }

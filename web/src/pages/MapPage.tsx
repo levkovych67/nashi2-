@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { Suspense, type CSSProperties } from 'react'
+import { Outlet } from 'react-router-dom'
 import { useDesign } from '../core/design/config'
 import { isPinMorph } from '../core/map/pinMorph'
 import { BottomSheet } from '../ui/layout/BottomSheet'
@@ -106,6 +107,10 @@ export default function MapPage() {
         </div>
       </div>
       <OriginNotice />
+      {/* /suggest: the suggestion window over this map (D-122); its chunk on its way leaves the map as it is */}
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
     </div>
   )
 }

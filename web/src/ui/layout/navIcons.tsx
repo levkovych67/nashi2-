@@ -40,7 +40,9 @@ export const TsybuliaIcon = () => (
 /** Suggesting a musician: the top bar's own round button (tabler plus). */
 export const PlusIcon = () => (
   <Line>
-    <path d="M12 5v14M5 12h14" />
+    <path d="M5 12h14" />
+    {/* the vertical stroke turns down onto the horizontal one: «+» becomes «−» while the suggestion window is open (D-122) */}
+    <path className="n-plus__v" d="M12 5v14" />
   </Line>
 )
 

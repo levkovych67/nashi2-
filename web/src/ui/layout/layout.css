@@ -89,6 +89,24 @@
   height: 24px;
 }
 
+/* D-122: while the suggestion window is open the «+» is its «−»: the vertical stroke turns down onto the horizontal one
+   (transform only, about 220 ms; at once with reduced motion) */
+.n-plus__v {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms var(--n-motion-easing-standard);
+}
+
+.n-topbar__suggest[data-open] .n-plus__v {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-plus__v {
+    transition: none;
+  }
+}
+
 /* The unread dot on the corner of the bell: the only visual sign of «є нове» (the label says it to a reader). */
 .n-topbar__dot {
   box-sizing: border-box;

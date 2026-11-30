@@ -21,8 +21,14 @@ import './suggest.css'
 const LAST = STEPS.length - 1
 const MAX_GENRES = 5
 
+/**
+ * What closing the form now would lose (D-122): the text fields live on in the session draft, but not the photos, and a
+ * sending stops. Null when nothing would be lost.
+ */
+export type UnsavedSuggestion = 'photos' | 'sending' | null
+
 /** Six-step wizard (submission.form = WIZARD): each step checks its own fields before «Далі»; the last one reviews, takes consent and sends. */
-export function SuggestForm() {
+export function SuggestForm({ onUnsavedChange }: { onUnsavedChange?(unsaved: UnsavedSuggestion): void } = {}) {
   const t = useCopy()
   const config = usePublicConfig().data?.submission
   const limits = useMemo(() => ({ ...DEFAULT_LIMITS, ...config }), [config])
@@ -51,6 +57,12 @@ export function SuggestForm() {
   useEffect(() => {
     if (!done) saveDraft(state)
   }, [state, done])
+
+  // the window around the form asks before closing when this is not null
+  const unsaved: UnsavedSuggestion = done ? null : sending ? 'sending' : state.images.length > 0 ? 'photos' : null
+  useEffect(() => {
+    onUnsavedChange?.(unsaved)
+  }, [unsaved, onUnsavedChange])
 
   // Focus after the step that holds the target has rendered.
   useEffect(() => {

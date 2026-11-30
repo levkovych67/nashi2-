@@ -65,7 +65,11 @@ export function PlaceAutocomplete({ id, field, label, hint, value, onChange, err
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false)
+          if (e.key === 'Escape' && expanded) {
+            // this Escape closes the list, not the window around the form
+            e.preventDefault()
+            setOpen(false)
+          }
           if (!expanded || !options.length) return
           if (e.key === 'ArrowDown') {
             e.preventDefault()

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
 import { text } from './helpers/map'
 
 const photo = (name: string) => new URL(`./files/${name}`, import.meta.url).pathname
@@ -166,4 +167,110 @@ test('a non-image renamed to .jpg is rejected in the browser', async ({ page }) 
   await expect(page.locator('.n-suggest__photos li')).toHaveCount(0)
   await next(page)
   await expect(page.getByText(text('submit.error.imagesCount'))).toBeVisible()
+})
+
+// D-122: the suggestion form is a window over the map, opened by the bar's «+», which is «−» meanwhile.
+const plus = (page: Page) => page.getByTestId('suggest-open')
+const suggestWindow = (page: Page) => page.getByRole('dialog', { name: text('submit.title') })
+
+/** Marks the map's canvas, to tell later whether the map was mounted again. */
+const markMap = (page: Page) => page.locator('canvas.maplibregl-canvas').evaluate((c) => ((c as HTMLElement).dataset.marked = 'yes'))
+
+test('«+» on the map opens the window over it and becomes «−»; «−» closes it back to the same map', async ({ page }) => {
+  await page.goto('/?region=LVIV')
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', /^[1-9]/)
+  await markMap(page)
+  await expect(plus(page)).toHaveAccessibleName(text('submit.title'))
+  await expect(plus(page)).toHaveAttribute('aria-expanded', 'false')
+  await plus(page).click()
+  await expect(suggestWindow(page)).toBeVisible()
+  await expect(page).toHaveURL(/\/suggest\?region=LVIV$/)
+  // focus in the window; the bar's button is now «−»
+  await expect(suggestWindow(page)).toBeFocused()
+  await expect(plus(page)).toHaveAccessibleName(text('submit.close'))
+  await expect(plus(page)).toHaveAttribute('aria-expanded', 'true')
+  await expect(plus(page)).toHaveAttribute('aria-controls', 'suggest-window')
+  expect(await plus(page).locator('.n-plus__v').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none')
+  // the map is still there under the blur, the same one
+  await expect(page.locator('canvas.maplibregl-canvas[data-marked="yes"]')).toHaveCount(1)
+
+  await plus(page).click()
+  await expect(suggestWindow(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/\?region=LVIV$/)
+  await expect(plus(page)).toHaveAccessibleName(text('submit.title'))
+  await expect(plus(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(plus(page)).toBeFocused()
+  // never remounted: the same canvas, the same filtered dots
+  await expect(page.locator('canvas.maplibregl-canvas[data-marked="yes"]')).toHaveCount(1)
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', String(pinsFile.pins.filter((p) => p.region === 'LVIV').length))
+})
+
+test('a click beside the window keeps the form; Escape and × close it', async ({ page }) => {
+  await page.goto('/')
+  await plus(page).click()
+  await page.getByLabel(text('submit.field.name.label')).fill('Тестовий гурт')
+  const backdrop = page.getByTestId('dialog-backdrop')
+  const box = (await backdrop.boundingBox())!
+  await page.mouse.click(box.x + 4, box.y + box.height - 4)
+  await expect(suggestWindow(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(suggestWindow(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/$/)
+  // the text was kept in the draft: it is there when the window opens again
+  await plus(page).click()
+  await expect(page.getByLabel(text('submit.field.name.label'))).toHaveValue('Тестовий гурт')
+  await suggestWindow(page).getByRole('button', { name: text('common.close') }).click()
+  await expect(suggestWindow(page)).toHaveCount(0)
+})
+
+test('with photos added, closing asks first: back to the form keeps them, «Закрити» lets them go', async ({ page }) => {
+  await reachReview(page, 'Гурт з фото')
+  await suggestWindow(page).getByRole('button', { name: text('common.close') }).click()
+  const ask = page.getByRole('alertdialog', { name: text('submit.closeConfirm.title') })
+  await expect(ask).toContainText(text('submit.closeConfirm.photos'))
+  await expect(ask.getByRole('button', { name: text('submit.closeConfirm.stay') })).toBeFocused()
+  await ask.getByRole('button', { name: text('submit.closeConfirm.stay') }).click()
+  await expect(ask).toHaveCount(0)
+  await stepTitle(page, 'review')
+  // the bar's «−» asks the same
+  await plus(page).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: text('submit.closeConfirm.leave') }).click()
+  await expect(suggestWindow(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('opened by its address (or from the About page), closing lands on the map in place of it', async ({ page }) => {
+  await page.goto('/about')
+  await page.getByRole('main').getByRole('link', { name: text('submit.title') }).click()
+  await expect(suggestWindow(page)).toBeVisible()
+  await expect(page.getByTestId('map')).toBeAttached()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('map')).toBeAttached()
+})
+
+test('sent: «Повернутися до карти» closes the window; on a phone both ways on are full width and centred', async ({ page, isMobile }) => {
+  await reachReview(page, 'Гурт, що надіслав')
+  await page.getByLabel(text('submit.consent')).check()
+  await send(page)
+  const success = page.getByTestId('suggest-success')
+  await expect(success.getByRole('heading', { name: text('submit.success') })).toBeVisible({ timeout: 10_000 })
+  const back = success.getByRole('button', { name: text('errors.backToMap') })
+  const another = success.getByRole('button', { name: text('submit.another') })
+  const card = (await success.boundingBox())!
+  const [a, b] = [(await back.boundingBox())!, (await another.boundingBox())!]
+  const centre = (r: { x: number; width: number }) => r.x + r.width / 2
+  if (isMobile) {
+    // stacked, each the card's inner width, centred in it
+    expect(b.y).toBeGreaterThan(a.y + a.height - 1)
+    expect(Math.abs(a.width - b.width)).toBeLessThan(1)
+    expect(Math.abs(centre(a) - centre(card))).toBeLessThan(2)
+  } else {
+    // a pair on one line, centred as a group
+    expect(Math.abs(a.y - b.y)).toBeLessThan(1)
+    expect(Math.abs((a.x + b.x + b.width) / 2 - centre(card))).toBeLessThan(2)
+  }
+  await back.click()
+  await expect(suggestWindow(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/\/$/)
 })

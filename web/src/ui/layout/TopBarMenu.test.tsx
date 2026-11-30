@@ -7,6 +7,7 @@ import { API_BASE } from '../../api/client'
 import { server } from '../../api/mocks/node'
 import { UPDATES } from '../../content/updates'
 import { SEEN_KEY } from '../../core/recent/recent'
+import { registerSuggestClose } from '../suggest/suggestClose'
 import { TopBarMenu } from './variants/TopBarMenu'
 
 function Where() {
@@ -52,6 +53,44 @@ describe('TopBarMenu', () => {
     expect(button.textContent).toBe('')
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(button.classList.contains('n-button--icon')).toBe(true)
+  })
+
+  it('«+» opens the suggestion window over the map, keeping the map’s filters; it is «−» while the window is open (D-122)', () => {
+    renderBar('/?region=LVIV')
+    const plus = screen.getByTestId('suggest-open')
+    expect(plus.getAttribute('href')).toBe('/suggest?region=LVIV')
+    expect(plus.getAttribute('aria-label')).toBe('Запропонувати музиканта')
+    expect(plus.getAttribute('aria-expanded')).toBe('false')
+    expect(plus.dataset.open).toBeUndefined()
+    // two strokes; the vertical one is the one that turns
+    expect(plus.querySelectorAll('svg path')).toHaveLength(2)
+    expect(plus.querySelector('.n-plus__v')).not.toBeNull()
+    fireEvent.click(plus)
+    expect(screen.getByTestId('where').textContent).toBe('/suggest?region=LVIV')
+    const minus = screen.getByTestId('suggest-open')
+    expect(minus).toBe(plus) // the same element, so its stroke can turn
+    expect(minus.getAttribute('aria-label')).toBe('Закрити пропозицію')
+    expect(minus.getAttribute('title')).toBe('Закрити пропозицію')
+    expect(minus.getAttribute('aria-expanded')).toBe('true')
+    expect(minus.getAttribute('aria-controls')).toBe('suggest-window')
+    expect(minus.dataset.open).toBe('true')
+  })
+
+  it('«−» asks the open window to close, the way × does; with no window it goes to the map', () => {
+    const close = vi.fn()
+    const unregister = registerSuggestClose(close)
+    renderBar('/suggest')
+    fireEvent.click(screen.getByTestId('suggest-open'))
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('where').textContent).toBe('/suggest')
+    unregister()
+    fireEvent.click(screen.getByTestId('suggest-open'))
+    expect(screen.getByTestId('where').textContent).toBe('/')
+  })
+
+  it('from another page «+» opens the window without carrying that page’s address', () => {
+    renderBar('/about')
+    expect(screen.getByTestId('suggest-open').getAttribute('href')).toBe('/suggest')
   })
 
   it('has no menu: no «Меню» button and no list of sections; the logo goes to the map (D-121)', () => {

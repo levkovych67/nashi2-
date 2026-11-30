@@ -77,3 +77,14 @@ test('a production build has no trace of the design admin (D-111)', () => {
   assert.match(errors[0], /assets\/index-a\.js.*nashi\.designOverrides/)
   assert.match(errors[1], /DesignAdminPage/)
 })
+
+test('a child route loads its parent page too: the suggestion window over the map may load maplibre (D-122)', () => {
+  const m = base()
+  m['src/pages/SuggestPage.tsx'] = { file: 'a/Suggest.js', imports: ['index.html'] }
+  const r = analyze(m, sizeOf, { routes: { ...routes, '/suggest': ['src/pages/MapPage.tsx', 'src/pages/SuggestPage.tsx'] }, mapRoutes: ['/', '/suggest'] })
+  assert.deepEqual(r.errors, [])
+  assert.equal(r.perRoute['/suggest'].withMap, true)
+  // a page that is not a map route still may not
+  const wrong = analyze(m, sizeOf, { routes: { ...routes, '/suggest': ['src/pages/MapPage.tsx', 'src/pages/SuggestPage.tsx'] }, mapRoutes: ['/'] })
+  assert.match(wrong.errors.join('\n'), /route \/suggest: loads the maplibre chunk/)
+})
