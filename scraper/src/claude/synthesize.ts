@@ -8,7 +8,9 @@ import { classifyError, type ClaudeClient } from "./client.ts";
 import { estimateCost, type CostEstimate, type Mode } from "./cost.ts";
 import { synthesizeDirect, type DraftResult } from "./direct.ts";
 import { recordOutcome } from "./drafts.ts";
-import { PROMPT_VERSION } from "./prompt.ts";
+import { inDisciplines, type Discipline } from "../disciplines.ts";
+import { promptVersionFor, stateDisciplines, stateProfile } from "./profiles.ts";
+import { bundleProfile } from "./prompt.ts";
 
 /** How often `--wait` polls unfinished batches. */
 export const POLL_MS = 60_000;
@@ -18,6 +20,8 @@ export type SynthesizeConfig = Pick<Config, "model" | "effort" | "dataDir" | "co
 export interface SelectOptions {
   /** Artist ids or slugs. */
   ids?: string[] | null;
+  /** Only artists whose primary discipline (as collected) is one of these. */
+  disciplines?: Discipline[] | null;
   limit?: number | null;
   /** Select even when nothing changed (artists in an unfinished batch are still skipped). */
   force?: boolean;
@@ -54,13 +58,16 @@ export interface SynthesizeSummary {
   notFound: string[];
 }
 
-/** An artist needs Claude when it has no synthesis yet, or its bundle, the prompt version or the model changed. */
-function needsSynthesis(state: ArtistState | null, cfg: Pick<Config, "model">): boolean {
+/**
+ * An artist needs Claude when it has no synthesis yet, or its bundle, the prompt version of its profile or the model
+ * changed. The musicians' prompt version is unchanged by the arts profile, so musicians are not selected again.
+ */
+export function needsSynthesis(state: ArtistState | null, cfg: Pick<Config, "model">): boolean {
   const s = state?.synthesize;
   if (!s) return true;
   // PENDING here: its batch is no longer open in batches.json; LOST: the API forgot the batch; CANCELED: on purpose
   if (s.status === "PENDING" || s.status === "CANCELED" || s.status === "LOST") return true;
-  return s.bundleHash !== state?.collect?.bundleHash || s.promptVersion !== PROMPT_VERSION || s.model !== cfg.model;
+  return s.bundleHash !== state?.collect?.bundleHash || s.promptVersion !== promptVersionFor(stateProfile(state)) || s.model !== cfg.model;
 }
 
 /** Ids (sorted) of artists with a bundle that need synthesis; artists in an unfinished batch never are. */
@@ -85,6 +92,7 @@ export async function selectForSynthesis(cfg: Pick<Config, "model" | "dataDir">,
       matched.add(hit);
     }
     if (pending.has(id)) continue;
+    if (!inDisciplines({ disciplines: stateDisciplines(state) }, opts.disciplines)) continue;
     if (!opts.force && !needsSynthesis(state, cfg)) continue;
     ids.push(id);
   }
@@ -189,7 +197,7 @@ export async function runSynthesize(cfg: SynthesizeConfig, opts: SynthesizeOptio
           servedBy: r.model,
           ...(ok ? {} : { error: `direct: ${r.status}${r.detail ? ` (${r.detail})` : ""}` }),
           bundleHash: bundleHash(bundle),
-          promptVersion: PROMPT_VERSION,
+          promptVersion: promptVersionFor(bundleProfile(bundle)),
           requestedModel: cfg.model,
           effort: cfg.effort,
           mode: "direct",

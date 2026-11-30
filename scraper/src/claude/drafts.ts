@@ -4,7 +4,7 @@ import { writeJsonAtomic } from "../store/files.ts";
 import type { Effort } from "../config.ts";
 import { emptyState, readState, writeState } from "../store/state.ts";
 import type { CallUsage, Mode } from "./cost.ts";
-import type { ProfileDraft } from "./schema.ts";
+import type { AnyDraft } from "./schema.ts";
 
 /** `drafts/<id>.json`: Claude's validated draft and what it was made from. */
 export interface DraftFile {
@@ -18,7 +18,7 @@ export interface DraftFile {
   effort: Effort | null;
   bundleHash: string;
   mode: Mode;
-  draft: ProfileDraft;
+  draft: AnyDraft;
 }
 
 export function draftPath(dataDir: string, id: string): string {
@@ -38,7 +38,7 @@ export interface Outcome {
   artist: { id: string; slug: string };
   /** `OK` or the final failure status. */
   status: string;
-  draft?: ProfileDraft;
+  draft?: AnyDraft;
   /** The model that answered the successful call. */
   servedBy?: string;
   /** What went wrong on the way, e.g. `batch: ERRORED (…); direct: REFUSED (…)`. */

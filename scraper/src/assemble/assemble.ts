@@ -5,7 +5,7 @@ import type { EnrichmentInput } from "../backend/types.ts";
 import { bundleHash } from "../collect/collect.ts";
 import { loadBundle } from "../claude/batch.ts";
 import { readDraft } from "../claude/drafts.ts";
-import type { ProfileDraft } from "../claude/schema.ts";
+import type { AnyDraft, ArtsProfileDraft } from "../claude/schema.ts";
 import { isValidEmbed } from "../sources/embedIds.ts";
 import { collapseWhitespace, truncateText } from "../sources/text.ts";
 import type { ArtistBundle } from "../sources/types.ts";
@@ -26,6 +26,16 @@ export interface AssembleResult {
 }
 
 const WIKIPEDIA_LICENSE = "CC BY-SA 4.0";
+/** A work title taken from a document (not from a candidate) is cut to this length. */
+const MAX_WORK_TITLE_CHARS = 300;
+/** A year outside this range in a document-derived work is a slip, not a date: it becomes null. */
+const MIN_WORK_YEAR = 800;
+const MAX_WORK_YEAR = 2100;
+
+/** An arts draft (D-140): its works carry a type and may come from documents. A music draft's works are bare picks. */
+export function isArtsDraft(draft: AnyDraft): draft is ArtsProfileDraft {
+  return draft.works.some((w) => "type" in w);
+}
 
 /** Stable JSON: object keys sorted at every level. */
 function canonical(value: unknown): unknown {
@@ -126,7 +136,7 @@ const cut = (text: string, max: number) => truncateText(text.trim(), max).trimEn
  * and every cap is applied here (the draft schema has none). Pure and deterministic: same input, same `contentHash`.
  * `model` is the model that served the draft.
  */
-export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: string): AssembleResult {
+export function assemble(bundle: ArtistBundle, draft: AnyDraft, model: string): AssembleResult {
   const dropped: Dropped[] = [];
   const drop = (kind: string, reason: string) => void dropped.push({ kind, reason });
   /** An optional URL in its wire form; one the server would refuse becomes null, and that is said in `dropped`. */
@@ -227,10 +237,57 @@ export function assemble(bundle: ArtistBundle, draft: ProfileDraft, model: strin
     };
   });
 
-  const works = pick("works", draft.works, c.works, (w): EnrichmentInput["works"][number] | string => {
-    const title = collapseWhitespace(w.title);
-    return title ? { title, year: w.year, type: w.type, url: optionalUrl("works", w.url) } : "порожня назва";
-  });
+  const works = isArtsDraft(draft)
+    ? artsWorks(draft.works)
+    : pick("works", draft.works, c.works, (w): EnrichmentInput["works"][number] | string => {
+        const title = collapseWhitespace(w.title);
+        return title ? { title, year: w.year, type: w.type, url: optionalUrl("works", w.url) } : "порожня назва";
+      });
+
+  /**
+   * Arts works (D-140): a table pick keeps the candidate's title, year and url with the type Claude chose; a work named
+   * only in the documents needs a title and a SAME document, and has no url (nothing in the bundle vouches for one).
+   */
+  function artsWorks(picks: ArtsProfileDraft["works"]): EnrichmentInput["works"] {
+    const byId = new Map(c.works.map((w) => [w.id, w]));
+    const seen = new Set<string>();
+    const out: EnrichmentInput["works"] = [];
+    for (const w of picks) {
+      let item: EnrichmentInput["works"][number] | null = null;
+      let reason: string | null = null;
+      if (w.candidateId !== null) {
+        const cand = byId.get(w.candidateId);
+        if (!cand) reason = "невідомий candidateId";
+        else if (different.has(cand.sourceId)) reason = "джерело з вердиктом не SAME";
+        else {
+          const title = collapseWhitespace(cand.title);
+          if (!title) reason = "порожня назва";
+          else if (seen.has(cand.id)) reason = "повтор";
+          else {
+            seen.add(cand.id);
+            item = { title, year: cand.year, type: w.type, url: optionalUrl("works", cand.url) };
+          }
+        }
+      } else {
+        const title = cut(collapseWhitespace(w.title ?? ""), MAX_WORK_TITLE_CHARS);
+        const year = w.year !== null && w.year >= MIN_WORK_YEAR && w.year <= MAX_WORK_YEAR ? w.year : null;
+        if (!title) reason = "порожня назва";
+        else if (citedDocs(w.documentIds).length === 0) reason = "немає джерела з вердиктом SAME";
+        else item = { title, year, type: w.type, url: null };
+      }
+      if (item && !reason) {
+        const key = `${item.title.toLowerCase()}|${item.year ?? ""}`;
+        if (seen.has(key)) reason = "повтор";
+        else if (out.length >= MAX_ITEMS) reason = `понад ${MAX_ITEMS}`;
+        else {
+          seen.add(key);
+          out.push(item);
+        }
+      }
+      if (reason) drop("works", reason);
+    }
+    return out;
+  }
 
   const music = pick("music", draft.music, c.music, (m): EnrichmentInput["music"][number] | string => {
     if (!isValidEmbed(m.provider, m.kind, m.externalId)) return "недійсний externalId плеєра";

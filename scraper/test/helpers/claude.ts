@@ -4,7 +4,7 @@ import type { BatchCreateParams, MessageBatch, MessageBatchIndividualResponse } 
 import type { Message } from "@anthropic-ai/sdk/resources/messages/messages";
 import type { EnrichmentTarget } from "../../src/backend/types.ts";
 import type { ClaudeClient } from "../../src/claude/client.ts";
-import type { ProfileDraft } from "../../src/claude/schema.ts";
+import type { AnyDraft, ProfileDraft } from "../../src/claude/schema.ts";
 import type { ArtistBundle } from "../../src/sources/types.ts";
 
 /** A small bundle with every candidate type, a candidate source without a document and cells that need escaping. */
@@ -100,7 +100,7 @@ export function fakeMessage(o: MessageOptions = {}): BetaMessage & Message {
   } as unknown as BetaMessage & Message;
 }
 
-export const okMessage = (draft: ProfileDraft = validDraft(), model?: string) => fakeMessage({ text: JSON.stringify(draft), model });
+export const okMessage = (draft: AnyDraft = validDraft(), model?: string) => fakeMessage({ text: JSON.stringify(draft), model });
 
 function batchObject(id: string, status: MessageBatch["processing_status"], total: number, createdAt: string): MessageBatch {
   return {

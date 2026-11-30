@@ -3,8 +3,9 @@ import type { Message } from "@anthropic-ai/sdk/resources/messages/messages";
 import type { ArtistBundle } from "../sources/types.ts";
 import type { ClaudeClient } from "./client.ts";
 import type { CallUsage, Mode } from "./cost.ts";
-import { requestParams, type RequestConfig } from "./prompt.ts";
-import { ProfileDraft } from "./schema.ts";
+import type { Profile } from "../disciplines.ts";
+import { bundleProfile, requestParams, type RequestConfig } from "./prompt.ts";
+import { draftSchema, type AnyDraft } from "./schema.ts";
 
 /** Server-side fallbacks: on a policy decline the API re-runs the request on a fallback model within the same call. */
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -13,7 +14,7 @@ export type DraftStatus = "OK" | "REFUSED" | "TRUNCATED" | "INVALID";
 
 export interface DraftResult {
   status: DraftStatus;
-  draft?: ProfileDraft;
+  draft?: AnyDraft;
   /** One entry per sampling attempt (a declined attempt and its fallback are both billed); empty without usage. */
   usage: CallUsage[];
   /** The model that answered. */
@@ -63,8 +64,11 @@ function answerText(message: Message | BetaMessage): string {
     .join("");
 }
 
-/** Turns a Messages API response into a draft result. `stop_reason` is checked before the content is read. */
-export function interpretMessage(message: Message | BetaMessage, mode: Mode, requestedModel: string = message.model): DraftResult {
+/**
+ * Turns a Messages API response into a draft result, checked with the schema of the request's profile. `stop_reason`
+ * is checked before the content is read.
+ */
+export function interpretMessage(message: Message | BetaMessage, mode: Mode, requestedModel: string = message.model, profile: Profile = "music"): DraftResult {
   const base = { usage: usageOf(message, mode, requestedModel), model: message.model };
   switch (message.stop_reason) {
     case "refusal": {
@@ -83,7 +87,7 @@ export function interpretMessage(message: Message | BetaMessage, mode: Mode, req
   } catch (e) {
     return { ...base, status: "INVALID", detail: `не JSON: ${e instanceof Error ? e.message : String(e)}` };
   }
-  const parsed = ProfileDraft.safeParse(json);
+  const parsed = draftSchema(profile).safeParse(json);
   if (!parsed.success) {
     const issues = parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`);
     return { ...base, status: "INVALID", detail: `не відповідає схемі: ${issues.join("; ")}` };
@@ -97,5 +101,5 @@ export function interpretMessage(message: Message | BetaMessage, mode: Mode, req
  */
 export async function synthesizeDirect(bundle: ArtistBundle, cfg: RequestConfig, client: ClaudeClient): Promise<DraftResult> {
   const message = await client.beta.messages.create({ ...requestParams(bundle, cfg), betas: [FALLBACK_BETA], fallbacks: "default" });
-  return interpretMessage(message, "direct", cfg.model);
+  return interpretMessage(message, "direct", cfg.model, bundleProfile(bundle));
 }

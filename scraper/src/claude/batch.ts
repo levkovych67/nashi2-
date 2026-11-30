@@ -11,7 +11,9 @@ import { classifyError, type ClaudeClient } from "./client.ts";
 import { estimateCost, type CallUsage } from "./cost.ts";
 import { interpretMessage, synthesizeDirect, type DraftResult } from "./direct.ts";
 import { recordOutcome } from "./drafts.ts";
-import { PROMPT_VERSION, requestParams } from "./prompt.ts";
+import type { Profile } from "../disciplines.ts";
+import { promptVersionFor } from "./profiles.ts";
+import { bundleProfile, requestParams } from "./prompt.ts";
 
 /** Requests per Message Batch. */
 export const MAX_BATCH_REQUESTS = 1000;
@@ -35,7 +37,14 @@ export interface BatchRecord {
   /** Effort the requests were sent with (missing in records written before this field). */
   effort?: Effort;
   promptVersion: string;
+  /** `arts` for a batch of the arts profile (its own prompt and schema); absent — the musicians' profile. */
+  profile?: "arts";
   status: "submitting" | MessageBatch["processing_status"] | "collected" | "lost";
+}
+
+/** The profile of a batch's requests: each batch holds one profile only. */
+export function recordProfile(r: Pick<BatchRecord, "profile">): Profile {
+  return r.profile === "arts" ? "arts" : "music";
 }
 
 export type SynthConfig = Pick<Config, "model" | "effort" | "dataDir">;
@@ -151,9 +160,14 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
   const bad = todo.find((b) => !CUSTOM_ID.test(b.artist.id));
   if (bad) throw new Error(`Id митця «${bad.artist.id}» не годиться як custom_id batch`);
 
+  // one profile per batch: its record carries that profile's prompt version and schema
+  const chunks: { profile: Profile; chunk: ArtistBundle[] }[] = [];
+  for (const profile of ["music", "arts"] as const) {
+    const group = todo.filter((b) => bundleProfile(b) === profile);
+    for (let i = 0; i < group.length; i += chunkSize) chunks.push({ profile, chunk: group.slice(i, i + chunkSize) });
+  }
   const ids: string[] = [];
-  for (let i = 0; i < todo.length; i += chunkSize) {
-    const chunk = todo.slice(i, i + chunkSize);
+  for (const { profile, chunk } of chunks) {
     const requests = chunk.map((b) => ({ custom_id: b.artist.id, params: requestParams(b, cfg) }));
     const rec: BatchRecord = {
       batchId: null,
@@ -162,7 +176,8 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
       bundleHashes: Object.fromEntries(chunk.map((b) => [b.artist.id, bundleHash(b)])),
       model: cfg.model,
       effort: cfg.effort,
-      promptVersion: PROMPT_VERSION,
+      promptVersion: promptVersionFor(profile),
+      ...(profile === "arts" ? { profile } : {}),
       status: "submitting",
     };
     records.push(rec);
@@ -242,7 +257,7 @@ async function settleFree(cfg: CollectConfig, rec: OpenRecord, id: string, resul
   const usage: CallUsage[] = [];
   let first: Retry["first"];
   if (result?.type === "succeeded") {
-    const r = interpretMessage(result.message, "batch", rec.model);
+    const r = interpretMessage(result.message, "batch", rec.model, recordProfile(rec));
     usage.push(...r.usage);
     if (r.status === "OK") {
       await recordOutcome(cfg.dataDir, { ...common, status: "OK", draft: r.draft, servedBy: r.model, usage });
@@ -286,7 +301,7 @@ async function retryDirect(cfg: CollectConfig, client: ClaudeClient, rec: OpenRe
   const common = {
     artist: { id, slug: bundle.artist.slug },
     requestedModel: cfg.model,
-    promptVersion: PROMPT_VERSION,
+    promptVersion: promptVersionFor(bundleProfile(bundle)),
     effort,
     batchId: rec.batchId,
     bundleHash: bundleHash(bundle),
