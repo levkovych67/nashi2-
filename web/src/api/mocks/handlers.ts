@@ -9,11 +9,12 @@ import placesSearch from '../../../../contracts/fixtures/places-search.json'
 
 type Schemas = components['schemas']
 
+// index.json next to them is a list page (studio fixtures), not a musician
 const musicians = Object.values(
-  import.meta.glob<Schemas['MusicianDetails']>('../../../../contracts/fixtures/musicians/*.json', {
-    eager: true,
-    import: 'default',
-  }),
+  import.meta.glob<Schemas['MusicianDetails']>(
+    ['../../../../contracts/fixtures/musicians/*.json', '!../../../../contracts/fixtures/musicians/index.json'],
+    { eager: true, import: 'default' },
+  ),
 )
 const fragments = import.meta.glob<Schemas['Fragment']>('../../../../contracts/fixtures/fragments/*.json', {
   import: 'default',
@@ -83,6 +84,8 @@ export const handlers = [
   http.get(url('/health'), () => HttpResponse.json({ status: 'UP' })),
 
   http.get(url('/musicians'), ({ request }) => {
+    const failed = failure('/musicians')
+    if (failed) return failed
     const sp = new URL(request.url).searchParams
     const regions = sp.getAll('region')
     const q = norm(sp.get('q') ?? '')
