@@ -6,8 +6,15 @@ import './musician.css'
 
 type Musician = components['schemas']['MusicianDetails']
 
-/** Kind and years, the name, genres and the short tagline; links the page back to the musician's pin on the map. */
-export function MusicianHeader({ musician }: { musician: Musician }) {
+/**
+ * Kind and years, the name, genres and the short tagline; «Показати на карті» leads to the musician's pin. On the page
+ * it is a link to the map (?musician=); in the map's profile window `onShowOnMap` handles it there.
+ */
+export function MusicianHeader({ musician, headingId, onShowOnMap }: {
+  musician: Musician
+  headingId?: string
+  onShowOnMap?(): void
+}) {
   const t = useCopy()
   const dates = lifeDatesLabel(musician.dates, t)
   const summary = musician.description ?? musician.summary ?? ''
@@ -15,7 +22,7 @@ export function MusicianHeader({ musician }: { musician: Musician }) {
   return (
     <header className="n-musician__header">
       <p className="n-musician__eyebrow">{[t(`musician.kind.${musician.kind}`), dates].filter(Boolean).join(' · ')}</p>
-      <h1 className="n-musician__name" data-testid="musician-name">
+      <h1 id={headingId} className="n-musician__name" data-testid="musician-name">
         {musician.name}
       </h1>
       {musician.genres.length > 0 && <p className="n-musician__genres">{musician.genres.join(' · ')}</p>}
@@ -24,11 +31,16 @@ export function MusicianHeader({ musician }: { musician: Musician }) {
           {tagline}
         </p>
       )}
-      {musician.origin && (
-        <Link className="n-button n-button--compact" to={{ pathname: '/', search: `?musician=${encodeURIComponent(musician.slug)}` }}>
-          {t('musician.showOnMap')}
-        </Link>
-      )}
+      {musician.origin &&
+        (onShowOnMap ? (
+          <button type="button" className="n-button n-button--compact" onClick={onShowOnMap}>
+            {t('musician.showOnMap')}
+          </button>
+        ) : (
+          <Link className="n-button n-button--compact" to={{ pathname: '/', search: `?musician=${encodeURIComponent(musician.slug)}` }}>
+            {t('musician.showOnMap')}
+          </Link>
+        ))}
     </header>
   )
 }
