@@ -35,7 +35,7 @@ export function BottomSheet({ label, title, testId, onClose, children }: {
       <span className="n-sheet__handle" aria-hidden="true" />
       <div className="n-sheet__head">
         {title && <h2 className="n-sheet__title">{title}</h2>}
-        <button type="button" className="n-sheet__close" onClick={onClose}>
+        <button type="button" className="n-button n-button--compact n-sheet__close" onClick={onClose}>
           {t('common.close')}
         </button>
       </div>

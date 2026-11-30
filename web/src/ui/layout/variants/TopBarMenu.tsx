@@ -41,7 +41,7 @@ export function TopBarMenu() {
         <button
           ref={button}
           type="button"
-          className="n-topbar__link"
+          className="n-button n-button--compact n-topbar__menu"
           data-testid="menu-open"
           aria-expanded={open}
           aria-controls={listId}
@@ -50,7 +50,7 @@ export function TopBarMenu() {
           {t('nav.menu')}
         </button>
         {open && (
-          <ul id={listId} className="n-topbar__list">
+          <ul id={listId} className="n-card n-topbar__list">
             <li>
               <NavLink to="/" end className="n-topbar__item">
                 {t('nav.map')}

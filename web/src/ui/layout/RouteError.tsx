@@ -22,14 +22,14 @@ export function RouteError({ reload = () => window.location.reload() }: { reload
   return (
     <div className="n-app">
       <main className="n-main">
-        <div className="n-route-error" role="alert">
+        <div className="n-card n-card--accent n-route-error" role="alert">
           <h1 className="n-route-error__title">{t('errors.page')}</h1>
           <p>{t('errors.generic')}</p>
           <div className="n-route-error__actions">
-            <button type="button" className="n-route-error__button n-route-error__button--primary" onClick={() => reload()}>
+            <button type="button" className="n-button n-button--primary" onClick={() => reload()}>
               {t('errors.reload')}
             </button>
-            <a className="n-route-error__button" href="/">
+            <a className="n-button" href="/">
               {t('errors.backToMap')}
             </a>
           </div>
