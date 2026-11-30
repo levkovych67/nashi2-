@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { batchesPath, collectBatches, MAX_BATCH_REQUESTS, readBatches, submitBatch } from "../src/claude/batch.ts";
 import { readDraft } from "../src/claude/drafts.ts";
+import { bundleTokens, estimateCost } from "../src/claude/cost.ts";
 import { PROMPT_VERSION, requestParams } from "../src/claude/prompt.ts";
 import { runSynthesize, selectForSynthesis } from "../src/claude/synthesize.ts";
 import { bundleHash, bundlePath } from "../src/collect/collect.ts";
@@ -64,6 +65,9 @@ describe("submitBatch", () => {
         model: "claude-opus-5-5",
         effort: "medium",
         promptVersion: PROMPT_VERSION,
+        budget: "all",
+        estimateUsd: expect.closeTo(estimateCost(bundles, cfg, "batch").usd, 9),
+        estimates: { a1: bundleTokens(bundles[0]!), a2: bundleTokens(bundles[1]!) },
         status: "in_progress",
       },
     ]);

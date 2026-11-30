@@ -7,13 +7,35 @@ import { runCollect, type CollectSummary, type ResearchSummary } from "./collect
 import { createClaudeClient, describeClaudeError } from "./claude/client.ts";
 import { runSynthesize } from "./claude/synthesize.ts";
 import { runSync, targetsPath } from "./sync.ts";
-import { COMMANDS, parseArgs, USAGE, type CliOptions, type Command } from "./args.ts";
+import { COMMANDS, parseArgs, parseIdsFile, USAGE, type CliOptions, type Command } from "./args.ts";
 import { withLock } from "./store/lock.ts";
 import { countStates } from "./store/state.ts";
 import { runAssemble } from "./assemble/assemble.ts";
 import { exportProfiles, removeProfiles, type AdminClient, type ExportSummary } from "./export/export.ts";
 import { writeReport } from "./report.ts";
 import { runPipeline } from "./run.ts";
+import { defaultBudget } from "./disciplines.ts";
+import { estimateSelection, renderEstimate } from "./estimate.ts";
+
+/** `--ids` and `--ids-file` together: the CLI reads the file once and the stages see one list. */
+async function resolveIds(options: CliOptions): Promise<CliOptions> {
+  if (!options.idsFile) return options;
+  let text: string;
+  try {
+    text = await readFile(options.idsFile, "utf8");
+  } catch (e) {
+    throw new Error(`--ids-file: не вдалося прочитати ${options.idsFile} (${e instanceof Error ? e.message : String(e)})`);
+  }
+  const fromFile = parseIdsFile(text);
+  return { ...options, ids: [...new Set([...(options.ids ?? []), ...fromFile])] };
+}
+
+function selectionLabel(options: CliOptions): string {
+  const parts = [options.disciplines?.length ? `дисципліни ${options.disciplines.join(", ")}` : "усі дисципліни"];
+  if (options.ids) parts.push(`--ids: ${options.ids.length}`);
+  if (options.all) parts.push("усі, ніби з нуля (--all)");
+  return parts.join("; ");
+}
 
 async function status(): Promise<void> {
   const config = getConfig();
@@ -52,10 +74,11 @@ async function collectCommand(options: CliOptions): Promise<void> {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new Error("Немає targets.json: спочатку виконайте `sync`");
       throw e;
     }
-    const research = options.research ? { cfg: config, client: () => createClaudeClient(config), yes: options.yes } : null;
+    const budget = options.budget ?? defaultBudget(options.disciplines);
+    const research = options.research ? { cfg: config, client: () => createClaudeClient(config), yes: options.yes, budget, maxUsd: options.maxUsd } : null;
     let s: CollectSummary;
     try {
-      s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, force: options.force, research, log: info });
+      s = await runCollect(targets, { dataDir: config.dataDir, targets, limit: options.limit, ids: options.ids, disciplines: options.disciplines, force: options.force, research, log: info });
     } catch (e) {
       throw new Error(describeClaudeError(e));
     }
@@ -70,6 +93,7 @@ async function collectCommand(options: CliOptions): Promise<void> {
 function printResearch(r: ResearchSummary | null): void {
   if (!r || r.eligible === 0) return;
   info(`Веб-дослідження: з фактами ${r.done}, без фактів ${r.empty}, помилок ${r.failed}; витрачено ≈ $${r.usd.toFixed(2)}`);
+  if (r.capReached) info("Веб-дослідження зупинено на ліміті --max-usd.");
 }
 
 async function synthesizeCommand(options: CliOptions): Promise<void> {
@@ -77,9 +101,16 @@ async function synthesizeCommand(options: CliOptions): Promise<void> {
   const run = async () => {
     const s = await runSynthesize(
       config,
-      { mode: options.mode, limit: options.limit, ids: options.ids, force: options.force, dryRun: options.dryRun, yes: options.yes, wait: options.wait, log: info },
+      {
+        mode: options.mode, limit: options.limit, ids: options.ids, disciplines: options.disciplines, force: options.force, dryRun: options.dryRun, yes: options.yes, wait: options.wait,
+        maxUsd: options.maxUsd, budget: options.budget, log: info,
+      },
       { client: () => createClaudeClient(config) },
     );
+    if (s.capReached) {
+      info(`Ліміт --max-usd досягнуто: не подано ${s.heldByCap} митців${s.retriesHeld > 0 ? `, відкладено повторів: ${s.retriesHeld}` : ""}. Після погодження збільште ліміт і запустіть знову.`);
+      process.exitCode = 3;
+    }
     if (s.dryRun) return;
     if (s.submitted.length > 0) info(`Подано batch: ${s.submitted.join(", ")}`);
     info(`Чернеток складено: ${s.done}`);
@@ -134,7 +165,8 @@ async function exportCommand(options: CliOptions): Promise<void> {
   const config = getConfig();
   // a dry run sends nothing, so it needs no token
   const client: AdminClient = options.dryRun ? { putEnrichment: () => Promise.reject(new Error("dry-run")), deleteEnrichment: async () => {}, listTargets: async () => [] } : adminClient();
-  const run = async () => printExport(await exportProfiles(config, client, { includeFlagged: options.includeFlagged, dryRun: options.dryRun, limit: options.limit, ids: options.ids, log: info }), options.dryRun);
+  const run = async () =>
+    printExport(await exportProfiles(config, client, { includeFlagged: options.includeFlagged, dryRun: options.dryRun, limit: options.limit, ids: options.ids, disciplines: options.disciplines, log: info }), options.dryRun);
   await (options.dryRun ? run() : withLock(config.dataDir, "export", run));
 }
 
@@ -148,18 +180,29 @@ async function runCommand(options: CliOptions): Promise<void> {
       info(`Зібрано: ${s.collect.processed}; чернеток складено: ${s.synthesize.done}; невдалих: ${s.synthesize.failed}; незібраних batch: ${s.synthesize.pendingBatches}`);
       printResearch(s.collect.research);
       printExport(s.export, false);
+      if (s.synthesize.capReached) {
+        info(`Ліміт --max-usd досягнуто: не подано ${s.synthesize.heldByCap} митців.`);
+        process.exitCode = 3;
+      }
     } catch (e) {
       throw new Error(describeClaudeError(e));
     }
   });
 }
 
-async function reportCommand(): Promise<void> {
+async function reportCommand(options: CliOptions): Promise<void> {
   const config = getConfig();
+  if (options.estimate) {
+    const e = await estimateSelection(config, { disciplines: options.disciplines, ids: options.ids, mode: options.mode, all: options.all, maxUsd: options.maxUsd, budget: options.budget });
+    for (const line of renderEstimate(e, selectionLabel(options))) info(line);
+    return;
+  }
   const { path, data } = await writeReport(config.dataDir);
   info(`Митців зі станом: ${data.artists}`);
   info(`Біографії складено: ${data.synthesized}; експортовано: ${data.exported}; з помилкою експорту: ${data.exportFailed}`);
   info(`Витрати на Claude: $${data.usd.toFixed(2)} (запитів: ${data.calls})`);
+  const budgets = Object.entries(data.spend.byBudget);
+  if (budgets.length > 0) info(`Журнал витрат за бюджетами: ${budgets.map(([b, v]) => `${b} $${v.toFixed(2)}`).join(", ")}`);
   info(`Потребують перевірки: ${data.needsReview.length}`);
   info(`Звіт: ${path}`);
 }
@@ -177,12 +220,14 @@ async function removeCommand(options: CliOptions): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { command, options } = parseArgs(process.argv.slice(2));
+  const parsed = parseArgs(process.argv.slice(2));
+  const command = parsed.command;
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
     info(USAGE);
     if (command) process.exitCode = 1;
     return;
   }
+  const options = await resolveIds(parsed.options);
   if ((command as Command) === "status") return status();
   if ((command as Command) === "sync") return sync();
   if ((command as Command) === "collect") return collectCommand(options);
@@ -190,7 +235,7 @@ async function main(): Promise<void> {
   if ((command as Command) === "assemble") return assembleCommand(options);
   if ((command as Command) === "export") return exportCommand(options);
   if ((command as Command) === "run") return runCommand(options);
-  if ((command as Command) === "report") return reportCommand();
+  if ((command as Command) === "report") return reportCommand(options);
   if ((command as Command) === "remove") return removeCommand(options);
 }
 

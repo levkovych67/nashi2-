@@ -1,19 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { MessageBatch, MessageBatchIndividualResponse, MessageBatchResult } from "@anthropic-ai/sdk/resources/messages/batches";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { bundleHash, bundlePath } from "../collect/collect.ts";
 import { EFFORTS, type Config, type Effort } from "../config.ts";
+import type { Profile } from "../disciplines.ts";
 import type { ArtistBundle } from "../sources/types.ts";
-import { writeJsonAtomic } from "../store/files.ts";
 import { emptyState, readState, writeState } from "../store/state.ts";
+import { batchesPath, isOpen, readBatches, recordProfile, writeBatches, type BatchRecord } from "./batchRecords.ts";
 import { classifyError, type ClaudeClient } from "./client.ts";
-import { estimateCost, type CallUsage } from "./cost.ts";
+import { bundleTokens, estimateCost, tokensUsd, type CallUsage, type Calibrations, type TokenEstimate } from "./cost.ts";
 import { interpretMessage, synthesizeDirect, type DraftResult } from "./direct.ts";
 import { recordOutcome } from "./drafts.ts";
-import type { Profile } from "../disciplines.ts";
 import { promptVersionFor } from "./profiles.ts";
 import { bundleProfile, requestParams } from "./prompt.ts";
+import { budgetStatus, CAP_SAFETY, describeBudget } from "./spend.ts";
 
 /** Requests per Message Batch. */
 export const MAX_BATCH_REQUESTS = 1000;
@@ -22,56 +22,11 @@ const CLOCK_SKEW_MS = 10 * 60_000;
 /** The API's rule for `custom_id`. */
 const CUSTOM_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 
-/**
- * One line of `batches.json`. `submitting` (with `batchId: null`) is written before `batches.create`, so a reply lost to
- * a crash or the network is found again by `reconcileSubmitting` instead of paying for a second batch. `lost` is a
- * batch the API no longer knows (404); its artists are selected again.
- */
-export interface BatchRecord {
-  batchId: string | null;
-  createdAt: string;
-  artistIds: string[];
-  /** Hash of each bundle as it was sent. */
-  bundleHashes: Record<string, string>;
-  model: string;
-  /** Effort the requests were sent with (missing in records written before this field). */
-  effort?: Effort;
-  promptVersion: string;
-  /** `arts` for a batch of the arts profile (its own prompt and schema); absent — the musicians' profile. */
-  profile?: "arts";
-  status: "submitting" | MessageBatch["processing_status"] | "collected" | "lost";
-}
-
-/** The profile of a batch's requests: each batch holds one profile only. */
-export function recordProfile(r: Pick<BatchRecord, "profile">): Profile {
-  return r.profile === "arts" ? "arts" : "music";
-}
+export { batchesPath, isOpen, readBatches, recordProfile, type BatchRecord } from "./batchRecords.ts";
 
 export type SynthConfig = Pick<Config, "model" | "effort" | "dataDir">;
 
 type Log = (message: string) => void;
-
-export function batchesPath(dataDir: string): string {
-  return join(dataDir, "batches.json");
-}
-
-export async function readBatches(dataDir: string): Promise<BatchRecord[]> {
-  try {
-    return JSON.parse(await readFile(batchesPath(dataDir), "utf8")) as BatchRecord[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-}
-
-async function writeBatches(dataDir: string, records: BatchRecord[]): Promise<void> {
-  await writeJsonAtomic(batchesPath(dataDir), records);
-}
-
-/** Not collected and not lost: its artists must not be submitted again. */
-export function isOpen(r: BatchRecord): boolean {
-  return r.status !== "collected" && r.status !== "lost";
-}
 
 /** Artists in an open batch (including one whose create is unconfirmed). */
 export async function pendingArtistIds(dataDir: string): Promise<Set<string>> {
@@ -93,6 +48,7 @@ async function markPending(dataDir: string, rec: BatchRecord, slugs: Map<string,
       batchId: rec.batchId!,
       status: "PENDING",
       ...(state.synthesize?.usage ? { usage: state.synthesize.usage } : {}),
+      ...(rec.estimates?.[id] ? { estimate: rec.estimates[id] } : {}),
     };
     await writeState(state, dataDir);
   }
@@ -144,6 +100,10 @@ export async function reconcileSubmitting(dataDir: string, client: ClaudeClient,
 export interface SubmitOptions {
   chunkSize?: number;
   log?: Log;
+  /** The spend budget the batches are charged to (D-149); `all` by default. */
+  budget?: string;
+  /** Calibration of the batch's `estimateUsd` (see `observedCalibration`); the record keeps the base estimates per artist. */
+  calibration?: Calibrations;
 }
 
 /**
@@ -169,6 +129,7 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
   const ids: string[] = [];
   for (const { profile, chunk } of chunks) {
     const requests = chunk.map((b) => ({ custom_id: b.artist.id, params: requestParams(b, cfg) }));
+    const calibrated: Record<string, TokenEstimate> = Object.fromEntries(chunk.map((b) => [b.artist.id, bundleTokens(b, opts.calibration)]));
     const rec: BatchRecord = {
       batchId: null,
       createdAt: new Date().toISOString(),
@@ -178,6 +139,9 @@ export async function submitBatch(bundles: ArtistBundle[], cfg: SynthConfig, cli
       effort: cfg.effort,
       promptVersion: promptVersionFor(profile),
       ...(profile === "arts" ? { profile } : {}),
+      budget: opts.budget ?? "all",
+      estimateUsd: Object.values(calibrated).reduce((n, t) => n + tokensUsd(t, cfg.model, "batch"), 0),
+      estimates: Object.fromEntries(chunk.map((b) => [b.artist.id, bundleTokens(b)])),
       status: "submitting",
     };
     records.push(rec);
@@ -217,12 +181,16 @@ export interface CollectBatchesSummary {
   /** Batches the API no longer knows (404). */
   lostBatches: number;
   pendingBatches: number;
+  /** Retries held because they would pass `--max-usd`. */
+  capReached?: boolean;
 }
 
 export interface CollectOptions {
   log?: Log;
   /** Allow direct retries whose estimate is above `confirmUsd`. */
   yes?: boolean;
+  /** Hard spend cap of the batch's budget (`--max-usd`, D-149): retries that would pass it are held. */
+  maxUsd?: number | null;
 }
 
 export type CollectConfig = SynthConfig & Pick<Config, "confirmUsd">;
@@ -251,6 +219,8 @@ async function settleFree(cfg: CollectConfig, rec: OpenRecord, id: string, resul
     effort: rec.effort ?? null,
     batchId: rec.batchId,
     bundleHash: rec.bundleHashes[id] ?? "",
+    budget: rec.budget ?? "all",
+    ...(rec.estimates?.[id] ? { estimate: rec.estimates[id] } : {}),
     mode: "batch" as const,
     at: new Date().toISOString(),
   };
@@ -305,6 +275,7 @@ async function retryDirect(cfg: CollectConfig, client: ClaudeClient, rec: OpenRe
     effort,
     batchId: rec.batchId,
     bundleHash: bundleHash(bundle),
+    budget: rec.budget ?? "all",
     mode: "direct" as const,
     at: new Date().toISOString(),
   };
@@ -353,7 +324,7 @@ const isNotFound = (e: unknown) => e instanceof Anthropic.NotFoundError;
  */
 export async function collectBatches(cfg: CollectConfig, client: ClaudeClient, opts: CollectOptions = {}): Promise<CollectBatchesSummary> {
   const log = opts.log ?? (() => {});
-  const summary: CollectBatchesSummary = { batchesCollected: 0, done: 0, failed: 0, retried: 0, retriesHeld: 0, lostBatches: 0, pendingBatches: 0 };
+  const summary: CollectBatchesSummary = { batchesCollected: 0, done: 0, failed: 0, retried: 0, retriesHeld: 0, lostBatches: 0, pendingBatches: 0, capReached: false };
   await reconcileSubmitting(cfg.dataDir, client, log);
   const records = await readBatches(cfg.dataDir);
   let retryUsd = 0; // retries approved in this call, against `confirmUsd`
@@ -413,12 +384,23 @@ export async function collectBatches(cfg: CollectConfig, client: ClaudeClient, o
         );
         continue; // stays `ended`: the next run settles the rest
       }
+      if (opts.maxUsd != null) {
+        // this batch's successes are already in the ledger; its own estimate no longer counts as pending
+        const b = await budgetStatus(cfg.dataDir, rec.budget ?? "all", opts.maxUsd, rec.batchId);
+        if (b.remainingUsd! < cost * CAP_SAFETY) {
+          summary.retriesHeld += retries.length;
+          summary.capReached = true;
+          log(`Batch ${rec.batchId}: повтор прямим запитом для ${retries.length} митців ≈ $${cost.toFixed(2)} перевищив би ліміт --max-usd. ${describeBudget(b)}. Успішні результати збережено.`);
+          continue;
+        }
+      }
       retryUsd += cost;
       for (const retry of retries) await retryDirect(cfg, client, rec, retry, summary, log);
     }
     rec.status = "collected";
     await writeBatches(cfg.dataDir, records);
     summary.batchesCollected++;
+    log(`Batch ${rec.batchId} зібрано. ${describeBudget(await budgetStatus(cfg.dataDir, rec.budget ?? "all", opts.maxUsd))}.`);
   }
   return summary;
 }

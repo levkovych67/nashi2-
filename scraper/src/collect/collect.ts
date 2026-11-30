@@ -6,7 +6,8 @@ import { classifyError, type ClaudeClient } from "../claude/client.ts";
 import { usageCost } from "../claude/cost.ts";
 import { estimateResearch, needsResearch, readResearch, RESEARCH_MAX_AGE_DAYS, runResearch, writeResearch, type ResearchConfig, type ResearchOutcome } from "../claude/research.ts";
 import type { Config } from "../config.ts";
-import { disciplinesOf, inDisciplines, profileOf, type Discipline } from "../disciplines.ts";
+import { disciplinesOf, inDisciplines, primaryDiscipline, profileOf, type Discipline } from "../disciplines.ts";
+import { budgetStatus, CAP_SAFETY, capMessage, recordSpend } from "../claude/spend.ts";
 import { artistPhotos } from "../sources/artistPhotos.ts";
 import { deezerData } from "../sources/deezer.ts";
 import { commonsFiles, commonsPhotos } from "../sources/commons.ts";
@@ -255,6 +256,10 @@ export interface CollectResearchOptions {
   client: () => ClaudeClient | Promise<ClaudeClient>;
   /** Go on even when the estimate is above `confirmUsd`. */
   yes?: boolean;
+  /** The spend budget research is charged to (D-149); `all` by default. */
+  budget?: string;
+  /** Hard cap of that budget (`--max-usd`): research stops before a call that could pass it. */
+  maxUsd?: number | null;
 }
 
 export interface RunCollectOptions extends CollectOptions {
@@ -279,6 +284,8 @@ export interface ResearchSummary {
   /** The API rejected the request (400). */
   failed: number;
   usd: number;
+  /** Stopped before the budget's cap (`--max-usd`). */
+  capReached?: boolean;
 }
 
 export interface CollectSummary {
@@ -349,9 +356,19 @@ async function researchStage(
     throw new Error(`Оцінка веб-дослідження ≈ ${usd(estimate.usd)} більша за SCRAPER_CONFIRM_USD (${usd(opts.cfg.confirmUsd)}). Щоб продовжити, додайте --yes або зменште вибір (--limit, --ids).`);
   }
   const client = await opts.client();
+  const budget = opts.budget ?? "all";
+  const perArtist = estimateResearch(1, opts.cfg).usd * CAP_SAFETY;
   let n = 0;
   for (const t of chosen) {
     n++;
+    if (opts.maxUsd != null) {
+      const b = await budgetStatus(dataDir, budget, opts.maxUsd);
+      if (b.remainingUsd! < perArtist) {
+        summary.capReached = true;
+        log(capMessage(b, perArtist));
+        break;
+      }
+    }
     const bundle = await readBundle(dataDir, t.id);
     const previous = bundle.documents.find((d) => d.kind === "RESEARCH") ?? null;
     bundle.documents = bundle.documents.filter((d) => d.kind !== "RESEARCH");
@@ -373,6 +390,7 @@ async function researchStage(
       state.research = { at, status: outcome.status, facts: outcome.facts, usage: outcome.usage, ...(outcome.detail ? { error: outcome.detail } : {}) };
     });
     summary.usd += usageCost(outcome.usage);
+    await recordSpend(dataDir, [{ at, budget, artistId: t.id, discipline: primaryDiscipline(t), kind: "research", usd: usageCost(outcome.usage) }]);
     if (outcome.status === "OK") summary.done++;
     else if (outcome.status === "ERRORED") summary.failed++;
     else summary.empty++;

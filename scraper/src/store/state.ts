@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Discipline } from "../backend/types.ts";
-import type { CallUsage } from "../claude/cost.ts";
+import type { CallUsage, TokenEstimate } from "../claude/cost.ts";
 import { getConfig } from "../config.ts";
 import { writeJsonAtomic } from "./files.ts";
 
@@ -26,6 +26,10 @@ export interface ArtistState {
     servedBy?: string;
     needsReview?: boolean;
     error?: string;
+    /** What the request was expected to use (set while it waits in a batch). */
+    estimate?: TokenEstimate;
+    /** A successful single call: its estimate and real tokens, to calibrate later estimates (`observedCalibration`). */
+    measured?: { estimate: TokenEstimate; used: TokenEstimate };
   };
   /** The profile `assemble` last wrote to `out/<id>.json`, and what it was made from. */
   assemble?: { at: string; bundleHash: string; promptVersion: string; contentHash: string; dropped: { kind: string; reason: string }[] };
@@ -65,6 +69,23 @@ export async function readState(id: string, dataDir: string = getConfig().dataDi
 
 export async function writeState(state: ArtistState, dataDir: string = getConfig().dataDir): Promise<void> {
   await writeJsonAtomic(join(stateDir(dataDir), `${state.id}.json`), state);
+}
+
+/** Every artist's state, by id. */
+export async function readAllStates(dataDir: string): Promise<ArtistState[]> {
+  let files: string[];
+  try {
+    files = await readdir(stateDir(dataDir));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw e;
+  }
+  const states: ArtistState[] = [];
+  for (const f of files.filter((n) => n.endsWith(".json")).sort()) {
+    const s = await readState(f.slice(0, -5), dataDir);
+    if (s) states.push(s);
+  }
+  return states;
 }
 
 export interface StateCounts {

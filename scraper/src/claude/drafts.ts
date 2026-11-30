@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { writeJsonAtomic } from "../store/files.ts";
 import type { Effort } from "../config.ts";
 import { emptyState, readState, writeState } from "../store/state.ts";
-import type { CallUsage, Mode } from "./cost.ts";
+import { usageCost, type CallUsage, type Mode, type TokenEstimate } from "./cost.ts";
+import { stateDisciplines } from "./profiles.ts";
 import type { AnyDraft } from "./schema.ts";
+import { recordSpend } from "./spend.ts";
 
 /** `drafts/<id>.json`: Claude's validated draft and what it was made from. */
 export interface DraftFile {
@@ -54,6 +56,10 @@ export interface Outcome {
   /** Usage of the calls made for this outcome; appended to the artist's history. */
   usage: CallUsage[];
   at: string;
+  /** The spend budget the calls are charged to (D-149); `all` when not given. */
+  budget?: string;
+  /** What the request was expected to use; with the real usage of a single call it calibrates later estimates. */
+  estimate?: TokenEstimate;
 }
 
 /**
@@ -77,6 +83,13 @@ export async function recordOutcome(dataDir: string, o: Outcome): Promise<void> 
     usage: [...(state.synthesize?.usage ?? []), ...o.usage],
     ...(ok ? { servedBy: o.servedBy ?? o.requestedModel, needsReview: o.draft!.needsReview } : { needsReview: o.status !== "CANCELED" }),
     ...(o.error ? { error: o.error } : {}),
+    ...(ok && o.estimate && o.usage.length === 1 ? { measured: { estimate: o.estimate, used: usedTokens(o.usage[0]!) } } : {}),
   };
   await writeState(state, dataDir);
+  await recordSpend(dataDir, [{ at: o.at, budget: o.budget ?? "all", artistId: o.artist.id, discipline: stateDisciplines(state)[0]!, kind: "synthesize", usd: usageCost(o.usage) }]);
+}
+
+/** The tokens of one call in the estimate's terms (a cache write is input that was not read from the cache). */
+export function usedTokens(u: CallUsage): TokenEstimate {
+  return { input: u.inputTokens + u.cacheCreationInputTokens, cacheRead: u.cacheReadInputTokens, output: u.outputTokens };
 }

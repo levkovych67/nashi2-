@@ -4,6 +4,7 @@ import { readOut } from "../assemble/assemble.ts";
 import { validateEnrichmentInput } from "../assemble/schema.ts";
 import { AdminApiError, type NashiAdminClient } from "../backend/client.ts";
 import type { EnrichmentInput, EnrichmentTarget } from "../backend/types.ts";
+import { inDisciplines, type Discipline } from "../disciplines.ts";
 import { targetsPath } from "../sync.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { emptyState, readState, writeState, type ArtistState } from "../store/state.ts";
@@ -19,6 +20,8 @@ export interface ExportOptions {
   limit?: number | null;
   /** Artist ids or slugs. A profile taken off the site (by `remove` or outside the scraper) is exported again only when named here. */
   ids?: string[] | null;
+  /** Only artists whose primary discipline is one of these. */
+  disciplines?: Discipline[] | null;
   log?: (message: string) => void;
 }
 
@@ -124,6 +127,7 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
         s.notInTargets++;
         continue;
       }
+      if (!inDisciplines(target, opts.disciplines)) continue;
       if (state?.export?.status === "removed" && !named) {
         s.removed++;
         continue;

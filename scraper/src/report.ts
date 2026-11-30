@@ -1,8 +1,9 @@
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { usageCost, WEB_SEARCH_USD, type CallUsage } from "./claude/cost.ts";
 import { readDraft } from "./claude/drafts.ts";
-import { readState, type ArtistState } from "./store/state.ts";
+import { stateDisciplines } from "./claude/profiles.ts";
+import { readSpend, summarizeSpend } from "./claude/spend.ts";
+import { readAllStates } from "./store/state.ts";
 import { writeFile, mkdir } from "node:fs/promises";
 
 export interface ReportData {
@@ -27,23 +28,13 @@ export interface ReportData {
   needsReview: { id: string; slug: string; status: string; notes: string[] }[];
   dropReasons: { reason: string; count: number }[];
   exportErrors: { id: string; slug: string; message: string; rejected: boolean }[];
+  /** Artists by primary discipline (as collected), and how many of them have a profile. */
+  byDiscipline: Record<string, { artists: number; synthesized: number; exported: number }>;
+  /** The spend ledger (D-149): totals by budget, discipline and kind of call. */
+  spend: { byBudget: Record<string, number>; byDiscipline: Record<string, number>; byKind: Record<string, number> };
 }
 
-export async function readAllStates(dataDir: string): Promise<ArtistState[]> {
-  let files: string[];
-  try {
-    files = await readdir(join(dataDir, "state"));
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-  const states: ArtistState[] = [];
-  for (const f of files.filter((n) => n.endsWith(".json")).sort()) {
-    const s = await readState(f.slice(0, -5), dataDir);
-    if (s) states.push(s);
-  }
-  return states;
-}
+export { readAllStates };
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const num = (n: number) => n.toLocaleString("uk-UA");
@@ -51,7 +42,7 @@ const num = (n: number) => n.toLocaleString("uk-UA");
 export async function collectReport(dataDir: string): Promise<ReportData> {
   const d: ReportData = {
     artists: 0, collected: 0, collectedWithErrors: 0, synthesized: 0, synthFailed: {}, pending: 0, assembled: 0, exported: 0, exportFailed: 0, removed: 0,
-    researched: 0, calls: 0, usd: 0, searches: 0, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, byModel: {}, needsReview: [], dropReasons: [], exportErrors: [],
+    researched: 0, calls: 0, usd: 0, searches: 0, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, byModel: {}, needsReview: [], dropReasons: [], exportErrors: [], byDiscipline: {}, spend: { byBudget: {}, byDiscipline: {}, byKind: {} },
   };
   const drops = new Map<string, number>();
   const addUsage = (usages: CallUsage[]) => {
@@ -71,6 +62,10 @@ export async function collectReport(dataDir: string): Promise<ReportData> {
   };
   for (const s of await readAllStates(dataDir)) {
     d.artists++;
+    const disc = (d.byDiscipline[stateDisciplines(s)[0]!] ??= { artists: 0, synthesized: 0, exported: 0 });
+    disc.artists++;
+    if (s.synthesize?.status === "done") disc.synthesized++;
+    if (s.export?.status === "done") disc.exported++;
     if (s.collect) {
       d.collected++;
       if (s.collect.errors.length > 0) d.collectedWithErrors++;
@@ -102,8 +97,11 @@ export async function collectReport(dataDir: string): Promise<ReportData> {
     }
   }
   d.dropReasons = [...drops.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || (a.reason < b.reason ? -1 : 1)).slice(0, 10);
+  d.spend = summarizeSpend(await readSpend(dataDir));
   return d;
 }
+
+const sortedEntries = (r: Record<string, number>) => Object.entries(r).sort(([a], [b]) => (a < b ? -1 : 1));
 
 export function renderReport(d: ReportData, at: string): string {
   const failed = Object.entries(d.synthFailed).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -132,6 +130,16 @@ export function renderReport(d: ReportData, at: string): string {
     `- Веб-пошуків: ${d.searches} (${usd(d.searches * WEB_SEARCH_USD)})`,
     `- Разом: ${usd(d.usd)}`,
     ...Object.entries(d.byModel).sort(([a], [b]) => (a < b ? -1 : 1)).map(([m, v]) => `  - ${m}: ${v.calls} запитів, ${usd(v.usd)}`),
+    ``,
+    `## За дисциплінами`,
+    ``,
+    ...Object.entries(d.byDiscipline).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `- ${k}: митців ${v.artists}, біографій ${v.synthesized}, експортовано ${v.exported}${d.spend.byDiscipline[k] ? `, витрачено за журналом ${usd(d.spend.byDiscipline[k]!)}` : ""}`),
+    ``,
+    `## Журнал витрат за бюджетами (spend.jsonl, D-149)`,
+    ``,
+    ...(Object.keys(d.spend.byBudget).length === 0
+      ? ["Записів немає (журнал ведеться з появи дисциплін; витрати раніших запусків — у «Витратах на Claude»)."]
+      : [...sortedEntries(d.spend.byBudget).map(([b, v]) => `- ${b}: ${usd(v)}`), ...sortedEntries(d.spend.byKind).map(([k, v]) => `  - ${k}: ${usd(v)}`)]),
     ``,
     `## Потребують перевірки (${d.needsReview.length})`,
     ``,

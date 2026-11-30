@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { createClaudeClient, hasCredentials } from "../src/claude/client.ts";
-import { estimateCost, OUTPUT_TOKENS_PER_ARTIST, usageCost } from "../src/claude/cost.ts";
+import { ARTS_OUTPUT_FACTOR, bundleTokens, cachedPrefixTokens, estimateCost, INPUT_CALIBRATION, MUSICIANS_RUN, musicOutputTokens, priorTokens, tokensUsd, usageCost } from "../src/claude/cost.ts";
+import type { EnrichmentTarget } from "../src/backend/types.ts";
 import { FALLBACK_BETA, interpretMessage, synthesizeDirect } from "../src/claude/direct.ts";
 import { PROMPT_VERSION, requestParams, systemPrompt, userMessage } from "../src/claude/prompt.ts";
 import { ProfileDraft, profileDraftFormat } from "../src/claude/schema.ts";
@@ -190,7 +191,7 @@ describe("synthesizeDirect", () => {
 });
 
 describe("estimateCost", () => {
-  it("counts Cyrillic characters / 2.2 and other characters / 3.5 as input tokens, 6000 output tokens per artist and Opus 5.5 prices", () => {
+  it("counts Cyrillic characters / 2.2 and other characters / 3.5, ×1.45 as measured on the musicians' run; the cached prefix at the cache price", () => {
     const small = makeBundle("a1");
     const cyrillic = makeBundle("a1");
     cyrillic.documents[0]!.text += "ж".repeat(35_000);
@@ -199,16 +200,31 @@ describe("estimateCost", () => {
     const s = estimateCost([small], cfg, "direct");
     const c = estimateCost([cyrillic], cfg, "direct");
     const l = estimateCost([latin], cfg, "direct");
-    expect(c.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(15_908); // 35 000 / 2.2 ≈ 15 909
-    expect(c.inputTokens - s.inputTokens).toBeLessThanOrEqual(15_910);
-    expect(l.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(9_999);
-    expect(l.inputTokens - s.inputTokens).toBeLessThanOrEqual(10_001);
+    expect(INPUT_CALIBRATION).toBe(1.45);
+    expect(c.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(23_066); // 35 000 / 2.2 × 1.45 ≈ 23 068
+    expect(c.inputTokens - s.inputTokens).toBeLessThanOrEqual(23_070);
+    expect(l.inputTokens - s.inputTokens).toBeGreaterThanOrEqual(14_499); // 35 000 / 3.5 × 1.45 = 14 500
+    expect(l.inputTokens - s.inputTokens).toBeLessThanOrEqual(14_501);
     expect(s.artists).toBe(1);
-    expect(s.outputTokens).toBe(OUTPUT_TOKENS_PER_ARTIST);
-    expect(OUTPUT_TOKENS_PER_ARTIST).toBe(6000);
-    expect(s.usd).toBeCloseTo((s.inputTokens * 4 + 6000 * 20) / 1e6, 6);
-    // the system prompt and the schema count too
-    expect(s.inputTokens).toBeGreaterThan(Math.floor((systemPrompt().length + userMessage(small).length) / 3.5) - 1);
+    // the system prompt and the schema are read from the cache by every request
+    expect(s.cacheReadTokens).toBe(cachedPrefixTokens("music"));
+    expect(s.cacheReadTokens).toBeGreaterThan(Math.floor(systemPrompt().length / 3.5));
+    expect(s.inputTokens).toBeGreaterThan(Math.floor(userMessage(small).length / 3.5));
+    const chars = small.documents.reduce((n, d) => n + d.text.length, 0);
+    expect(s.outputTokens).toBe(Math.round(musicOutputTokens(chars)));
+    expect(s.usd).toBeCloseTo((s.inputTokens * 4 + s.cacheReadTokens * 0.2 + s.outputTokens * 20) / 1e6, 9);
+  });
+
+  it("output grows with the documents along the musicians' curve, flat past it; the arts profile writes 1.5× more", () => {
+    expect(musicOutputTokens(0)).toBe(1470);
+    expect(musicOutputTokens(1792)).toBe(1470);
+    expect(musicOutputTokens(5148)).toBe(2666);
+    expect(musicOutputTokens((5148 + 13377) / 2)).toBeCloseTo((2666 + 3876) / 2, 6);
+    expect(musicOutputTokens(100_000)).toBe(4688);
+    const music = makeBundle("a1");
+    const arts = makeBundle("a1", { disciplines: ["LITERATURE"] } as Partial<EnrichmentTarget>);
+    expect(bundleTokens(arts).output).toBe(Math.round(bundleTokens(music).output * ARTS_OUTPUT_FACTOR));
+    expect(bundleTokens(arts).cacheRead).toBe(cachedPrefixTokens("arts"));
   });
 
   it("halves the price for batches and adds up artists", () => {
@@ -216,10 +232,26 @@ describe("estimateCost", () => {
     const direct = estimateCost(bundles, cfg, "direct");
     const batch = estimateCost(bundles, cfg, "batch");
     expect(batch.artists).toBe(3);
-    expect(batch.outputTokens).toBe(18_000);
+    expect(batch.outputTokens).toBe(direct.outputTokens);
     expect(batch.inputTokens).toBe(direct.inputTokens);
     expect(batch.usd).toBeCloseTo(direct.usd / 2, 9);
-    expect(estimateCost([], cfg, "batch")).toEqual({ artists: 0, inputTokens: 0, outputTokens: 0, usd: 0 });
+    expect(estimateCost([], cfg, "batch")).toEqual({ artists: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, usd: 0 });
+  });
+
+  it("applies a data dir's own calibration per profile", () => {
+    const b = makeBundle("a1");
+    const base = bundleTokens(b);
+    const cal = bundleTokens(b, { music: { input: 2, output: 0.5, samples: 30 } });
+    expect(Math.abs(cal.input - base.input * 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(cal.output - base.output * 0.5)).toBeLessThanOrEqual(1);
+    expect(bundleTokens(b, { arts: { input: 9, output: 9, samples: 30 } })).toEqual(base); // another profile's numbers do not apply
+  });
+
+  it("prices the musicians' run tokens at the $135.69 it cost, and its per-profile prior at ≈ $0.03", () => {
+    const run = { mode: "batch" as const, model: "claude-opus-5-5", inputTokens: MUSICIANS_RUN.inputTokens, outputTokens: MUSICIANS_RUN.outputTokens, cacheCreationInputTokens: MUSICIANS_RUN.cacheWriteTokens, cacheReadInputTokens: MUSICIANS_RUN.cacheReadTokens };
+    expect(usageCost([run])).toBeCloseTo(MUSICIANS_RUN.usd, 2);
+    expect(tokensUsd(priorTokens("music"), "claude-opus-5-5", "batch")).toBeCloseTo(MUSICIANS_RUN.usd / MUSICIANS_RUN.profiles, 3);
+    expect(tokensUsd(priorTokens("arts"), "claude-opus-5-5", "batch")).toBeGreaterThan(tokensUsd(priorTokens("music"), "claude-opus-5-5", "batch"));
   });
 
   it("usageCost prices recorded usage, with cache reads and writes and the batch discount", () => {
