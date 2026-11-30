@@ -68,9 +68,64 @@
   font: var(--n-font-weight-light) var(--n-font-size-sm) / 1.3 var(--n-font-family-body);
 }
 
-.n-topbar__nav {
-  position: relative;
+/* «Останні» and «Меню» at the right end. Not positioned: their panels hang from the bar itself. */
+.n-topbar__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--n-space-2);
   margin-left: auto;
+}
+
+.n-topbar__recent {
+  position: relative;
+}
+
+/* the label from 390 px; below, the bell alone (named by aria-label): with the full logo, the label and its dot leave
+   no room */
+.n-topbar__recent > svg {
+  display: none;
+}
+
+/* The unread dot: the only visual sign of «є нове» (the label says it to a reader). After the word on the pill; on the
+   corner of the bell where the bell stands alone. */
+.n-topbar__dot {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--n-space-2);
+  height: var(--n-space-2);
+  margin-right: calc(-1 * var(--n-space-1));
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-like);
+  pointer-events: none;
+}
+
+
+@media (max-width: 389px) {
+  .n-topbar__recent {
+    width: var(--n-size-touch-min);
+    padding: 0;
+  }
+
+  .n-topbar__recent > svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+
+  .n-topbar__recent-label {
+    display: none;
+  }
+
+  .n-topbar__dot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 10px;
+    height: 10px;
+    margin: 0;
+    border: 2px solid var(--n-color-surface);
+  }
 }
 
 /* The menu: a document card of rows with thin dividers, like «Меню» in the Diia app */
@@ -78,7 +133,7 @@
   position: absolute;
   z-index: 5;
   top: calc(100% + var(--n-space-2));
-  right: 0;
+  right: max(var(--n-space-4), env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   width: min(300px, calc(100vw - 2 * var(--n-space-4)));
@@ -171,8 +226,189 @@
     display: block;
   }
 
-  .n-topbar__nav {
+  .n-topbar__actions {
     margin-left: var(--n-space-4);
+  }
+
+  .n-topbar__list {
+    right: var(--n-space-6);
+  }
+}
+
+/* «Останні додані» (D-78): a non-modal document card under the bar. A phone: the whole width, 8 px in from the edges.
+   A desktop: about 380 px at the right. Its list scrolls inside; the page does not. */
+.n-recent {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--n-space-2));
+  right: max(var(--n-space-2), env(safe-area-inset-right));
+  left: max(var(--n-space-2), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 100% - var(--n-space-6));
+  padding: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
+    var(--n-color-surface);
+  box-shadow: var(--n-shadow-lg);
+  transform-origin: top right;
+  animation: n-menu-in var(--n-motion-duration-fast) var(--n-motion-easing-standard);
+}
+
+.n-recent:focus {
+  outline: none;
+}
+
+.n-recent__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--n-space-3);
+  padding: var(--n-space-3) var(--n-space-3) var(--n-space-2) var(--n-space-5);
+}
+
+.n-recent__title {
+  margin: 0;
+  color: var(--n-color-text);
+  font: var(--n-font-weight-heading) var(--n-font-size-xl) / 1.2 var(--n-font-family-display);
+  letter-spacing: var(--n-letter-spacing-tight);
+}
+
+.n-recent__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--n-space-2);
+}
+
+.n-recent__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.n-recent__list li {
+  position: relative;
+}
+
+.n-recent__list li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--n-space-5);
+  left: calc(var(--n-space-5) + var(--n-space-8) + var(--n-space-3));
+  border-top: 1px solid var(--n-color-border);
+}
+
+.n-recent__row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--n-space-3);
+  width: 100%;
+  min-height: var(--n-size-touch-min);
+  margin: 0;
+  padding: var(--n-space-3) var(--n-space-5);
+  border: 0;
+  background: none;
+  color: var(--n-color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.n-recent__row,
+a.n-recent__row {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button.n-recent__row:hover,
+  a.n-recent__row:hover {
+    background: var(--n-color-surface-raised);
+  }
+}
+
+button.n-recent__row:active,
+a.n-recent__row:active {
+  background: color-mix(in srgb, var(--n-color-text) 10%, var(--n-color-surface));
+}
+
+.n-recent__row:focus-visible {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: -3px;
+}
+
+.n-recent__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--n-space-8);
+  height: var(--n-space-8);
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-surface-raised);
+}
+
+.n-recent__icon > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.n-recent__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.n-recent__date {
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-regular) var(--n-font-size-xs) / 1.3 var(--n-font-family-body);
+}
+
+.n-recent__name {
+  font: var(--n-font-weight-medium) var(--n-font-size-md) / 1.3 var(--n-font-family-body);
+  letter-spacing: var(--n-letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.n-recent__text {
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-light) var(--n-font-size-sm) / 1.35 var(--n-font-family-body);
+}
+
+/* the musicians could not be loaded (or nothing is there): a quiet line under the rows */
+.n-recent__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--n-space-2) var(--n-space-3);
+  margin: 0;
+  padding: var(--n-space-3) var(--n-space-5);
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / 1.35 var(--n-font-family-body);
+}
+
+@media (min-width: 640px) {
+  .n-recent {
+    left: auto;
+    width: 380px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .n-recent {
+    right: var(--n-space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-recent {
+    animation: none;
   }
 }
 

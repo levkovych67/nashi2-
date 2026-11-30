@@ -38,6 +38,11 @@ export const useMusicians = (params: MusiciansParams) =>
     staleTime: STALE,
   })
 
+/** The newest musicians on the map for «Останні» (D-79): ten, sort=RECENT. */
+export const RECENT_MUSICIANS: MusiciansParams = { sort: 'RECENT', size: 10 }
+
+export const useRecentMusicians = () => useMusicians(RECENT_MUSICIANS)
+
 export const useMusician = (slug: string) =>
   useQuery({
     queryKey: ['musicians', 'detail', slug],

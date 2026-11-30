@@ -97,5 +97,10 @@
   "errors.rateLimited": "Забагато запитів. Повторіть трохи пізніше.",
   "errors.generic": "Не вдалося завершити дію. Спробуйте ще раз.",
   "submit.error.offline": "Немає зв’язку. Перевірте підключення й повторіть спробу.",
-  "about.source.font": "Шрифт e-Ukraine: Мінцифри (ліцензія CC BY 4.0)."
+  "about.source.font": "Шрифт e-Ukraine: Мінцифри (ліцензія CC BY 4.0).",
+  "nav.recent": "Останні",
+  "nav.recentUnread": "Останні — є нове",
+  "recent.title": "Останні додані",
+  "recent.empty": "Поки що нічого нового",
+  "recent.musiciansError": "Нових митців зараз не видно"
 }

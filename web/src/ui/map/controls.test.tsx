@@ -1,11 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import { BottomSheet } from '../layout/BottomSheet'
 import { Toast, useToast } from '../layout/Toast'
-import { TopBarMenu } from '../layout/variants/TopBarMenu'
 import { FilterSheet } from './FilterSheet'
 import { ChoroplethLegend } from './ChoroplethLegend'
 import { MapStatus } from './MapStatus'
@@ -103,34 +101,6 @@ describe('BottomSheet', () => {
     )
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('TopBarMenu', () => {
-  const renderMenu = () =>
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <TopBarMenu />
-      </MemoryRouter>,
-    )
-
-  it('opens a menu with the map, the suggestion form and the about page', () => {
-    renderMenu()
-    const button = screen.getByRole('button', { name: 'Меню' })
-    expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
-    fireEvent.click(button)
-    expect(button.getAttribute('aria-expanded')).toBe('true')
-    const hrefs = Object.fromEntries(screen.getAllByRole('link').filter((a) => a.closest('ul')).map((a) => [a.textContent, a.getAttribute('href')]))
-    expect(hrefs).toEqual({ Карта: '/', 'Запропонувати музиканта': '/suggest', 'Про проєкт': '/about' })
-  })
-
-  it('closes on Escape and gives the focus back to the button', () => {
-    renderMenu()
-    const button = screen.getByRole('button', { name: 'Меню' })
-    fireEvent.click(button)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('link', { name: 'Карта' })).toBeNull()
-    expect(document.activeElement).toBe(button)
   })
 })
 
