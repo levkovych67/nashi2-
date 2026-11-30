@@ -117,6 +117,16 @@
   --n-color-cluster-text: #ffffff;
   --n-color-cluster-ring: #ffffff;
 
+  /* D-120: the buttons floating over the map are white with black ink in both themes; by day a hairline and a firmer
+     shadow keep them off the white land */
+  --n-color-map-control: #ffffff;
+  --n-color-map-control-ink: #000000;
+  --n-color-map-control-ink-disabled: #6f7a85;
+  --n-color-map-control-hover: #eef2f5;
+  --n-color-map-control-pressed: #dde3e9;
+  --n-color-map-control-edge: #c3ccd5;
+  --n-shadow-map-control: 0 2px 10px rgb(0 0 0 / 16%);
+
   --n-shadow-sm: 0 2px 8px rgb(0 0 0 / 4%);
   --n-shadow-md: 0 4px 16px rgb(0 0 0 / 8%);
   --n-shadow-lg: 0 12px 40px rgb(0 0 0 / 12%);
@@ -169,6 +179,15 @@
   --n-color-cluster-bg: #ffffff;
   --n-color-cluster-text: #000000;
   --n-color-cluster-ring: #000000;
+
+  /* D-120: white with black ink on the dark map too; the dark land gives the edge, a deeper shadow lifts them */
+  --n-color-map-control: #ffffff;
+  --n-color-map-control-ink: #000000;
+  --n-color-map-control-ink-disabled: #6f7a85;
+  --n-color-map-control-hover: #eef2f5;
+  --n-color-map-control-pressed: #dde3e9;
+  --n-color-map-control-edge: #ffffff;
+  --n-shadow-map-control: 0 2px 12px rgb(0 0 0 / 50%);
 
   /* Weaker than in the light theme: on a dark page a 1px border outlines the surfaces */
   --n-shadow-sm: 0 1px 4px rgb(0 0 0 / 24%);

@@ -60,6 +60,10 @@ const TEXT: [fg: string, bg: string][] = [
   ['color-pin-fallback-text', 'color-pin-fallback-bg'],
   ['color-map-label', 'color-map-label-halo'],
   ['color-map-label', 'color-map-land'],
+  // D-120: the map's own buttons, at rest, hovered and pressed
+  ['color-map-control-ink', 'color-map-control'],
+  ['color-map-control-ink', 'color-map-control-hover'],
+  ['color-map-control-ink', 'color-map-control-pressed'],
 ]
 
 // WCAG 1.4.11: focus rings, control outlines and fills, and map marks against what they sit on >= 3:1.
@@ -81,6 +85,9 @@ const UI: [fg: string, bg: string][] = [
   ['color-pin-ring-audio', 'color-map-land'],
   ['color-pin-ring-playing', 'color-map-land'],
   ['color-pin-fallback-bg', 'color-map-land'],
+  // D-120: a disabled map button (▶ before the pins) still reads; its focus ring sits on the map around it
+  ['color-map-control-ink-disabled', 'color-map-control'],
+  ['color-focus', 'color-map-land'],
 ]
 
 describe.each(THEMES)('diia.css, %s theme', (theme) => {

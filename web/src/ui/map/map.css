@@ -614,14 +614,30 @@
   font: var(--n-font-weight-regular) var(--n-font-size-sm) / 1.4 var(--n-font-family-body);
 }
 
-/* Pills over the map: the surface with a hairline and a soft shadow, readable over land, water and the shading */
-.n-map-button:not(.n-button--primary) {
-  border-color: var(--n-color-card-edge);
-  box-shadow: var(--n-shadow-md);
+/* D-120: every button floating over the map (filters, sound, ▶/⏭, «До всієї України») is white with black ink in both
+   themes, so it stands out on the dark map as on the light one: its own tokens, a hairline and a lifting shadow */
+.n-map-button {
+  border-color: var(--n-color-map-control-edge);
+  background: var(--n-color-map-control);
+  color: var(--n-color-map-control-ink);
+  box-shadow: var(--n-shadow-map-control);
 }
 
-.n-map-button.n-button--primary {
-  box-shadow: var(--n-shadow-md);
+@media (hover: hover) {
+  .n-map-button:hover:not(:disabled) {
+    border-color: var(--n-color-map-control-edge);
+    background: var(--n-color-map-control-hover);
+  }
+}
+
+.n-map-button:active:not(:disabled) {
+  background: var(--n-color-map-control-pressed);
+}
+
+.n-map-button:disabled {
+  border-color: var(--n-color-map-control-edge);
+  background: var(--n-color-map-control);
+  color: var(--n-color-map-control-ink-disabled);
 }
 
 /* Controls over the map: the layer is click-through, the controls are not */
@@ -799,9 +815,9 @@
   width: 8px;
   height: 8px;
   border-radius: var(--n-radius-pill);
-  background: var(--n-color-accent);
-  /* a ring of the button's surface keeps it apart from the funnel */
-  box-shadow: 0 0 0 2px var(--n-color-surface);
+  background: var(--n-color-map-control-ink);
+  /* a ring of the button's white keeps it apart from the funnel */
+  box-shadow: 0 0 0 2px var(--n-color-map-control);
   pointer-events: none;
 }
 
