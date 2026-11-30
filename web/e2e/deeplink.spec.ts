@@ -36,9 +36,18 @@ test.describe('with reduced motion (the camera jumps instead of flying)', () => 
   })
 })
 
-test('?musician=<unknown> shows the not-found toast and keeps the overview', async ({ page }) => {
+test('?musician=<unknown> opens the window, which says not found; no toast, the overview stays', async ({ page }) => {
   await page.goto('/?musician=does-not-exist')
-  await expect(page.getByTestId('toast')).toHaveText(text('errors.notFound'))
-  await expect(page.getByTestId('musician-preview')).toHaveCount(0)
+  const preview = page.getByTestId('musician-preview')
+  await expect(preview.getByTestId('preview-error')).toHaveText(text('errors.notFound'), { timeout: 15_000 })
+  await expect(page.getByTestId('toast')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/musician=/)
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
+})
+
+test('?musician=<slug> of a musician without a pin opens its window where the map is', async ({ page }) => {
+  await page.goto('/?musician=kalush')
+  await expect(page.getByRole('dialog', { name: 'Kalush' })).toBeVisible({ timeout: 15_000 })
+  await expect(page).not.toHaveURL(/musician=/)
   await expect(mapEl(page)).toHaveAttribute('data-level', 'REGION')
 })

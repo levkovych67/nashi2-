@@ -8,12 +8,13 @@ type Musician = components['schemas']['MusicianDetails']
 
 /**
  * Kind and years, the name, genres and the short tagline; «Показати на карті» leads to the musician's pin. On the page
- * it is a link to the map (?musician=); in the map's profile window `onShowOnMap` handles it there.
+ * it is a link to the map (?musician=); in the map's profile window `onShowOnMap` handles it there, and null (no pin
+ * on the map) leaves it out.
  */
 export function MusicianHeader({ musician, headingId, onShowOnMap }: {
   musician: Musician
   headingId?: string
-  onShowOnMap?(): void
+  onShowOnMap?: (() => void) | null
 }) {
   const t = useCopy()
   const dates = lifeDatesLabel(musician.dates, t)
@@ -32,6 +33,7 @@ export function MusicianHeader({ musician, headingId, onShowOnMap }: {
         </p>
       )}
       {musician.origin &&
+        onShowOnMap !== null &&
         (onShowOnMap ? (
           <button type="button" className="n-button n-button--compact" onClick={onShowOnMap}>
             {t('musician.showOnMap')}

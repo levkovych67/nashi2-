@@ -18,8 +18,11 @@ export interface MusicianProfileProps {
   musician: components['schemas']['MusicianDetails']
   /** Id of the name heading, for a dialog labelled by it. */
   headingId?: string
-  /** Given in the map's profile window: «Показати на карті» calls it instead of leaving for the map with ?musician=. */
-  onShowOnMap?(): void
+  /**
+   * Given in the map's profile window: «Показати на карті» calls it instead of leaving for the map with ?musician=.
+   * null there means the musician has no pin, so the button is left out.
+   */
+  onShowOnMap?: (() => void) | null
 }
 
 /**

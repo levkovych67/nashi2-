@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { apiFetch } from './client'
 import type { components } from './types.gen'
 
@@ -42,6 +42,15 @@ export const useMusicians = (params: MusiciansParams) =>
 export const RECENT_MUSICIANS: MusiciansParams = { sort: 'RECENT', size: 10 }
 
 export const useRecentMusicians = () => useMusicians(RECENT_MUSICIANS)
+
+/** A musician already in a loaded list (e.g. «Останні»): the profile window shows it while the details load. */
+export function listedMusician(client: QueryClient, slug: string): S['MusicianListItem'] | undefined {
+  for (const [, page] of client.getQueriesData<S['MusicianPage']>({ queryKey: ['musicians', 'list'] })) {
+    const hit = page?.items.find((m) => m.slug === slug)
+    if (hit) return hit
+  }
+  return undefined
+}
 
 export const useMusician = (slug: string) =>
   useQuery({

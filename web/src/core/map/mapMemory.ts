@@ -8,6 +8,8 @@ export interface MapMemory {
   zoom: number
   /** Musician whose preview was open, or null. */
   previewId: string | null
+  /** A musician without a pin whose window was open (by its slug). */
+  previewSlug?: string
 }
 
 const STORAGE_KEY = 'nashi.mapMemory'
@@ -31,7 +33,8 @@ function valid(m: unknown): m is MapMemory {
     typeof v === 'object' && v !== null &&
     Array.isArray(v.center) && v.center.length === 2 && v.center.every(isNumber) &&
     isNumber(v.zoom) &&
-    (v.previewId === null || typeof v.previewId === 'string')
+    (v.previewId === null || typeof v.previewId === 'string') &&
+    (v.previewSlug === undefined || typeof v.previewSlug === 'string')
   )
 }
 
@@ -48,7 +51,10 @@ function readAll(store: Store): Array<[string, unknown]> {
 export function readMapMemory(entryKey: string, store: Store | null = session()): MapMemory | null {
   if (!store || entryKey === 'default') return null
   const found = readAll(store).find(([k]) => k === entryKey)?.[1]
-  return valid(found) ? { center: [found.center[0], found.center[1]], zoom: found.zoom, previewId: found.previewId } : null
+  if (!valid(found)) return null
+  const memory: MapMemory = { center: [found.center[0], found.center[1]], zoom: found.zoom, previewId: found.previewId }
+  if (found.previewSlug !== undefined) memory.previewSlug = found.previewSlug
+  return memory
 }
 
 export function saveMapMemory(entryKey: string, memory: MapMemory, store: Store | null = session()) {

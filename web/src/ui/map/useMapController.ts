@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useFilters, useMapPins, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
+import { listedMusician, useFilters, useMapPins, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
 import type { components } from '../../api/types.gen'
 import { useFragmentPlayer } from '../../core/audio/useFragmentPlayer'
 import { useDesign } from '../../core/design/config'
@@ -14,6 +15,7 @@ import { regionAt } from '../../core/map/geo'
 import { readMapMemory, saveMapMemory } from '../../core/map/mapMemory'
 import { useMapModel } from '../../core/map/useMapModel'
 import { useToast } from '../layout/Toast'
+import type { PreviewTarget } from '../musician/MusicianPreview'
 import { regionFillOpacity } from './fill'
 import type { MarkerHandlers } from './MapMarkers'
 import type { Viewport } from './MapView'
@@ -50,6 +52,12 @@ const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 }
 const WORLD: BBox = [-180, -85, 180, 85]
 const NO_MARKERS = { items: [] as MapItem[], capped: false }
 
+/** A musician opened by its slug: what a loaded list (e.g. «Останні») knows of it shows while the details load. */
+function slugTarget(client: ReturnType<typeof useQueryClient>, slug: string): PreviewTarget {
+  const listed = listedMusician(client, slug)
+  return listed ? { slug, name: listed.name, kind: listed.kind, thumbUrl: listed.thumbUrl } : { slug }
+}
+
 const sameViewport = (a: Viewport | null, b: Viewport) =>
   a !== null && a.zoom === b.zoom && a.bbox.every((v, i) => v === b.bbox[i]) && a.center.every((v, i) => v === b.center[i])
 
@@ -74,6 +82,7 @@ export function useMapController() {
   const filterDefs = filtersQuery.data
   const regionMaxZoom = usePublicConfig().data?.map.regionMaxZoom
 
+  const queryClient = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -86,6 +95,11 @@ export function useMapController() {
   const [stack, setStack] = useState<StackSheet | null>(null)
   // a restored preview opens without playing, like a mouse click
   const [mousePreview, setMousePreview] = useState<string | null>(restored?.previewId ?? null)
+  // A musician opened by its slug without a pin on the map (most of the newest have no place yet): the window opens
+  // where the map is.
+  const [slugPreview, setSlugPreview] = useState<PreviewTarget | null>(() =>
+    restored?.previewSlug ? slugTarget(queryClient, restored.previewSlug) : null,
+  )
   const [muted, setMuted] = useState(readMuted)
 
   const level = indexes && viewport ? indexes.level(viewport.zoom) : null
@@ -120,6 +134,7 @@ export function useMapController() {
   }, [choropleth, indexes, filters.region])
 
   const previewId = mousePreview ?? tapPreview
+  const previewPin = previewId ? pinById.get(previewId) : undefined
   const playingId = audio.status === 'playing' ? audio.musicianId : null
 
   const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, blocked: false, notify: toast.show, loadError, retry })
@@ -139,6 +154,7 @@ export function useMapController() {
     const closeSheets = () => {
       setStack(null)
       setMousePreview(null)
+      setSlugPreview(null)
       const { tapPreview: open, gesture: send } = now()
       if (open) send({ type: 'closePreview', musicianId: open })
     }
@@ -170,6 +186,7 @@ export function useMapController() {
       },
       onPin(pin, input) {
         setStack(null)
+        setSlugPreview(null)
         if (input === 'mouse') {
           // a mouse already plays the fragment on hover; its click only opens the preview
           setMousePreview(pin.id)
@@ -245,8 +262,10 @@ export function useMapController() {
     if (location.key === 'default') navigate(location, { replace: true, state: location.state })
   }, [location, navigate])
   useEffect(() => {
-    if (viewport) saveMapMemory(location.key, { center: viewport.center, zoom: viewport.zoom, previewId })
-  }, [viewport, previewId, location.key])
+    if (!viewport) return
+    const memory = { center: viewport.center, zoom: viewport.zoom, previewId }
+    saveMapMemory(location.key, slugPreview ? { ...memory, previewSlug: slugPreview.slug } : memory)
+  }, [viewport, previewId, slugPreview, location.key])
 
   // ?region= on load opens the region (D-10), once the map and the filter definitions are there. A restored camera
   // already shows where the user was within it.
@@ -258,7 +277,8 @@ export function useMapController() {
     if (selected.length > 0) handlers.openRegions(selected, false)
   }, [viewport, regions, filtersReady, regionMaxZoom, filters.region, handlers])
 
-  // ?musician=<slug>: fly to the pin and open its preview; an unknown slug or a musician without a pin gets a toast.
+  // ?musician=<slug>: fly to the pin and open its preview. A musician without a pin (or an unknown slug) opens the window
+  // by its slug where the camera is; the details tell which (a 404 says «не знайдено» inside the window).
   const wantedSlug = searchParams.get('musician')
   // Once per slug: with reduced motion the camera jump reports a new viewport inside this effect, before the router has
   // dropped ?musician= from the URL, and running again on that viewport would loop.
@@ -271,12 +291,16 @@ export function useMapController() {
     if (handledSlug.current === wantedSlug || !viewport || !pins) return
     handledSlug.current = wantedSlug
     const pin = pins.find((p) => p.slug === wantedSlug)
+    setStack(null)
     if (pin) {
       if (mapRef.current) moveCamera(mapRef.current, { ...placeCamera(pin.lon, pin.lat, prefersReducedMotion()), zoom: PIN_ZOOM })
-      setStack(null)
+      setSlugPreview(null)
       setMousePreview(pin.id)
     } else {
-      toast.show(t('errors.notFound'))
+      const { tapPreview: open, gesture: send } = latest.current
+      if (open) send({ type: 'closePreview', musicianId: open })
+      setMousePreview(null)
+      setSlugPreview(slugTarget(queryClient, wantedSlug))
     }
     setSearchParams(
       (sp) => {
@@ -285,7 +309,7 @@ export function useMapController() {
       },
       { replace: true },
     )
-  }, [wantedSlug, viewport, pins, toast.show, t, setSearchParams])
+  }, [wantedSlug, viewport, pins, queryClient, setSearchParams])
 
   return {
     mapRef,
@@ -312,7 +336,9 @@ export function useMapController() {
     selectedRegions: filters.region ?? [],
     regionOptions: filterDefs?.find((d) => d.key === 'region')?.options,
     showBack: indexes !== null && level !== null && (level !== indexes.level(0) || Boolean(filters.region?.length)),
-    previewPin: previewId ? pinById.get(previewId) : undefined,
+    previewPin,
+    /** The musician of the profile window: the previewed pin, or one opened by its slug without a pin. */
+    preview: previewPin ?? slugPreview ?? undefined,
     previewId,
     playingId,
     stack,

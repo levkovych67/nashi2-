@@ -20,7 +20,7 @@ import { useMapController } from '../ui/map/useMapController'
 
 export default function MapPage() {
   const map = useMapController()
-  const { handlers, previewPin, stack } = map
+  const { handlers, preview, previewPin, stack } = map
   const Filters = resolveVariant<Parameters<typeof FilterSheet>[0]>('filters.region', useDesign())
   const filterProps = {
     options: map.regionOptions ?? [],
@@ -66,8 +66,13 @@ export default function MapPage() {
             {map.showBack && <BackToUkraine onClick={handlers.backToUkraine} />}
           </MapControls>
           <Toast message={map.toast} />
-          {previewPin ? (
-            <MusicianPreview key={previewPin.id} pin={previewPin} onClose={handlers.closeSheets} onShowOnMap={handlers.showPin} />
+          {preview ? (
+            <MusicianPreview
+              key={preview.slug}
+              target={preview}
+              onClose={handlers.closeSheets}
+              onShowOnMap={previewPin ? () => handlers.showPin(previewPin) : undefined}
+            />
           ) : (
             stack && (
               <BottomSheet label={stack.title} title={stack.title} testId="pin-stack" onClose={handlers.closeSheets}>

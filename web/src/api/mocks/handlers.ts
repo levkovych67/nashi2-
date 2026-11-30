@@ -6,16 +6,21 @@ import mapRegions from '../../../../contracts/fixtures/map-regions.json'
 import mapPlaces from '../../../../contracts/fixtures/map-places.json'
 import filters from '../../../../contracts/fixtures/filters.json'
 import placesSearch from '../../../../contracts/fixtures/places-search.json'
+import { UNPLACED } from './unplaced'
 
 type Schemas = components['schemas']
 
-// index.json next to them is a list page (studio fixtures), not a musician
-const musicians = Object.values(
-  import.meta.glob<Schemas['MusicianDetails']>(
-    ['../../../../contracts/fixtures/musicians/*.json', '!../../../../contracts/fixtures/musicians/index.json'],
-    { eager: true, import: 'default' },
+// index.json next to them is a list page (studio fixtures), not a musician. The musicians without a pin come first:
+// they are the newest.
+const musicians = [
+  ...UNPLACED,
+  ...Object.values(
+    import.meta.glob<Schemas['MusicianDetails']>(
+      ['../../../../contracts/fixtures/musicians/*.json', '!../../../../contracts/fixtures/musicians/index.json'],
+      { eager: true, import: 'default' },
+    ),
   ),
-)
+]
 const fragments = import.meta.glob<Schemas['Fragment']>('../../../../contracts/fixtures/fragments/*.json', {
   import: 'default',
 })

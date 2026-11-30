@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../api/mocks/node'
+import { RECENT_MUSICIANS } from '../../api/queries'
 import type { components } from '../../api/types.gen'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import type { DesignConfig } from '../../core/design/types'
@@ -217,8 +218,9 @@ describe('useMapController', () => {
 
   describe('?musician= deep link', () => {
     const VIEWPORT = { bbox: [22, 44, 41, 53] as [number, number, number, number], zoom: 5.5, center: [31.5, 48.5] as [number, number] }
-    function setupAt(url: string) {
+    function setupAt(url: string, seed?: (client: QueryClient) => void) {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      seed?.(client)
       const wrapper = ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={[url]}>
@@ -267,11 +269,36 @@ describe('useMapController', () => {
       expect(result.current).toBe(first) // no new render: the hook still returns the same object
     })
 
-    it('unknown slug: toast errors.notFound, no camera move, no preview', async () => {
+    it('a musician without a pin: the window opens by its slug where the camera is, no toast', async () => {
+      const { result, flyTo } = setupAt('/?musician=kalush')
+      await waitFor(() => expect(result.current.preview).toEqual({ slug: 'kalush' }))
+      expect(result.current.previewPin).toBeUndefined()
+      expect(result.current.previewId).toBeNull()
+      expect(flyTo).not.toHaveBeenCalled()
+      expect(result.current.toast).toBeNull()
+      await waitFor(() => expect(search).toBe(''))
+      act(() => result.current.handlers.closeSheets())
+      expect(result.current.preview).toBeUndefined()
+    })
+
+    it('a musician without a pin from a loaded list (e.g. «Останні») brings its name, kind and photo along', async () => {
+      const { result } = setupAt('/?musician=kalush', (client) =>
+        client.setQueryData(['musicians', 'list', RECENT_MUSICIANS], {
+          items: [{ id: 'k1', slug: 'kalush', name: 'Kalush', kind: 'BAND', thumbUrl: 'https://img.example/k.jpg', placeName: null, region: null, likesCount: 0, hasAudio: false }],
+          page: 0, size: 10, totalItems: 1, totalPages: 1,
+        }),
+      )
+      await waitFor(() =>
+        expect(result.current.preview).toEqual({ slug: 'kalush', name: 'Kalush', kind: 'BAND', thumbUrl: 'https://img.example/k.jpg' }),
+      )
+    })
+
+    it('unknown slug: the window opens by the slug (it says not found inside), no toast, no camera move', async () => {
       const { result, flyTo } = setupAt('/?musician=does-not-exist')
-      await waitFor(() => expect(result.current.toast).toBe('Цю сторінку не знайдено.'))
+      await waitFor(() => expect(result.current.preview?.slug).toBe('does-not-exist'))
       expect(flyTo).not.toHaveBeenCalled()
       expect(result.current.previewPin).toBeUndefined()
+      expect(result.current.toast).toBeNull()
     })
 
     it('keeps other params when it drops ?musician=', async () => {
@@ -337,6 +364,20 @@ describe('useMapController', () => {
       expect(out.map!.initialCamera).toEqual({ center: HERE.center, zoom: HERE.zoom })
       await waitFor(() => expect(out.map!.previewPin?.slug).toBe('okean-elzy'))
       expect(player.gesture).not.toHaveBeenCalled() // the preview comes back without playing
+    })
+
+    it('restores the window of a musician without a pin', async () => {
+      const { out } = setupRoutes()
+      act(() => out.map!.handlers.onViewport(HERE))
+      act(() => out.navigate!('/?musician=kalush'))
+      await waitFor(() => expect(out.map!.preview?.slug).toBe('kalush'))
+      await waitFor(() => expect(search).toBe(''))
+      act(() => out.navigate!('/m/other'))
+      out.map = null
+      act(() => out.navigate!(-1))
+      await waitFor(() => expect(out.map).not.toBeNull())
+      await waitFor(() => expect(out.map!.preview).toEqual({ slug: 'kalush' }))
+      expect(out.map!.previewPin).toBeUndefined()
     })
 
     it('a remembered camera wins over ?region= (the user had moved on from it)', async () => {

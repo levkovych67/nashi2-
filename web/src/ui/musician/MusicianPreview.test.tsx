@@ -15,7 +15,8 @@ import { LikesRoot } from '../../core/likes/LikesRoot'
 import decisions from '../../design/decisions.json'
 import okean from '../../../../contracts/fixtures/musicians/okean-elzy.json'
 import noWorks from '../../../../contracts/fixtures/musicians/999.json'
-import { MusicianPreview } from './MusicianPreview'
+import { UNPLACED } from '../../api/mocks/unplaced'
+import { MusicianPreview, type PreviewTarget } from './MusicianPreview'
 
 type Musician = components['schemas']['MusicianDetails']
 type MapPin = components['schemas']['MapPin']
@@ -62,16 +63,16 @@ function serve(m: Musician) {
 }
 
 /** A pin (the trigger) that opens the window, as the map does; closing the window unmounts it. */
-function Harness({ pin, onClose, onShowOnMap }: { pin: MapPin; onClose(): void; onShowOnMap?(pin: MapPin): void }) {
+function Harness({ target, onClose, onShowOnMap }: { target: PreviewTarget; onClose(): void; onShowOnMap?(): void }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" data-testid="trigger" onClick={() => setOpen(true)}>
-        {pin.name}
+        {target.name ?? target.slug}
       </button>
       {open && (
         <MusicianPreview
-          pin={pin}
+          target={target}
           onShowOnMap={onShowOnMap}
           onClose={() => {
             onClose()
@@ -85,7 +86,8 @@ function Harness({ pin, onClose, onShowOnMap }: { pin: MapPin; onClose(): void; 
 
 let app: HTMLElement
 
-function open(pin: MapPin, { engine = fakeEngine().engine, onClose = vi.fn(), onShowOnMap = vi.fn() } = {}) {
+/** Opens the window for `target`; `noPin` opens it as the map does for a musician without a pin (no «Показати на карті»). */
+function open(target: PreviewTarget, { engine = fakeEngine().engine, onClose = vi.fn(), onShowOnMap = vi.fn(), noPin = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -95,7 +97,7 @@ function open(pin: MapPin, { engine = fakeEngine().engine, onClose = vi.fn(), on
           <AudioEngineContext.Provider value={engine}>
             <LikesRoot>
               <MemoryRouter>
-                <Harness pin={pin} onClose={onClose} onShowOnMap={onShowOnMap} />
+                <Harness target={target} onClose={onClose} onShowOnMap={noPin ? undefined : onShowOnMap} />
               </MemoryRouter>
             </LikesRoot>
           </AudioEngineContext.Provider>
@@ -213,7 +215,7 @@ describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
         <DesignContext.Provider value={loadDesignConfig(decisions as DecisionsFile)}>
           <CopyContext.Provider value={t}>
             <MemoryRouter>
-              <MusicianPreview pin={PIN} onClose={() => {}} />
+              <MusicianPreview target={PIN} onClose={() => {}} />
             </MemoryRouter>
           </CopyContext.Provider>
         </DesignContext.Provider>
@@ -270,8 +272,68 @@ describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
     expect(within(dialog).queryByRole('link', { name: t('musician.showOnMap') })).toBeNull()
     fireEvent.click(show)
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(onShowOnMap).toHaveBeenCalledWith(PIN)
+    expect(onShowOnMap).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens for a musician without a pin by its slug alone: the status names it until the name comes; no «Показати на карті»', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    server.use(
+      http.get(`${API_BASE}/musicians/${MUSICIAN.slug}`, async () => {
+        await gate
+        return HttpResponse.json(MUSICIAN)
+      }),
+    )
+    // the details even have an origin, but the map has no pin to show
+    const { dialog, onShowOnMap } = open({ slug: MUSICIAN.slug }, { noPin: true })
+    expect(screen.getByRole('dialog', { name: t('common.loading') })).toBe(dialog)
+    expect(within(dialog).getByTestId('preview-photo').textContent).toBe('')
+    expect(within(dialog).queryByRole('heading')).toBeNull()
+    release()
+    await within(dialog).findByTestId('musician-biography')
+    expect(screen.getByRole('dialog', { name: 'Океан Ельзи' })).toBe(dialog)
+    expect(within(dialog).queryByRole('button', { name: t('musician.showOnMap') })).toBeNull()
+    expect(within(dialog).queryByRole('link', { name: t('musician.showOnMap') })).toBeNull()
+    expect(onShowOnMap).not.toHaveBeenCalled()
+  })
+
+  it('a musician without a pin and without an origin shows its profile', async () => {
+    const [kalush] = UNPLACED
+    serve(kalush)
+    const { dialog } = open({ slug: kalush.slug, name: kalush.name, kind: kalush.kind }, { noPin: true })
+    expect(within(dialog).getByRole('heading', { name: 'Kalush' })).toBeTruthy()
+    await within(dialog).findByTestId('musician-name')
+    expect(screen.getByRole('dialog', { name: 'Kalush' })).toBe(dialog)
+    expect(within(dialog).queryByText(t('musician.showOnMap'))).toBeNull()
+  })
+
+  it('an unknown slug alone: the window says not found and is named by it', async () => {
+    const { dialog } = open({ slug: 'no-such-musician' }, { noPin: true })
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(t('errors.notFound'))
+    expect(screen.getByRole('dialog', { name: t('errors.notFound') })).toBe(dialog)
+  })
+
+  it('without a trigger or a pin, focus goes back to «Останні» in the top bar on close', () => {
+    serve(UNPLACED[0])
+    const recent = app.appendChild(document.createElement('button'))
+    recent.className = 'n-topbar__recent'
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <DesignContext.Provider value={loadDesignConfig(decisions as DecisionsFile)}>
+          <CopyContext.Provider value={t}>
+            <MemoryRouter>
+              <MusicianPreview target={{ slug: UNPLACED[0].slug }} onClose={() => {}} />
+            </MemoryRouter>
+          </CopyContext.Provider>
+        </DesignContext.Provider>
+      </QueryClientProvider>,
+      { container: app.appendChild(document.createElement('div')) },
+    )
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+    expect(() => cleanup()).not.toThrow()
+    expect(document.activeElement).toBe(recent)
   })
 
   it('plays the fragment from the window and shows its title and source', async () => {
