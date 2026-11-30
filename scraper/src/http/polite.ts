@@ -17,6 +17,8 @@ export class PoliteError extends Error {
 
 export interface PoliteOptions {
   accept?: string;
+  /** Extra request headers (e.g. an API key kept out of the URL, so it never reaches the cache files). */
+  headers?: Record<string, string>;
   maxBytes?: number;
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -107,7 +109,7 @@ async function run(url: string, opts: PoliteOptions, slot: HostSlot, interval: n
     let res: Response;
     try {
       res = await fetchImpl(url, {
-        headers: { "user-agent": USER_AGENT, accept: opts.accept ?? "*/*" },
+        headers: { ...opts.headers, "user-agent": USER_AGENT, accept: opts.accept ?? "*/*" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
         redirect: "follow",
       });

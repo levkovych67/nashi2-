@@ -2,7 +2,7 @@
 
 import { parseDisciplines, type Discipline } from "./disciplines.ts";
 
-export const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove"] as const;
+export const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove", "portraits"] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export interface CliOptions {

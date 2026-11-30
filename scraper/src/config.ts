@@ -14,6 +14,8 @@ export interface Config {
   dataDir: string;
   confirmUsd: number;
   discogsToken: string | null;
+  /** YouTube Data API key: only for the channel picture of the portrait mode (D-142); without it that step is skipped. */
+  youtubeApiKey: string | null;
 }
 
 const SCRAPER_DIR = resolve(import.meta.dirname, "..");
@@ -29,6 +31,7 @@ const schema = z.object({
   SCRAPER_DATA_DIR: z.string().default(resolve(SCRAPER_DIR, ".data")),
   SCRAPER_CONFIRM_USD: z.coerce.number({ error: "має бути числом" }).nonnegative({ error: "має бути невід'ємним числом" }).default(5),
   DISCOGS_TOKEN: z.string().nullable().default(null),
+  YOUTUBE_API_KEY: z.string().nullable().default(null),
 });
 
 /** Real environment variables win over scraper/.env: process.loadEnvFile never overwrites keys that are already set. */
@@ -42,7 +45,7 @@ function pick(env: NodeJS.ProcessEnv): Record<string, string | null | undefined>
     const value = env[key];
     out[key] = value === undefined || value.trim() === "" ? undefined : value.trim();
   }
-  for (const key of ["NASHI_ADMIN_API_TOKEN", "ANTHROPIC_API_KEY", "DISCOGS_TOKEN"]) {
+  for (const key of ["NASHI_ADMIN_API_TOKEN", "ANTHROPIC_API_KEY", "DISCOGS_TOKEN", "YOUTUBE_API_KEY"]) {
     if (out[key] === undefined) out[key] = null;
   }
   return out;
@@ -65,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: resolve(v.SCRAPER_DATA_DIR),
     confirmUsd: v.SCRAPER_CONFIRM_USD,
     discogsToken: v.DISCOGS_TOKEN,
+    youtubeApiKey: v.YOUTUBE_API_KEY,
   };
 }
 

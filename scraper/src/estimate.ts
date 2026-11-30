@@ -13,6 +13,8 @@ import { countByDiscipline, defaultBudget, disciplinesOf, DISCIPLINE_LABELS, inD
 import { readTargets } from "./export/export.ts";
 import { readState } from "./store/state.ts";
 import { readHiddenTargets } from "./sync.ts";
+import { readOverlay } from "./portraits/overlay.ts";
+import { PICK_TOKENS } from "./portraits/pick.ts";
 
 /**
  * `report --estimate` (D-149): what a selection would cost before anything paid runs. Artists with a bundle are
@@ -162,6 +164,64 @@ export async function estimateSelection(cfg: Pick<Config, "dataDir" | "model">, 
     budget,
     fitInCap,
   };
+}
+
+export interface PortraitEstimate {
+  selected: number;
+  hidden: number;
+  notFound: string[];
+  /** Already looked up (an overlay exists): with a portrait, needing a pick (undecided Commons files only). */
+  looked: number;
+  withPortrait: number;
+  needPick: number;
+  /** Not looked up yet: each might need a pick (an upper bound). */
+  notLooked: number;
+  /** Claude cost with `--claude-pick`: for the known picks, and at most for all the rest too. Without it: $0. */
+  pickUsd: number;
+  pickUsdMax: number;
+  budget: BudgetStatus;
+}
+
+/** `report --estimate --portraits`: the portrait mode costs nothing in Claude unless `--claude-pick` is given. */
+export async function estimatePortraits(cfg: Pick<Config, "dataDir" | "model">, opts: { disciplines?: Discipline[] | null; ids?: string[] | null; claudePick?: boolean; maxUsd?: number | null; budget?: string | null }): Promise<PortraitEstimate> {
+  const { targets, notFound } = await selectTargets(cfg.dataDir, { disciplines: opts.disciplines, ids: opts.ids, hidden: true });
+  let looked = 0;
+  let withPortrait = 0;
+  let needPick = 0;
+  for (const t of targets) {
+    const o = await readOverlay(cfg.dataDir, t.id);
+    if (!o) continue;
+    looked++;
+    if (o.portrait) withPortrait++;
+    else if (o.undecided.length > 0 && !o.claude) needPick++;
+  }
+  const one = tokensUsd(PICK_TOKENS, cfg.model, "direct");
+  const notLooked = targets.length - looked;
+  return {
+    selected: targets.length,
+    hidden: targets.filter((t) => t.status === "HIDDEN").length,
+    notFound,
+    looked,
+    withPortrait,
+    needPick,
+    notLooked,
+    pickUsd: opts.claudePick ? needPick * one : 0,
+    pickUsdMax: opts.claudePick ? (needPick + notLooked) * one : 0,
+    budget: await budgetStatus(cfg.dataDir, opts.budget ?? defaultBudget(opts.disciplines ?? ["MUSIC"]), opts.maxUsd),
+  };
+}
+
+export function renderPortraitEstimate(e: PortraitEstimate, claudePick: boolean): string[] {
+  return [
+    `Оцінка режиму portraits (D-143). Нічого не надсилається.`,
+    `Митців у виборі: ${e.selected} (прихованих: ${e.hidden})${e.notFound.length ? `; не знайдено: ${e.notFound.length} (виконайте sync)` : ""}`,
+    `  уже переглянуто: ${e.looked} (з портретом: ${e.withPortrait}; лише непевні файли Commons, для --claude-pick: ${e.needPick}); ще не переглянуто: ${e.notLooked}`,
+    `Пошук портретів і робіт: Вікідані, Commons, Вікіпедія, сайт, Deezer, Spotify, YouTube — безкоштовно, Claude не потрібен.`,
+    claudePick
+      ? `--claude-pick: ≈ ${usd(e.pickUsd)} за відомі випадки, не більше ≈ ${usd(e.pickUsdMax)}, якщо кожен ще не переглянутий потребуватиме вибору (≈ $${(e.pickUsdMax / Math.max(1, e.needPick + e.notLooked)).toFixed(3)} за запит).`
+      : `Claude: $0.00 (без --claude-pick).`,
+    `${describeBudget(e.budget)}.`,
+  ];
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;

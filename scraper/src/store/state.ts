@@ -40,6 +40,8 @@ export interface ArtistState {
     status: string;
     /** With `removed`: `remove` (the command) or `server` (removed outside the scraper, e.g. `DELETE` from infra/DEPLOY.md §5a). */
     reason?: "remove" | "server";
+    /** What was sent: the profile (with any portrait overlay merged in) or, from the portrait mode, the overlay alone. Absent: `full`. */
+    kind?: "full" | "portrait";
     errors: string[];
     /** The server's per-field complaints of a 400. */
     fieldErrors?: { field: string; message: string }[];

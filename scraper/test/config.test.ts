@@ -36,6 +36,7 @@ describe("loadConfig", () => {
       dataDir: "/tmp/data",
       confirmUsd: 12.5,
       discogsToken: "d",
+      youtubeApiKey: null,
     });
   });
 

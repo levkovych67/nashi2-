@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readOut } from "../assemble/assemble.ts";
+import { exportInput } from "../portraits/overlay.ts";
 import { validateEnrichmentInput } from "../assemble/schema.ts";
 import { AdminApiError, type NashiAdminClient } from "../backend/client.ts";
 import type { EnrichmentInput, EnrichmentTarget } from "../backend/types.ts";
@@ -142,7 +142,8 @@ export async function exportProfiles(cfg: { dataDir: string }, client: AdminClie
         s.flagged++;
         continue;
       }
-      const input = await readOut(dataDir, id);
+      // the profile with the portrait overlay (D-143) merged in: a later export never drops what the portrait mode added
+      const input = (await exportInput(dataDir, id, state, { includeFlagged: true }))?.input;
       if (!input) continue;
       if (state?.export?.status === "failed" && state.export.rejectedHash === input.contentHash && !named) {
         s.rejected++;

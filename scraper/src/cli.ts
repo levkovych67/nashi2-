@@ -15,7 +15,8 @@ import { exportProfiles, removeProfiles, type AdminClient, type ExportSummary } 
 import { writeReport } from "./report.ts";
 import { runPipeline } from "./run.ts";
 import { defaultBudget } from "./disciplines.ts";
-import { estimateSelection, renderEstimate } from "./estimate.ts";
+import { estimatePortraits, estimateSelection, renderEstimate, renderPortraitEstimate } from "./estimate.ts";
+import { runPortraits, type PortraitSummary } from "./portraits/run.ts";
 
 /** `--ids` and `--ids-file` together: the CLI reads the file once and the stages see one list. */
 async function resolveIds(options: CliOptions): Promise<CliOptions> {
@@ -192,6 +193,11 @@ async function runCommand(options: CliOptions): Promise<void> {
 
 async function reportCommand(options: CliOptions): Promise<void> {
   const config = getConfig();
+  if (options.estimate && options.portraits) {
+    const e = await estimatePortraits(config, { disciplines: options.disciplines, ids: options.ids, claudePick: options.claudePick, maxUsd: options.maxUsd, budget: options.budget });
+    for (const line of renderPortraitEstimate(e, options.claudePick)) info(line);
+    return;
+  }
   if (options.estimate) {
     const e = await estimateSelection(config, { disciplines: options.disciplines, ids: options.ids, mode: options.mode, all: options.all, maxUsd: options.maxUsd, budget: options.budget });
     for (const line of renderEstimate(e, selectionLabel(options))) info(line);
@@ -205,6 +211,37 @@ async function reportCommand(options: CliOptions): Promise<void> {
   if (budgets.length > 0) info(`Журнал витрат за бюджетами: ${budgets.map(([b, v]) => `${b} $${v.toFixed(2)}`).join(", ")}`);
   info(`Потребують перевірки: ${data.needsReview.length}`);
   info(`Звіт: ${path}`);
+}
+
+async function portraitsCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  // a dry run sends nothing, so it needs no token
+  const admin: AdminClient | undefined = options.export ? (options.dryRun ? { putEnrichment: () => Promise.reject(new Error("dry-run")), deleteEnrichment: async () => {}, listTargets: async () => [] } : adminClient()) : undefined;
+  await withLock(config.dataDir, "portraits", async () => {
+    let s: PortraitSummary;
+    try {
+      s = await runPortraits(config, { admin, claude: () => createClaudeClient(config) }, {
+        ids: options.ids ?? [], disciplines: options.disciplines, limit: options.limit, force: options.force, dryRun: options.dryRun, claudePick: options.claudePick, yes: options.yes,
+        maxUsd: options.maxUsd, budget: options.budget, export: options.export, includeFlagged: options.includeFlagged, log: info,
+      });
+    } catch (e) {
+      throw new Error(describeClaudeError(e));
+    }
+    info("— Підсумок —");
+    info(`Митців: ${s.selected}; переглянуто зараз: ${s.looked}, з попереднього запуску: ${s.reused}`);
+    info(`Портрет знайдено: ${s.withPortrait} (${Object.entries(s.bySource).map(([k, v]) => `${k} ${v}`).join(", ") || "—"}); з роботами: ${s.withWorks}; нічого: ${s.nothing}`);
+    if (options.claudePick) info(`Claude (--claude-pick): запитів ${s.picks}, обрано ${s.picked}, ≈ $${s.pickUsd.toFixed(2)}${s.pickWaiting ? `; чекають на вибір: ${s.pickWaiting}` : ""}`);
+    else if (s.withPortrait < s.selected) info("Без --claude-pick Claude не викликався ($0).");
+    if (s.export) {
+      const x = s.export;
+      info(options.dryRun ? `Пробний запуск: було б надіслано ${x.wouldExport}.` : `Надіслано на сайт: ${x.exported}; без змін: ${x.unchanged}; помилок: ${x.failed}`);
+      if (x.unknownOnServer) info(`Не надіслано, бо на сайті профіль, невідомий цій теці даних: ${x.unknownOnServer}`);
+      info(`Прихованих митців з портретом або роботами на сайті: ${x.unhide.length} — список: ${config.dataDir}/out/portraits-unhide.txt`);
+      if (x.unauthorized) process.exitCode = 1;
+    } else info("На сайт нічого не надіслано (додайте --export).");
+    if (s.capReached) process.exitCode = 3;
+    info(`Звіт: ${config.dataDir}/out/portraits.md`);
+  });
 }
 
 async function removeCommand(options: CliOptions): Promise<void> {
@@ -237,6 +274,7 @@ async function main(): Promise<void> {
   if ((command as Command) === "run") return runCommand(options);
   if ((command as Command) === "report") return reportCommand(options);
   if ((command as Command) === "remove") return removeCommand(options);
+  if ((command as Command) === "portraits") return portraitsCommand(options);
 }
 
 main().catch((e: unknown) => {
