@@ -55,6 +55,28 @@ test('⏭ changes the musician; the region filter narrows the pool', async ({ pa
   expect(lviv).toContain(second)
 })
 
+test('🔀 in the player takes another musician and song; the one prepared ahead plays without a new profile request (D-119)', async ({ page }) => {
+  const profiles: string[] = []
+  page.on('request', (r) => {
+    const m = /\/api\/v2\/musicians\/([^/?]+)$/.exec(new URL(r.url()).pathname)
+    if (m) profiles.push(decodeURIComponent(m[1]))
+  })
+  await page.goto('/')
+  // the map prepares one musician of the random music ahead, a moment after the pins arrive
+  await expect.poll(() => profiles.length, { timeout: 5_000 }).toBeGreaterThan(0)
+  const prepared = profiles[0]
+  await play(page).click()
+  const first = await playing(page)
+  expect(pool.find((p) => p.slug === prepared)?.name).toBe(first) // the first press plays the prepared one
+  expect(profiles.filter((slug) => slug === prepared)).toHaveLength(1) // from the cache, not asked again
+  const shuffle = page.getByTestId('radio-shuffle')
+  await expect(shuffle).toHaveAccessibleName(text('radio.shuffle'))
+  await shuffle.click()
+  await expect(page.getByTestId('radio-name')).not.toHaveText(first)
+  expect(poolNames).toContain(await playing(page))
+  await expect(player(page).locator('iframe')).toHaveAttribute('src', /autoplay=true$/)
+})
+
 test('📍 brings the map to the musician’s pin, which shows as playing; the profile does not open (D-100)', async ({ page }) => {
   // the only musician with a track in Kharkiv oblast
   await page.goto('/?region=KHARKIV')

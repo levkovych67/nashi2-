@@ -4,7 +4,7 @@ import { useCopy } from '../../core/i18n/copy'
 import { musicEmbedHeight, musicEmbedSrc } from '../../core/musician/embeds'
 import type { RadioState } from '../../core/radio/useRadio'
 import { CloseIcon } from '../icons'
-import { MapPinIcon } from './mapIcons'
+import { MapPinIcon, ShuffleIcon } from './mapIcons'
 import { initials } from './variants/AvatarRing'
 
 type MapPin = components['schemas']['MapPin']
@@ -23,14 +23,17 @@ export function radioEmbedSrc(track: components['schemas']['MusicEmbed']): strin
 
 /**
  * The random music's player (D-99): a document card over the top of the map (the map keeps its size, so WebGL does not
- * redraw), with the musician's avatar, name and place, 📍 to show the pin and × to close; under it the official Deezer
+ * redraw), with the musician's avatar, name and place, 🔀 for another random musician and song (D-119), 📍 to show the
+ * pin and × to close; under it the official Deezer
  * widget, shown as Deezer requires. Closing removes the iframe, which stops the sound. iOS Safari may not start a
  * cross-origin widget on its own: then ▶ inside the widget plays it. The card's height moves the map controls under it.
  */
-export function RadioPlayer({ radio, placeName, onShowOnMap, onClose }: {
+export function RadioPlayer({ radio, placeName, onShowOnMap, onShuffle, onClose }: {
   radio: Open
   placeName: string
   onShowOnMap(pin: MapPin): void
+  /** Another random musician and a random song of theirs (the same as ⏭ on the map) */
+  onShuffle(): void
   onClose(): void
 }) {
   const t = useCopy()
@@ -65,6 +68,16 @@ export function RadioPlayer({ radio, placeName, onShowOnMap, onClose }: {
           <b data-testid="radio-name">{pin.name}</b>
           {placeName && <span>{placeName}</span>}
         </p>
+        <button
+          type="button"
+          className="n-button n-button--icon n-button--ghost n-radio__action"
+          data-testid="radio-shuffle"
+          aria-label={t('radio.shuffle')}
+          title={t('radio.shuffle')}
+          onClick={onShuffle}
+        >
+          <ShuffleIcon />
+        </button>
         <button
           type="button"
           className="n-button n-button--icon n-button--ghost n-radio__action"

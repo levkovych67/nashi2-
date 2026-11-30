@@ -72,6 +72,7 @@ export default function MapPage() {
               radio={map.radio}
               placeName={map.placeName.get(map.radio.pin.placeId) ?? ''}
               onShowOnMap={handlers.showOnMap}
+              onShuffle={handlers.playRadio}
               onClose={handlers.closeRadio}
             />
           )}

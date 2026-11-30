@@ -56,6 +56,50 @@ describe('useRadio (D-97, D-98)', () => {
     expect(new Set(played).size).toBe(5)
   })
 
+  it('prepare picks the next musician ahead and warms its profile: next then plays it without a new request', async () => {
+    const asked: string[] = []
+    server.events.on('request:start', ({ request }) => {
+      const m = /\/musicians\/([^/?]+)$/.exec(new URL(request.url).pathname)
+      if (m) asked.push(decodeURIComponent(m[1]))
+    })
+    const { result } = setup(() => 0)
+    act(() => result.current.prepare(pool))
+    await waitFor(() => expect(asked).toHaveLength(1))
+    const ready = asked[0]
+    act(() => result.current.next(pool))
+    await waitFor(() => expect(result.current.state.status).toBe('playing'))
+    expect((result.current.state as { pin: MapPin }).pin.slug).toBe(ready)
+    expect(asked.filter((slug) => slug === ready)).toHaveLength(1) // the cached profile, no second request
+    server.events.removeAllListeners()
+  })
+
+  it('once a track plays, the one after it is prepared (a shuffle starts without waiting)', async () => {
+    const asked: string[] = []
+    server.events.on('request:start', ({ request }) => {
+      const m = /\/musicians\/([^/?]+)$/.exec(new URL(request.url).pathname)
+      if (m) asked.push(decodeURIComponent(m[1]))
+    })
+    const { result } = setup()
+    act(() => result.current.next(pool))
+    await waitFor(() => expect(result.current.state.status).toBe('playing'))
+    const playing = (result.current.state as { pin: MapPin }).pin.slug
+    await waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(2))
+    const ahead = asked.at(-1)!
+    expect(ahead).not.toBe(playing)
+    act(() => result.current.next(pool))
+    await waitFor(() => expect((result.current.state as { pin?: MapPin }).pin?.slug).toBe(ahead))
+    server.events.removeAllListeners()
+  })
+
+  it('a prepared musician no longer among the pins (the filters changed) is not played', async () => {
+    const { result } = setup(() => 0)
+    act(() => result.current.prepare(pool))
+    const others = pool.slice(1)
+    act(() => result.current.next(others))
+    await waitFor(() => expect(result.current.state.status).toBe('playing'))
+    expect(others.map((p) => p.id)).toContain((result.current.state as { pin: MapPin }).pin.id)
+  })
+
   it('an empty pool says so and stays closed', () => {
     const { result, onEmpty } = setup()
     act(() => result.current.next(pins.filter((p) => !p.hasTrack).slice(0, 50)))

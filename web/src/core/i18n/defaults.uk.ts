@@ -219,6 +219,7 @@ export const DEFAULT_COPY = {
   "filters.activeAria": "Фільтри, застосовано: {count}",
   "radio.play": "Грати випадкову музику",
   "radio.next": "Наступний випадковий",
+  "radio.shuffle": "Інший виконавець, інша пісня",
   "radio.title": "Випадкова музика",
   "radio.close": "Закрити плеєр",
   "radio.empty": "Немає музики для цих фільтрів",

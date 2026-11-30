@@ -32,8 +32,18 @@ describe('RadioButton (D-97)', () => {
 })
 
 describe('RadioPlayer (D-99, D-100)', () => {
+  it('🔀 in the player takes another random musician and song (D-119)', () => {
+    const onShuffle = vi.fn()
+    render(<RadioPlayer radio={{ status: 'playing', pin, track }} placeName="Київ" onShowOnMap={() => {}} onShuffle={onShuffle} onClose={() => {}} />)
+    const shuffle = screen.getByRole('button', { name: 'Інший виконавець, інша пісня' })
+    expect(shuffle.getAttribute('title')).toBe('Інший виконавець, інша пісня')
+    expect(shuffle.getAttribute('data-testid')).toBe('radio-shuffle')
+    fireEvent.click(shuffle)
+    expect(onShuffle).toHaveBeenCalledTimes(1)
+  })
+
   it('names the musician and the place, and plays the official Deezer widget at once', () => {
-    render(<RadioPlayer radio={{ status: 'playing', pin, track }} placeName="Київ" onShowOnMap={() => {}} onClose={() => {}} />)
+    render(<RadioPlayer radio={{ status: 'playing', pin, track }} placeName="Київ" onShowOnMap={() => {}} onShuffle={() => {}} onClose={() => {}} />)
     const player = screen.getByRole('region', { name: 'Випадкова музика' })
     expect(screen.getByTestId('radio-name').textContent).toBe('ДахаБраха')
     expect(player.textContent).toContain('Київ')
@@ -45,7 +55,7 @@ describe('RadioPlayer (D-99, D-100)', () => {
   })
 
   it('while the track loads: the name at once, the widget space held', () => {
-    render(<RadioPlayer radio={{ status: 'loading', pin }} placeName="Київ" onShowOnMap={() => {}} onClose={() => {}} />)
+    render(<RadioPlayer radio={{ status: 'loading', pin }} placeName="Київ" onShowOnMap={() => {}} onShuffle={() => {}} onClose={() => {}} />)
     expect(screen.getByTestId('radio-name').textContent).toBe('ДахаБраха')
     expect(screen.getByRole('status').textContent).toBe('Завантаження…')
     expect(document.querySelector('iframe')).toBeNull()
@@ -54,7 +64,7 @@ describe('RadioPlayer (D-99, D-100)', () => {
   it('📍 shows the pin on the map, × closes', () => {
     const onShowOnMap = vi.fn()
     const onClose = vi.fn()
-    render(<RadioPlayer radio={{ status: 'playing', pin, track }} placeName="" onShowOnMap={onShowOnMap} onClose={onClose} />)
+    render(<RadioPlayer radio={{ status: 'playing', pin, track }} placeName="" onShowOnMap={onShowOnMap} onShuffle={() => {}} onClose={onClose} />)
     fireEvent.click(screen.getByRole('button', { name: 'Показати на карті' }))
     expect(onShowOnMap).toHaveBeenCalledWith(pin)
     fireEvent.click(screen.getByRole('button', { name: 'Закрити плеєр' }))
@@ -64,7 +74,7 @@ describe('RadioPlayer (D-99, D-100)', () => {
   it('sets the player height on the map stage for the controls under it, and clears it when it closes (D-103)', () => {
     const stage = document.createElement('div')
     document.body.appendChild(stage)
-    const { unmount } = render(<RadioPlayer radio={{ status: 'loading', pin }} placeName="" onShowOnMap={() => {}} onClose={() => {}} />, {
+    const { unmount } = render(<RadioPlayer radio={{ status: 'loading', pin }} placeName="" onShowOnMap={() => {}} onShuffle={() => {}} onClose={() => {}} />, {
       container: stage,
     })
     expect(stage.style.getPropertyValue(PLAYER_HEIGHT_VAR)).toMatch(/^\d+px$/)

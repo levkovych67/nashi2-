@@ -87,6 +87,9 @@ const sameViewport = (a: Viewport | null, b: Viewport) =>
  * camera moves, pins and sheets. The handlers never change identity, so memoized markers do not re-render; they
  * read the latest state from a ref.
  */
+/** How long after the pins arrive the random music prepares its first musician (D-119): the map's own requests first. */
+const RADIO_PREPARE_DELAY_MS = 1500
+
 export function useMapController() {
   const t = useCopy()
   const mode = useDesign().variant('map.aggregation') as AggregationMode
@@ -161,6 +164,15 @@ export function useMapController() {
   const placeName = useMemo(() => new Map(places?.map((p) => [p.placeId, p.name])), [places])
   const pinById = useMemo(() => new Map(pins?.map((p) => [p.id, p])), [pins])
   const visiblePins = useMemo(() => (pins ? applyFilters(pins, filters) : []), [pins, filters])
+  // One press, at once (D-119): once the pins are there, a moment after the map has what it needs, one musician of the
+  // random music is prepared ahead (its profile in the cache); filters that change the pool prepare again.
+  const { prepare: prepareRadio } = radio
+  const radioClosed = radio.state.status === 'closed'
+  useEffect(() => {
+    if (!radioClosed || visiblePins.length === 0) return
+    const timer = setTimeout(() => prepareRadio(visiblePins), RADIO_PREPARE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [prepareRadio, visiblePins, radioClosed])
   const placeIndex = useMemo(() => createPointIndex(places ?? []), [places])
   const pinIndex = useMemo(() => createPointIndex(visiblePins), [visiblePins])
   // clusters are built at the integer zoom, so their names are too
