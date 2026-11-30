@@ -37,6 +37,8 @@ async function sync(): Promise<void> {
   info(`Митців усього: ${s.total}`);
   info(`Без збагачення: ${s.withoutEnrichment}`);
   info(`Зі збагаченням старшим за 90 днів: ${s.stale}`);
+  info(`За основною дисципліною: ${Object.entries(s.byDiscipline).filter(([, n]) => n > 0).map(([d, n]) => `${d} ${n}`).join(", ") || "немає"}`);
+  info(`Прихованих (лише для режиму portraits): ${s.hidden}`);
   info(`Збережено: ${targetsPath(config.dataDir)}`);
 }
 

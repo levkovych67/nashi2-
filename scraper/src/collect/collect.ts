@@ -6,6 +6,7 @@ import { classifyError, type ClaudeClient } from "../claude/client.ts";
 import { usageCost } from "../claude/cost.ts";
 import { estimateResearch, needsResearch, readResearch, RESEARCH_MAX_AGE_DAYS, runResearch, writeResearch, type ResearchConfig, type ResearchOutcome } from "../claude/research.ts";
 import type { Config } from "../config.ts";
+import { disciplinesOf, profileOf } from "../disciplines.ts";
 import { deezerData } from "../sources/deezer.ts";
 import { commonsPhotos } from "../sources/commons.ts";
 import { errorMessage, type SourceOptions } from "../sources/fetch.ts";
@@ -46,12 +47,14 @@ function canonical(value: unknown): unknown {
  * SHA-256 of the bundle's canonical JSON without what changes while the sources stay the same: `collectedAt`, the
  * server stamp `artist.enrichment` (new after every export), `artist.status` and the wording of `errors[].message`.
  * A re-collect with the same sources gives the same hash, so no paid synthesis runs again. `runAssemble` checks
- * drafts with this same function.
+ * drafts with this same function. `artist.disciplines` of a musician (`["MUSIC"]`, or none from today's backend) is left
+ * out too: the contract change of D-136 alone must not make the 4483 musicians' profiles be paid for again.
  */
 export function bundleHash(bundle: ArtistBundle): string {
   const { collectedAt: _c, artist, errors, ...rest } = bundle;
-  const { enrichment: _e, status: _s, ...identity } = artist;
-  const stable = { ...rest, artist: identity, errors: (errors ?? []).map((e) => ({ source: e.source })) };
+  const { enrichment: _e, status: _s, disciplines: _d, ...identity } = artist;
+  const ds = disciplinesOf(artist);
+  const stable = { ...rest, artist: profileOf(ds) === "music" ? identity : { ...identity, disciplines: ds }, errors: (errors ?? []).map((e) => ({ source: e.source })) };
   return createHash("sha256").update(JSON.stringify(canonical(stable))).digest("hex");
 }
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError, DELETE_TIMEOUT_MS, LIST_TIMEOUT_MS, MAX_BODY_BYTES, NashiAdminClient, dispatcherFor, PUT_TIMEOUT_MS } from "../src/backend/client.ts";
 import type { EnrichmentInput, EnrichmentTarget } from "../src/backend/types.ts";
-import { runSync } from "../src/sync.ts";
+import { readHiddenTargets, runSync } from "../src/sync.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -171,9 +171,26 @@ describe("runSync", () => {
     const fetchImpl = (async () => json({ items, page: 0, size: 500, total: 4 })) as typeof fetch;
     const dir = await mkdtemp(join(tmpdir(), "sync-"));
     const summary = await runSync(new NashiAdminClient("https://api.test", "t", fetchImpl, noSleep), dir, now);
-    expect(summary).toEqual({ total: 3, withoutEnrichment: 1, stale: 1 });
+    expect(summary).toMatchObject({ total: 3, withoutEnrichment: 1, stale: 1, hidden: 1 });
     const saved = JSON.parse(await readFile(join(dir, "targets.json"), "utf8")) as EnrichmentTarget[];
     expect(saved.map((t) => t.id)).toEqual(["a", "b", "c"]);
+    // the hidden ones are kept apart for the portrait mode (D-143)
+    expect(((await readHiddenTargets(dir)) as EnrichmentTarget[]).map((t) => t.id)).toEqual(["d"]);
+  });
+
+  it("keeps the disciplines the server sends and counts by the primary one; none means MUSIC", async () => {
+    const items = [target("a"), target("b", { disciplines: ["PAINTING", "LITERATURE"] } as Partial<EnrichmentTarget>), target("c", { disciplines: ["LITERATURE"] } as Partial<EnrichmentTarget>)];
+    const fetchImpl = (async () => json({ items, page: 0, size: 500, total: 3 })) as typeof fetch;
+    const dir = await mkdtemp(join(tmpdir(), "sync-"));
+    const summary = await runSync(new NashiAdminClient("https://api.test", "t", fetchImpl, noSleep), dir);
+    expect(summary.byDiscipline).toMatchObject({ MUSIC: 1, PAINTING: 1, LITERATURE: 1, ACTING: 0 });
+    const saved = JSON.parse(await readFile(join(dir, "targets.json"), "utf8")) as EnrichmentTarget[];
+    expect(saved[1]!.disciplines).toEqual(["PAINTING", "LITERATURE"]);
+    expect(saved[0]!.disciplines).toBeUndefined();
+  });
+
+  it("an older data dir without targets-hidden.json has no hidden artists", async () => {
+    expect(await readHiddenTargets(await mkdtemp(join(tmpdir(), "sync-")))).toEqual([]);
   });
 });
 

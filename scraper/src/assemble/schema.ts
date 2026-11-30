@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORK_TYPES } from "../backend/types.ts";
 import { isValidEmbed } from "../sources/embedIds.ts";
 
 /** The wire limits of `EnrichmentInput` (contracts/openapi.yaml, D-75). */
@@ -13,7 +14,6 @@ export const MAX_AI_MODEL_CHARS = 100;
 const LINK_PLATFORMS = ["SPOTIFY", "APPLE_MUSIC", "DEEZER", "YOUTUBE_MUSIC", "SOUNDCLOUD", "BANDCAMP", "YOUTUBE", "WIKIPEDIA", "WEBSITE", "INSTAGRAM", "FACEBOOK", "TIKTOK", "TELEGRAM", "X", "OTHER"] as const;
 const MUSIC_PROVIDERS = ["SPOTIFY", "APPLE_MUSIC", "DEEZER", "SOUNDCLOUD", "BANDCAMP"] as const;
 const MUSIC_KINDS = ["ARTIST", "ALBUM", "TRACK", "PLAYLIST"] as const;
-const WORK_TYPES = ["ALBUM", "SINGLE", "SONG", "COMPOSITION", "OTHER"] as const;
 const PRODUCT_KINDS = ["RELEASE", "BOOK", "MERCH", "TICKETS", "OTHER"] as const;
 
 /** What `java.net.URI` refuses anywhere: control and space characters, `"<>\^`{|}`, and a `%` without two hex digits after it. */
