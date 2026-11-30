@@ -215,7 +215,7 @@ describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
         <DesignContext.Provider value={loadDesignConfig(decisions as DecisionsFile)}>
           <CopyContext.Provider value={t}>
             <MemoryRouter>
-              <MusicianPreview target={PIN} onClose={() => {}} />
+              <MusicianPreview target={PIN} onClose={() => {}} onShowOnMap={() => {}} />
             </MemoryRouter>
           </CopyContext.Provider>
         </DesignContext.Provider>

@@ -27,7 +27,10 @@ export interface PreviewTarget {
 export interface PreviewSkinProps {
   target: PreviewTarget
   onClose(): void
-  /** «Показати на карті» in the window: the map closes it and brings the pin into view. Absent without a pin. */
+  /**
+   * «Показати на карті» in the window: the map closes it and brings the pin into view. Given exactly when the map has a
+   * pin for the musician; without it the button is left out and focus falls back to «Останні», not to a pin.
+   */
   onShowOnMap?(): void
 }
 
@@ -102,7 +105,10 @@ export function ProfileDialog({ target, onClose, onShowOnMap }: PreviewSkinProps
     return () => {
       app?.removeAttribute('inert')
       document.body.style.overflow = overflow
-      const back = [trigger, pinButton(latest.current.target.slug), topBarTrigger()].find(canFocus)
+      // Decided by the pin, not by what is drawn now: StrictMode runs this once right after mount, before a deep link's
+      // pin is on the map, and the next mount takes whatever got focus here as its trigger.
+      const { target: musician, onShowOnMap: hasPin } = latest.current
+      const back = canFocus(trigger) ? trigger : hasPin ? pinButton(musician.slug) : topBarTrigger()
       back?.focus({ preventScroll: true })
     }
   }, [])
