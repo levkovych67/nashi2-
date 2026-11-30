@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { useRegionPlaceDefaults, bubble, mapEl, openFilters, openLvivPins, settled, text } from './helpers/map'
 
 // Visual baselines of the key screens on phone and desktop. MSW fixtures and the blank map style keep them deterministic.
-// Remote photos (Wikimedia, a band's own site) are answered locally with a flat SVG, animations are frozen, and the
-// likes count is masked. The theme follows the device clock (light 10:00–18:00, D-77), so the clock is fixed: midday
-// for the light baselines, evening for the dark ones at the end.
+// Remote photos (Wikimedia, a band's own site) are answered locally with a flat SVG, animations are frozen, the top
+// bar's rotating slot stays on its first phase, and the likes count is masked. The theme follows the device clock
+// (light 10:00–18:00, D-77), so the clock is fixed: midday for the light baselines, evening for the dark ones at the end.
 
 const SHOT = { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide', timeout: 40_000 } as const
 const PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><rect width="500" height="500" fill="#4a5568"/><circle cx="250" cy="200" r="90" fill="#718096"/><rect x="110" y="320" width="280" height="180" rx="90" fill="#718096"/></svg>'
@@ -19,6 +19,8 @@ test.beforeEach(async ({ page, baseURL }) => {
   test.setTimeout(120_000) // screenshots wait for stillness; slow machines need room
   // Date only: the timers keep running, so the map, MSW and the debounces behave as usual
   await page.clock.setFixedTime(MIDDAY)
+  // the rotating slot of the top bar holds its first phase (the menu) instead of turning under the camera
+  await page.addInitScript(() => (window.__nashiSlotFrozen = true))
   // Every remote request is a photo here (the map style is blank, the rest is local). It goes through the MSW service
   // worker, which page.route never sees, so the route sits on the context.
   const local = new URL(baseURL!).hostname
