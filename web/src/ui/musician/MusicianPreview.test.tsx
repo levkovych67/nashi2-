@@ -203,6 +203,28 @@ describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it('gives focus to the musician\'s pin when nothing had it (a click on a map marker does not focus it)', () => {
+    serve(MUSICIAN)
+    const marker = app.appendChild(document.createElement('button'))
+    marker.dataset.slug = MUSICIAN.slug
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <DesignContext.Provider value={loadDesignConfig(decisions as DecisionsFile)}>
+          <CopyContext.Provider value={t}>
+            <MemoryRouter>
+              <MusicianPreview pin={PIN} onClose={() => {}} />
+            </MemoryRouter>
+          </CopyContext.Provider>
+        </DesignContext.Provider>
+      </QueryClientProvider>,
+      { container: app.appendChild(document.createElement('div')) },
+    )
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+    cleanup()
+    expect(document.activeElement).toBe(marker)
+  })
+
   it('traps Tab inside: from the last control to the first and back', async () => {
     serve(MUSICIAN)
     const { dialog } = open(PIN)

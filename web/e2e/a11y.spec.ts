@@ -22,8 +22,13 @@ test('map, musician page and suggest form have no serious or critical violations
 
   await openLvivPins(page)
   await page.getByTestId('pin').first().click()
-  await expect(page.getByTestId('musician-preview')).toBeVisible()
+  const preview = page.getByTestId('musician-preview')
+  await expect(preview).toBeVisible()
+  // contrast is measured at full opacity: after the window's fade-in
+  await preview.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   expect(await violations(page), 'map with preview').toEqual([])
+  await page.keyboard.press('Escape') // a reload of this entry would reopen the window over the filters button
+  await expect(preview).toBeHidden()
 
   await page.goto('/')
   await openFilters(page, isMobile)

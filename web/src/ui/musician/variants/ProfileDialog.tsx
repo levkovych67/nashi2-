@@ -26,6 +26,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /** Bottom edge of the app's top bar: on a phone the window starts below it. */
 const topBarBottom = () => document.querySelector('.n-topbar')?.getBoundingClientRect().bottom ?? 0
 
+/** The musician's pin on the map, if it is drawn: a click or tap on a map marker does not focus it. */
+const pinButton = (slug: string) =>
+  [...document.querySelectorAll<HTMLElement>('button[data-slug]')].find((el) => el.dataset.slug === slug) ?? null
+
 /**
  * musician.preview = FLOATING_CARD: the whole profile (the same MusicianProfile as /m/:slug) in a modal window over
  * the map. Centred up to 880 px on a desktop; on a phone 8 px in from the edges below the top bar. Focus moves into it
@@ -69,7 +73,8 @@ export function ProfileDialog({ pin, onClose, onShowOnMap }: PreviewSkinProps) {
     return () => window.removeEventListener('resize', measure)
   }, [])
 
-  // Focus in, the app behind inert and still; on close focus goes back to the trigger (the pin).
+  // Focus in, the app behind inert and still; on close focus goes back to the trigger, or to the musician's pin when
+  // nothing had focus (a mouse click or a tap on a map marker does not focus it; a deep link has no trigger).
   useEffect(() => {
     const trigger = document.activeElement as HTMLElement | null
     const app = document.getElementById('root')
@@ -80,7 +85,8 @@ export function ProfileDialog({ pin, onClose, onShowOnMap }: PreviewSkinProps) {
     return () => {
       app?.removeAttribute('inert')
       document.body.style.overflow = overflow
-      if (trigger?.isConnected && trigger !== document.body) trigger.focus({ preventScroll: true })
+      const back = trigger?.isConnected && trigger !== document.body ? trigger : pinButton(latest.current.pin.slug)
+      back?.focus({ preventScroll: true })
     }
   }, [])
 
