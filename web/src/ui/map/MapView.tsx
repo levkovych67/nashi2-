@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import Map, { type MapInstance, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { BBox, MapLevel } from '../../core/map/aggregation'
+import { collapseAttributionLater } from '../../core/map/attribution'
 import { ukraineCamera, type CameraMove } from '../../core/map/camera'
 import { applyMapPaint, withMapPaint } from '../../core/map/mapTheme'
 import { useTheme } from '../../core/theme/ThemeRoot'
@@ -70,6 +71,9 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
     if (map) applyMapPaint(map, theme)
   }, [map, theme])
 
+  // the credits fold to the (i) five seconds after they show (or on the first drag, MapLibre's own)
+  useEffect(() => (box.current ? collapseAttributionLater(box.current) : undefined), [])
+
   const report = ({ target }: { target: MapInstance }) => {
     const b = target.getBounds()
     const c = target.getCenter()
@@ -107,7 +111,7 @@ export function MapView({ ref, level, initialCamera, onViewport, onBackgroundCli
           touchPitch={false}
           maxPitch={0}
           renderWorldCopies={false}
-          attributionControl={{ compact: false }}
+          attributionControl={{ compact: true }}
           onLoad={onLoad}
           onMoveEnd={report}
           onClick={onClick}

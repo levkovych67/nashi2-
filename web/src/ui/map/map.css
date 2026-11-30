@@ -20,18 +20,62 @@
   inset: 0;
 }
 
-/* Map credits as a quiet strip, like the studio's credit line */
+/* Map credits (OpenStreetMap, OpenMapTiles): MapLibre's compact control (core/map/attribution.ts). A quiet pill with
+   the credits when the map opens; after five seconds or the first drag only its round (i) is left, which unfolds them
+   again (the OSMF attribution guidelines allow the fold as long as the (i) stays). */
 .n-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
-  margin: 0;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0 var(--n-space-2) var(--n-space-2) 0;
   padding: 0 var(--n-space-2);
-  border-radius: var(--n-radius-sm) 0 0 0;
+  border-radius: var(--n-radius-pill);
   background: var(--n-color-overlay);
   color: var(--n-color-text-muted);
-  font: var(--n-font-weight-light) var(--n-font-size-xs) / 1.6 var(--n-font-family-body);
+  font: var(--n-font-weight-light) var(--n-font-size-xs) / 32px var(--n-font-family-body);
+}
+
+.n-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-width: 32px;
+  padding: 0 32px 0 0;
+}
+
+.n-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 0 32px 0 var(--n-space-3);
 }
 
 .n-map .maplibregl-ctrl-attrib a {
   color: inherit;
+}
+
+/* the (i): drawn in the muted text colour, so it reads in both themes */
+.n-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button {
+  top: 0;
+  right: 0;
+  left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--n-radius-pill);
+  background: none;
+  color: var(--n-color-text-muted);
+}
+
+.n-map .maplibregl-ctrl-attrib-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E") center / 22px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E") center / 22px no-repeat;
+}
+
+.n-map .maplibregl-ctrl-attrib-button:focus,
+.n-map .maplibregl-ctrl-attrib-button:focus-visible {
+  box-shadow: none;
+}
+
+.n-map .maplibregl-ctrl-attrib-button:focus-visible {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: -3px;
 }
 
 /* Every marker is a 44 px touch target; the visual sits in its centre. */
