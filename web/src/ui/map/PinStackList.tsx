@@ -8,9 +8,11 @@ type MapPin = components['schemas']['MapPin']
 
 const byName = (a: MapPin, b: MapPin) => a.name.localeCompare(b.name, 'uk')
 
-/** Musicians of a stack that no zoom can split (identical coordinates at zoom 17), shown as a list in a sheet. */
-export function PinStackList({ title, pins, onSelect }: {
-  title: string
+/**
+ * Musicians of a stack that no zoom can split (identical coordinates at zoom 17), shown as a list in a sheet; the
+ * sheet's header carries the stack's title.
+ */
+export function PinStackList({ pins, onSelect }: {
   pins: MapPin[]
   onSelect(pin: MapPin, input: PinInput): void
 }) {
@@ -18,7 +20,6 @@ export function PinStackList({ title, pins, onSelect }: {
   const input = usePinInput()
   return (
     <div className="n-stack">
-      <h2 className="n-sheet__title">{title}</h2>
       <ul className="n-stack__list">
         {[...pins].sort(byName).map((pin) => (
           <li key={pin.id}>

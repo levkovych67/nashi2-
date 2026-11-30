@@ -70,6 +70,18 @@ describe('BottomSheet', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it('closes with a round × icon button named «Закрити», with no visible text', () => {
+    render(
+      <BottomSheet label="Фільтри" title="Фільтри" onClose={() => {}}>
+        <p>x</p>
+      </BottomSheet>,
+    )
+    const close = screen.getByRole('button', { name: 'Закрити' })
+    expect(close.textContent).toBe('')
+    expect(close.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+    expect(close.classList.contains('n-button--icon')).toBe(true)
+  })
+
   it('keeps the title and the close button in a fixed header, apart from the scrolling body', () => {
     render(
       <BottomSheet label="Фільтри" title="Фільтри" onClose={() => {}}>

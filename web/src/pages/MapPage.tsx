@@ -72,8 +72,8 @@ export default function MapPage() {
               <MusicianPreview pin={previewPin} onClose={handlers.closeSheets} />
             ) : (
               stack && (
-                <BottomSheet label={stack.title} onClose={handlers.closeSheets}>
-                  <PinStackList title={stack.title} pins={stack.pins} onSelect={handlers.onPin} />
+                <BottomSheet label={stack.title} title={stack.title} testId="pin-stack" onClose={handlers.closeSheets}>
+                  <PinStackList pins={stack.pins} onSelect={handlers.onPin} />
                 </BottomSheet>
               )
             )}

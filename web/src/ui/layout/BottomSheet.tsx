@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { useCopy } from '../../core/i18n/copy'
+import { CloseButton } from './CloseButton'
 import './layout.css'
 
 /**
  * Non-modal sheet anchored to the bottom of its positioned parent. Focus moves into it on open and returns to the
- * element that had it (the trigger) on close; Escape and the visible close button close it.
+ * element that had it (the trigger) on close; Escape and the round × button («Закрити») close it.
  */
 export function BottomSheet({ label, title, testId, onClose, children }: {
   label: string
@@ -14,7 +14,6 @@ export function BottomSheet({ label, title, testId, onClose, children }: {
   onClose(): void
   children: ReactNode
 }) {
-  const t = useCopy()
   const sheet = useRef<HTMLElement>(null)
   useEffect(() => {
     const trigger = document.activeElement as HTMLElement | null
@@ -35,9 +34,7 @@ export function BottomSheet({ label, title, testId, onClose, children }: {
       <span className="n-sheet__handle" aria-hidden="true" />
       <div className="n-sheet__head">
         {title && <h2 className="n-sheet__title">{title}</h2>}
-        <button type="button" className="n-button n-button--compact n-sheet__close" onClick={onClose}>
-          {t('common.close')}
-        </button>
+        <CloseButton className="n-sheet__close" onClick={onClose} />
       </div>
       <div className="n-sheet__body">{children}</div>
     </section>
