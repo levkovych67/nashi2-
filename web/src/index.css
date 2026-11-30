@@ -2,6 +2,8 @@
 @import "./design/tokens.css";
 /* Diia theme layer over the tokens (light/dark by time of day); also the e-Ukraine faces */
 @import "./ui/theme/diia.css";
+/* Pill buttons, document cards, fields and checkboxes shared by every screen (zero specificity, so screens add to them) */
+@import "./ui/controls.css";
 
 /* Studio identity font (OFL, Cyrillic): the fallback of the Diia stack. Family name must match --n-font-family-*. */
 @font-face {

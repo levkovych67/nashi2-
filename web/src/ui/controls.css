@@ -1,0 +1,245 @@
+/*
+ * Shared controls in the Diia language: pill buttons, document cards, form fields, checkboxes and radios.
+ * Colours, fonts, radii and shadows come only from the --n-* tokens (D-68).
+ *
+ * Every rule sits in :where(), so it weighs nothing: a screen's own class (.n-map-button, .n-sheet__close…) adds
+ * layout on top whatever the order the stylesheets load in. Inside this file the order decides: base, hover, active,
+ * variants, disabled last.
+ */
+
+/* Buttons. .n-button is the secondary pill (surface, 1px outline); --primary is the accent pill (black by day, white
+   by night); --ghost is text only. --compact suits the controls over the map; --icon is a 44 px circle. */
+:where(.n-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--n-space-2);
+  box-sizing: border-box;
+  min-width: var(--n-size-touch-min);
+  min-height: var(--n-size-touch-min);
+  margin: 0;
+  padding: var(--n-space-2) var(--n-space-5);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-surface);
+  color: var(--n-color-text);
+  font: var(--n-font-weight-medium) var(--n-font-size-md) / 1.25 var(--n-font-family-body);
+  letter-spacing: var(--n-letter-spacing-tight);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--n-motion-duration-fast) ease-in-out,
+    border-color var(--n-motion-duration-fast) ease-in-out,
+    color var(--n-motion-duration-fast) ease-in-out;
+}
+
+:where(.n-button:hover) {
+  border-color: var(--n-color-text);
+  background: var(--n-color-surface-raised);
+}
+
+:where(.n-button:active) {
+  background: color-mix(in srgb, var(--n-color-text) 10%, var(--n-color-surface));
+}
+
+:where(.n-button:focus-visible) {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}
+
+:where(.n-button--primary) {
+  border-color: var(--n-color-accent);
+  background: var(--n-color-accent);
+  color: var(--n-color-on-accent);
+}
+
+:where(.n-button--primary:hover) {
+  border-color: var(--n-color-accent-hover);
+  background: var(--n-color-accent-hover);
+}
+
+:where(.n-button--primary:active) {
+  background: color-mix(in srgb, var(--n-color-accent) 80%, var(--n-color-surface));
+}
+
+:where(.n-button--ghost) {
+  border-color: transparent;
+  background: transparent;
+}
+
+:where(.n-button--ghost:hover) {
+  border-color: transparent;
+  background: var(--n-color-surface-raised);
+}
+
+:where(.n-button--compact) {
+  padding-inline: var(--n-space-4);
+  font-size: var(--n-font-size-sm);
+}
+
+:where(.n-button--icon) {
+  width: var(--n-size-touch-min);
+  padding: 0;
+}
+
+:where(.n-button > svg, .n-button > .n-icon) {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+}
+
+:where(.n-button:disabled, .n-button[aria-disabled='true']) {
+  border-color: var(--n-color-border);
+  background: var(--n-color-surface-raised);
+  color: var(--n-color-text-muted);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.n-button) {
+    transition: none;
+  }
+}
+
+/* A document card: white (graphite at night), radius 24, a soft shadow, no heavy border. */
+:where(.n-card) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--n-space-5);
+  border: 1px solid var(--n-color-card-edge);
+  border-radius: var(--n-radius-lg);
+  background: var(--n-color-surface);
+  color: var(--n-color-text);
+  box-shadow: var(--n-shadow-md);
+}
+
+/* The Diia accent of a notice: a straight 2px line along the top edge in the text colour (drawn as a background
+   strip, so it does not bend down the rounded corners as a border would) */
+:where(.n-card--accent) {
+  background:
+    linear-gradient(var(--n-color-text), var(--n-color-text)) top / 100% 2px no-repeat,
+    var(--n-color-surface);
+}
+
+@media (min-width: 1024px) {
+  :where(.n-card) {
+    padding: var(--n-space-6) var(--n-space-7);
+  }
+}
+
+/* Text fields: label above (the screen's markup), radius 12, a 1px outline at 3:1, the focus ring from the tokens */
+:where(.n-field) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--n-space-12);
+  margin: 0;
+  padding: var(--n-space-3) var(--n-space-4);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-field);
+  background: var(--n-color-surface);
+  color: var(--n-color-text);
+  font: var(--n-font-weight-regular) var(--n-font-size-md) / var(--n-font-line-height-normal) var(--n-font-family-body);
+  transition: border-color var(--n-motion-duration-fast) ease-in-out;
+}
+
+:where(.n-field)::placeholder {
+  color: var(--n-color-text-muted);
+  font-weight: var(--n-font-weight-light);
+  opacity: 1;
+}
+
+:where(.n-field:hover:not(:disabled)) {
+  border-color: var(--n-color-text);
+}
+
+:where(.n-field:focus-visible) {
+  border-color: var(--n-color-text);
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}
+
+:where(.n-field[aria-invalid='true']) {
+  border-color: var(--n-color-danger);
+  box-shadow: inset 0 0 0 1px var(--n-color-danger);
+}
+
+:where(.n-field:disabled) {
+  background: var(--n-color-surface-raised);
+  color: var(--n-color-text-muted);
+  cursor: not-allowed;
+}
+
+/* Checkbox and radio: 22 px, the field outline; checked = accent fill with the mark in the on-accent colour */
+:where(.n-choice) {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid var(--n-color-field-border);
+  border-radius: 6px;
+  background: var(--n-color-surface);
+  appearance: none;
+  cursor: pointer;
+}
+
+:where(.n-choice[type='radio']) {
+  border-radius: var(--n-radius-pill);
+}
+
+:where(.n-choice:hover) {
+  border-color: var(--n-color-text);
+}
+
+:where(.n-choice:checked) {
+  border-color: var(--n-color-accent);
+  background: var(--n-color-accent);
+}
+
+/* the tick: a mask shape filled with the on-accent colour */
+:where(.n-choice[type='checkbox']:checked)::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--n-color-on-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 5.6 10.5 11.5 3.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4 5.6 10.5 11.5 3.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+:where(.n-choice[type='radio']:checked)::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-on-accent);
+}
+
+:where(.n-choice:focus-visible) {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}
+
+:where(.n-choice:disabled) {
+  border-color: var(--n-color-border);
+  background: var(--n-color-surface-raised);
+  cursor: not-allowed;
+}
+
+/* Links inside text: the Diia link colour, underlined */
+:where(.n-link) {
+  color: var(--n-color-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+:where(.n-link:hover) {
+  text-decoration-thickness: 2px;
+}
