@@ -25,7 +25,7 @@ export function MusicianHeader({ musician }: { musician: Musician }) {
         </p>
       )}
       {musician.origin && (
-        <Link className="n-musician__button" to={{ pathname: '/', search: `?musician=${encodeURIComponent(musician.slug)}` }}>
+        <Link className="n-button n-button--compact" to={{ pathname: '/', search: `?musician=${encodeURIComponent(musician.slug)}` }}>
           {t('musician.showOnMap')}
         </Link>
       )}

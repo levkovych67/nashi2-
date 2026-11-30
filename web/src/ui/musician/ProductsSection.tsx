@@ -8,7 +8,7 @@ export function ProductsSection({ products }: { products: components['schemas'][
   const t = useCopy()
   if (products.length === 0) return null
   return (
-    <section className="n-musician__section" data-testid="musician-products" aria-labelledby="musician-products-title">
+    <section className="n-card n-musician__section" data-testid="musician-products" aria-labelledby="musician-products-title">
       <h2 id="musician-products-title">{t('musician.products.title')}</h2>
       <ul className="n-musician__list">
         {products.map((p, i) => (

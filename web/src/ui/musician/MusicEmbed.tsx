@@ -27,11 +27,11 @@ export function MusicEmbed({ embed }: { embed: components['schemas']['MusicEmbed
       )}
       <div className="n-musician__music-actions">
         {src && !open && (
-          <button type="button" className="n-musician__button n-musician__button--primary" onClick={() => setOpen(true)}>
+          <button type="button" className="n-button n-button--compact n-button--primary" onClick={() => setOpen(true)}>
             {t('musician.music.load', { provider })}
           </button>
         )}
-        <ExternalLink href={embed.url} className="n-musician__button">
+        <ExternalLink href={embed.url} className="n-button n-button--compact">
           {t('musician.music.open', { provider })}
         </ExternalLink>
       </div>

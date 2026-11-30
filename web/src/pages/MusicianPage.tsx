@@ -40,7 +40,7 @@ export default function MusicianPage() {
         {error && (
           <div role="alert" className="n-musician__page n-musician__status" data-testid="page-error">
             <p>{t(loadErrorKey(error))}</p>
-            <button type="button" className="n-musician__button n-musician__button--primary" onClick={() => void refetch()}>
+            <button type="button" className="n-button n-button--primary" onClick={() => void refetch()}>
               {t('errors.retry')}
             </button>
           </div>

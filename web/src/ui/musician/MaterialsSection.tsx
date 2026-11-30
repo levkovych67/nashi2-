@@ -21,7 +21,7 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
   const shownVideos = allVideos ? videos : videos.slice(0, VIDEOS_SHOWN)
   const hasVideoBlock = videos.length > 0 || channel !== null || videoLinks.some((l) => isSafeHttpUrl(l.url))
   return (
-    <section className="n-musician__section" data-testid="musician-materials" aria-labelledby="musician-materials-title">
+    <section className="n-card n-musician__section" data-testid="musician-materials" aria-labelledby="musician-materials-title">
       <h2 id="musician-materials-title">{t('musician.materials')}</h2>
       <MusicianAudio musicianId={musician.id} hasAudio={musician.hasAudio} />
       {clips.length > 0 && (
@@ -54,7 +54,7 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
             <YouTubeEmbed key={v.youtubeId} youtubeId={v.youtubeId} title={v.title} />
           ))}
           {shownVideos.length < videos.length && (
-            <button type="button" className="n-musician__button" onClick={() => setAllVideos(true)}>
+            <button type="button" className="n-button n-button--compact" onClick={() => setAllVideos(true)}>
               {t('musician.videos.showMore', { count: videos.length - shownVideos.length })}
             </button>
           )}

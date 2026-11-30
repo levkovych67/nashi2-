@@ -8,7 +8,7 @@ export function MusicSection({ music }: { music: components['schemas']['MusicEmb
   const t = useCopy()
   if (music.length === 0) return null
   return (
-    <section className="n-musician__section" data-testid="musician-music" aria-labelledby="musician-music-title">
+    <section className="n-card n-musician__section" data-testid="musician-music" aria-labelledby="musician-music-title">
       <h2 id="musician-music-title">{t('musician.music.title')}</h2>
       <ul className="n-musician__music">
         {music.map((embed) => (

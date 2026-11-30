@@ -8,7 +8,7 @@ import './musician.css'
 export function OriginSection({ origin }: { origin: components['schemas']['Origin'] }) {
   const t = useCopy()
   return (
-    <section className="n-musician__section" data-testid="musician-origin" aria-labelledby="musician-origin-title">
+    <section className="n-card n-musician__section" data-testid="musician-origin" aria-labelledby="musician-origin-title">
       <h2 id="musician-origin-title">{t('musician.originTitle')}</h2>
       <p className="n-musician__place">{originLabel(origin, t)}</p>
       <p>{origin.regionName}</p>

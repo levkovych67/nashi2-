@@ -9,7 +9,7 @@ export function ProjectsSection({ projects }: { projects: components['schemas'][
   const t = useCopy()
   if (projects.length === 0) return null
   return (
-    <section className="n-musician__section" data-testid="musician-projects" aria-labelledby="musician-projects-title">
+    <section className="n-card n-musician__section" data-testid="musician-projects" aria-labelledby="musician-projects-title">
       <h2 id="musician-projects-title">{t('musician.projects.title')}</h2>
       <ul className="n-musician__list">
         {projects.map((p, i) => {

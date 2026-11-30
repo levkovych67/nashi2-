@@ -45,7 +45,7 @@ export function BottomSheetPreview({ pin, onClose }: PreviewSkinProps) {
         </div>
         <div className="n-preview__actions">
           {musician && <LikeButton musicianId={musician.id} serverCount={musician.likesCount} />}
-          <Link className="n-musician__button" to={`/m/${encodeURIComponent(pin.slug)}`}>
+          <Link className="n-button" to={`/m/${encodeURIComponent(pin.slug)}`}>
             {t('preview.openProfile')}
           </Link>
         </div>
