@@ -1,5 +1,6 @@
 import { useFragmentPlayer } from '../../../core/audio/useFragmentPlayer'
 import { useCopy } from '../../../core/i18n/copy'
+import { PlayIcon, StopIcon } from '../../icons'
 import type { AudioSkinProps } from '../MusicianAudio'
 import '../musician.css'
 
@@ -16,16 +17,16 @@ export function InCardPlayer({ musicianId, hasAudio }: AudioSkinProps) {
     <div className="n-player" data-testid="audio-player" data-status={mine ? state.status : 'idle'}>
       <div className="n-player__controls">
         {playing ? (
-          <button type="button" className="n-musician__button n-musician__button--primary" onClick={stop}>
-            <span aria-hidden="true">Ⅱ</span> {t('preview.stop')}
+          <button type="button" className="n-button n-button--primary" onClick={stop}>
+            <StopIcon /> {t('preview.stop')}
           </button>
         ) : (
-          <button type="button" className="n-musician__button n-musician__button--primary" onClick={() => playMusician(musicianId)}>
-            <span aria-hidden="true">▷</span> {t('preview.play')}
+          <button type="button" className="n-button n-button--primary" onClick={() => playMusician(musicianId)}>
+            <PlayIcon /> {t('preview.play')}
           </button>
         )}
         {mine && (
-          <button type="button" className="n-musician__button" onClick={() => playMusician(musicianId)}>
+          <button type="button" className="n-button" onClick={() => playMusician(musicianId)}>
             {t('musician.nextFragment')}
           </button>
         )}
