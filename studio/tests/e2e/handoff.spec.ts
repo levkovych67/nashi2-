@@ -32,7 +32,7 @@ test('експортує статуси та лише явно погоджен�
     name: 'Затвердити позначені рішення',
   })
   await expect(sign).toBeDisabled()
-  await expect(page.getByRole('row')).toHaveCount(18)
+  await expect(page.getByRole('row')).toHaveCount(DECISIONS.length + 1)
   await page
     .getByRole('checkbox', { name: 'До погодження · Позначка музиканта' })
     .check()
@@ -43,7 +43,7 @@ test('експортує статуси та лише явно погоджен�
   await page.reload()
   await expect(
     page.getByText(
-      new RegExp('Затверджено ' + (approvedBefore + 1) + ' із 17 рішень'),
+      new RegExp('Затверджено ' + (approvedBefore + 1) + ' із ' + DECISIONS.length + ' рішень'),
     ),
   ).toBeVisible()
   const waiting = page.waitForEvent('download')
@@ -54,7 +54,7 @@ test('експортує статуси та лише явно погоджен�
   const chunks: Buffer[] = []
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
   const file = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  expect(Object.keys(file.decisions)).toHaveLength(17)
+  expect(Object.keys(file.decisions)).toHaveLength(DECISIONS.length)
   expect(file.decisions['map.pin']).toMatchObject({
     variant: draft['map.pin'].variant,
     status: 'APPROVED',
