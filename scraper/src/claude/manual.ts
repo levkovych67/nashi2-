@@ -382,7 +382,9 @@ export async function ingestManual(cfg: Pick<Config, "model" | "dataDir">, opts:
     const meta = (await readJson<ManualTaskMeta>(metaPath(cfg.dataDir, id)))!;
     if (wanted && !wanted.has(id) && !wanted.has(meta.slug)) continue;
     const state = await readState(id, cfg.dataDir);
-    if (state?.synthesize?.bundleHash === meta.bundleHash && !needsSynthesis(state, cfg)) continue; // already recorded
+    // already recorded for this task (its bundle and prompt), whatever the outcome — also after a newer prompt
+    const synth = state?.synthesize;
+    if (synth && synth.status !== "PENDING" && synth.bundleHash === meta.bundleHash && synth.promptVersion === meta.promptVersion && synth.model === cfg.model) continue;
     const hasAnswer = (await readJson<unknown>(responsePath(cfg.dataDir, id)).catch(() => "bad")) !== null || (await readJson<unknown>(skipPath(cfg.dataDir, id)).catch(() => "bad")) !== null;
     if (!hasAnswer) {
       summary.waiting++;

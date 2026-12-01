@@ -203,6 +203,13 @@ describe("manual mode: prepare → answer → check → ingest", () => {
       const file = (await readDraft(dir, id))!;
       await write(draftPath(dir, id), { ...file, promptVersion: "2026-12-01.1" });
     }
+    // the recorded outcomes of the old prompt are not recorded again (a held artist stays held)
+    const nofit = (await readState("nofit", dir))!;
+    nofit.synthesize!.status = "HELD_OWNER";
+    await writeState(nofit, dir);
+    const again = await ingestManual(cfg);
+    expect([again.done, again.criteria]).toEqual([[], []]);
+    expect((await readState("nofit", dir))?.synthesize?.status).toBe("HELD_OWNER");
     const p = await prepareManual(cfg);
     expect(p.prepared).toEqual(["full"]);
     expect(JSON.parse(await readFile(previousPath(dir, "full"), "utf8")).works).toHaveLength(20);
