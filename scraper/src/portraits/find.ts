@@ -30,6 +30,24 @@ export interface FindOptions extends SourceOptions {
 
 const titleKey = (title: string) => title.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** Name words too common to tell an artist's page from any other. */
+const COMMON_WORDS = new Set(["band", "group", "гурт", "група", "ансамбль", "оркестр", "official", "офіційний", "music", "музика"]);
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Whether a page names the artist: some word of the page starts with the stem of a word of the name (Cyrillic, so any
+ * case form counts) or of the slug (the Latin spelling). Words under 4 letters and common words do not count. A site
+ * whose domain lapsed and now sells something else does not name the artist, so its og:image is no portrait.
+ */
+export function mentionsArtist(text: string, artist: Pick<EnrichmentTarget, "name" | "slug">): boolean {
+  const stems = [...words(artist.name), ...artist.slug.split("-")]
+    .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !COMMON_WORDS.has(w))
+    .map((w) => w.slice(0, Math.max(4, w.length - 2)));
+  if (stems.length === 0) return true; // nothing to check by: keep the old behaviour
+  const page = words(text);
+  return page.some((w) => stems.some((s) => w.startsWith(s)));
+}
+
 /** Works by year (undated last), albums before singles for music, without repeated titles, at most 20. */
 function orderWorks(works: Work[]): Work[] {
   const seen = new Set<string>();
@@ -92,7 +110,12 @@ export async function findPortraitAndWorks(target: EnrichmentTarget, opts: FindO
   if (!found && ids.website) {
     const site = await websiteData(ids.website, sourceOpts);
     errors.push(...site.errors);
-    found = take(site.photos[0] ? { ...site.photos[0], rank: PORTRAIT_RANK.WEBSITE } : null, "офіційний сайт (og:image)");
+    const og = site.photos[0];
+    const pageText = site.documents.map((d) => `${d.title}\n${d.text}`).join("\n");
+    if (og && !mentionsArtist(pageText, target)) {
+      overlay.undecided.push(og);
+      steps.push({ step: "офіційний сайт (og:image)", result: `сторінка не згадує митця — ${og.url}` });
+    } else found = take(og ? { ...og, rank: PORTRAIT_RANK.WEBSITE } : null, "офіційний сайт (og:image)");
   }
 
   // 5–7 (music): Deezer, Spotify, YouTube channel. Deezer's albums are works too.

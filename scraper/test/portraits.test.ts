@@ -10,7 +10,7 @@ import { estimatePortraits, renderPortraitEstimate } from "../src/estimate.ts";
 import { exportProfiles, type AdminClient } from "../src/export/export.ts";
 import { resetPoliteState } from "../src/http/polite.ts";
 import { resetRobotsCache } from "../src/http/robots.ts";
-import { findPortraitAndWorks } from "../src/portraits/find.ts";
+import { findPortraitAndWorks, mentionsArtist } from "../src/portraits/find.ts";
 import { mergeOverlay, readOverlay, writeOverlay, type PortraitOverlay } from "../src/portraits/overlay.ts";
 import { runPortraits } from "../src/portraits/run.ts";
 import { writeJsonAtomic } from "../src/store/files.ts";
@@ -42,7 +42,7 @@ function musician(over: Partial<EnrichmentTarget> = {}): EnrichmentTarget {
 }
 
 /** A musician Wikidata knows with catalogue ids but no image; options switch the later sources on and off. */
-function musicianSources(o: { deezerPicture?: boolean; spotify?: boolean; siteAllowed?: boolean } = {}): Responder[] {
+function musicianSources(o: { deezerPicture?: boolean; spotify?: boolean; siteAllowed?: boolean; siteSpam?: boolean } = {}): Responder[] {
   return [
     (u) => {
       if (u.hostname !== "www.wikidata.org") return null;
@@ -54,7 +54,8 @@ function musicianSources(o: { deezerPicture?: boolean; spotify?: boolean; siteAl
     (u) => {
       if (u.hostname !== "djtest.example.com") return null;
       if (u.pathname === "/robots.txt") return { body: o.siteAllowed ? "User-agent: *\nAllow: /\n" : "User-agent: *\nDisallow: /\n" };
-      return { body: `<html><head><meta property="og:image" content="https://djtest.example.com/og.jpg"></head><body>Сайт</body></html>` };
+      if (o.siteSpam) return { body: `<html><head><title>TOGEL MACAU — bandar togel online</title><meta property="og:image" content="https://djtest.example.com/og.jpg"></head><body>Daftar sekarang</body></html>` };
+      return { body: `<html><head><title>Офіційний сайт</title><meta property="og:image" content="https://djtest.example.com/og.jpg"></head><body>Новий альбом DJ Теста вже вийшов</body></html>` };
     },
     (u) => {
       if (u.hostname !== "api.deezer.com") return null;
@@ -97,6 +98,22 @@ describe("findPortraitAndWorks (no Claude)", () => {
     const { fetchImpl } = fakeFetch(musicianSources({ deezerPicture: true, siteAllowed: true }));
     const o = await findPortraitAndWorks(musician(), src(fetchImpl));
     expect(o.portrait).toEqual({ source: "WEBSITE", url: "https://djtest.example.com/og.jpg" });
+  });
+
+  it("a site that never names the artist (a lapsed domain selling something else) gives no portrait: its og:image waits for Claude", async () => {
+    const { fetchImpl } = fakeFetch(musicianSources({ deezerPicture: true, siteAllowed: true, siteSpam: true }));
+    const o = await findPortraitAndWorks(musician(), src(fetchImpl));
+    expect(o.portrait?.source).toBe("DEEZER");
+    expect(o.undecided.map((p) => p.url)).toContain("https://djtest.example.com/og.jpg");
+    expect(o.steps.find((s) => s.step.startsWith("офіційний сайт"))?.result).toMatch(/не згадує/);
+  });
+
+  it("the artist's name counts in any case form and in the slug's Latin spelling", () => {
+    const t = musician({ name: "Марія Малярка", slug: "mariia-maliarka" });
+    expect(mentionsArtist("Музей Марії Малярки", t)).toBe(true);
+    expect(mentionsArtist("Maliarka studio — paintings", t)).toBe(true);
+    expect(mentionsArtist("Black Friday: 10% off flights", t)).toBe(false);
+    expect(mentionsArtist("", t)).toBe(false);
   });
 
   it("Deezer without a real picture: Spotify's artist picture", async () => {

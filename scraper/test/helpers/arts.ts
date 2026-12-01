@@ -47,7 +47,7 @@ export const wikipediaArts: Responder = (u) => {
   return null;
 };
 
-const info = (title: string, pageid: number, license: string, width: string) => ({
+const info = (title: string, pageid: number, license: string, width: string, categories?: string) => ({
   pageid,
   title,
   imageinfo: [{
@@ -55,11 +55,11 @@ const info = (title: string, pageid: number, license: string, width: string) => 
     thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${encodeURIComponent(title.slice(5))}/${width}px-x.jpg`,
     descriptionurl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`,
     mime: "image/jpeg",
-    extmetadata: { Artist: { value: "<a>Фотограф</a>" }, LicenseShortName: { value: license }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" } },
+    extmetadata: { Artist: { value: "<a>Фотограф</a>" }, LicenseShortName: { value: license }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" }, ...(categories ? { Categories: { value: categories } } : {}) },
   }],
 });
 
-const FILES: Record<string, [number, string]> = {
+const FILES: Record<string, [number, string, string?]> = {
   "File:Malyarka portrait.jpg": [1, "CC BY-SA 4.0"],
   "File:Malyarka infobox.jpg": [2, "Public domain"],
   "File:Malyarka at work 1960.jpg": [3, "CC BY 4.0"],
@@ -67,6 +67,8 @@ const FILES: Record<string, [number, string]> = {
   "File:Unknown scan.jpg": [5, "CC BY-SA 4.0"],
   "File:Beasts 1936.jpg": [6, "Public domain"],
   "File:Flowers 1950.jpg": [7, "CC BY-NC 4.0"],
+  "File:Malyarka grave.jpg": [8, "CC BY-SA 4.0", "Graves at Lychakiv Cemetery|Mariia Maliarka"],
+  "File:Надгробок Малярки.jpg": [9, "CC BY-SA 4.0"],
 };
 
 /** Commons: the category, imageinfo of any known file, and "depicts" (P180) of the category files. */
@@ -76,7 +78,7 @@ export const commonsArts: Responder = (u) => {
   if (p.get("list") === "categorymembers") return json({ query: { categorymembers: ["File:Malyarka portrait.jpg", "File:Malyarka at work 1960.jpg", "File:Exhibition hall.jpg", "File:Unknown scan.jpg"].map((title) => ({ title })) } });
   if (p.get("prop") === "imageinfo") {
     const titles = (p.get("titles") ?? "").split("|");
-    const pages = titles.filter((t) => FILES[t]).map((t) => info(t, FILES[t]![0], FILES[t]![1], p.get("iiurlwidth") ?? "1600"));
+    const pages = titles.filter((t) => FILES[t]).map((t) => info(t, FILES[t]![0], FILES[t]![1], p.get("iiurlwidth") ?? "1600", FILES[t]![2]));
     // a file local to a Wikipedia is not on Commons: it comes back missing
     const missing = titles.filter((t) => !FILES[t]).map((title) => ({ title, missing: true }));
     return json({ query: { normalized: [{ from: "File:Malyarka_infobox.jpg", to: "File:Malyarka infobox.jpg" }], pages: [...pages, ...missing] } });

@@ -61,7 +61,7 @@ async function imageInfo(titles: string[], width: number, opts: SourceOptions, e
       prop: "imageinfo",
       iiprop: "url|extmetadata|mime",
       iiurlwidth: width,
-      iiextmetadatafilter: "Artist|LicenseShortName|LicenseUrl",
+      iiextmetadatafilter: "Artist|LicenseShortName|LicenseUrl|Categories",
       titles: titles.slice(i, i + TITLES_PER_CALL).join("|"),
       format: "json",
       formatversion: 2,
@@ -81,11 +81,34 @@ async function imageInfo(titles: string[], width: number, opts: SourceOptions, e
   return out;
 }
 
-/** A described Commons file: the requested title, its page id (for "depicts") and the photo candidate. */
+/** A described Commons file: the requested title, its page id (for "depicts"), its categories and the photo candidate. */
 export interface CommonsFile {
   title: string;
   pageId: number | null;
+  categories: string[];
   photo: PhotoCandidate;
+}
+
+/** Words of graves, memorials and pysanky (en, de, pl, uk, ru), as whole words or word stems. */
+const NOT_A_PORTRAIT = new RegExp(
+  [
+    "grave(?:s|stones?|yard)?", "tomb(?:s|stones?)?", "cemeter(?:y|ies)", "headstones?", "memorials?", "plaques?", "monuments?", "burials?", "mausoleum", "crypt", "epitaph",
+    "grab(?:mal|stein|stätte)?", "friedhof", "gedenktafel",
+    "cmentarz\\p{L}*", "nagrob\\p{L}*", "grób", "pomnik\\p{L}*", "tablica",
+    "надгроб\\p{L}*", "гробів\\p{L}*", "гробниц\\p{L}*", "могил(?:а|и|і|у|ою|ах|ам)?", "кладовищ\\p{L}*", "цвинтар\\p{L}*", "некропол\\p{L}*",
+    "меморіал\\p{L}*", "мемориал\\p{L}*", "пам['’ʼ]?ятн\\p{L}*", "памятн\\p{L}*", "склеп\\p{L}*", "поховання",
+    "pysank\\p{L}*", "pisank\\p{L}*", "писанк\\p{L}*",
+  ].map((w) => `(?<!\\p{L})(?:${w})(?!\\p{L})`).join("|"),
+  "iu",
+);
+
+/**
+ * A file name or Commons category that shows something other than the person: a grave, a memorial plaque, a monument, a
+ * pysanka. Lead images of articles about people who died long ago are often their graves, so such a file is never taken
+ * as a portrait by itself; Wikidata's P18 is trusted (graves have their own property there).
+ */
+export function notAPortrait(text: string): boolean {
+  return NOT_A_PORTRAIT.test(text);
 }
 
 /**
@@ -112,6 +135,7 @@ async function describeFiles(titles: string[], opts: SourceOptions, errors: Sour
     out.push({
       title,
       pageId: page.pageid ?? null,
+      categories: (plainText(meta.Categories?.value) ?? "").split("|").map((c) => c.trim()).filter(Boolean),
       photo: {
         id: `photo-commons-${page.pageid ?? title}`,
         url,
@@ -187,7 +211,8 @@ export async function commonsCategoryFiles(category: string, opts: SourceOptions
  * The artist's own photos for the arts profile and the portrait mode, ranked by D-142: the Wikidata P18 image, then
  * category files that depict the artist (Commons P180 = the artist's Wikidata id), then the infobox image of the
  * article; other category files follow without a rank (they may show something else). One `imageinfo` round for all.
- * `undecided` are the category files that depict nobody known: the only ones worth asking Claude about.
+ * `undecided` are the category files that depict nobody known, and any file but P18 that looks like a grave or a
+ * memorial (`notAPortrait`): the only ones worth asking Claude about.
  */
 export async function commonsArtistPhotos(
   qid: string | null,
@@ -211,6 +236,7 @@ export async function commonsArtistPhotos(
       const depicts = f.pageId !== null ? d.depicts.get(f.pageId) : undefined;
       const photo: PhotoCandidate = { ...f.photo, ...(depicts?.length ? { depicts } : {}) };
       if (f.title === p18) photo.rank = PORTRAIT_RANK.P18;
+      else if ([f.title, ...f.categories].some(notAPortrait)) undecided.push(photo);
       else if (qid && depicts?.includes(qid)) photo.rank = PORTRAIT_RANK.COMMONS_DEPICTS;
       else if (f.title === infobox) photo.rank = PORTRAIT_RANK.INFOBOX;
       else if (!depicts?.length) undecided.push(photo);

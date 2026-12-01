@@ -6,7 +6,7 @@ import { collect } from "../src/collect/collect.ts";
 import { MUSIC_ONLY_SOURCES, sourcePlan } from "../src/collect/plan.ts";
 import { resetPoliteState } from "../src/http/polite.ts";
 import { resetRobotsCache } from "../src/http/robots.ts";
-import { commonsArtistPhotos, commonsDepicts } from "../src/sources/commons.ts";
+import { commonsArtistPhotos, commonsDepicts, notAPortrait } from "../src/sources/commons.ts";
 import { PORTRAIT_RANK } from "../src/sources/types.ts";
 import { chooseWorks, commonsFileName, parseWorks, wikidataWorks, workTypeOf, worksQuery, type WikidataWork } from "../src/sources/wikidataWorks.ts";
 import { wikipediaDocuments } from "../src/sources/wikipedia.ts";
@@ -125,6 +125,24 @@ describe("Commons portraits and depicts (D-142)", () => {
     expect(r.photos.find((p) => p.id === "photo-commons-4")!.depicts).toEqual(["Q999"]);
     expect(r.undecided.map((p) => p.id)).toEqual(["photo-commons-5"]);
     expect(r.photos.find((p) => p.id === "photo-commons-2")!.storeAllowed).toBe(true); // public domain
+  });
+
+  it("a grave, plaque or building is no portrait: by the file's Commons categories or its name; it stays undecided, P18 is trusted", async () => {
+    const { fetchImpl } = fakeFetch(artsResponders);
+    const byCategory = await commonsArtistPhotos(PAINTER_QID, { infobox: "Malyarka grave.jpg" }, src(fetchImpl));
+    expect(byCategory.photos.map((p) => [p.id, p.rank ?? null])).toEqual([["photo-commons-8", null]]);
+    expect(byCategory.undecided.map((p) => p.id)).toEqual(["photo-commons-8"]);
+    const byName = await commonsArtistPhotos(PAINTER_QID, { infobox: "Надгробок Малярки.jpg" }, src(fetchImpl));
+    expect(byName.photos[0]!.rank).toBeUndefined();
+    const asP18 = await commonsArtistPhotos(PAINTER_QID, { p18: "Malyarka grave.jpg" }, src(fetchImpl));
+    expect(asP18.photos[0]!.rank).toBe(PORTRAIT_RANK.P18);
+  });
+
+  it("tells portraits from graves, memorials and places by words in many languages", () => {
+    for (const t of ["File:Grabmal Goldstein.JPG", "File:Надгробок на могилі Смекаліна.jpg", "File:Гробівець родини.jpg", "File:Memorial plaque Kyiv.jpg", "Graves at Baikove Cemetery", "Меморіальні дошки Львова", "Пам'ятники Києва", "File:Lipek, pisanka.jpg", "Cmentarz Łyczakowski"])
+      expect(notAPortrait(t), t).toBe(true);
+    for (const t of ["File:Malyarka portrait.jpg", "File:Сергій Жадан 2019.jpg", "Musicians from Kharkiv", "File:Bustamante.jpg", "Portraits of Ukrainian painters"])
+      expect(notAPortrait(t), t).toBe(false);
   });
 
   it("depicts: a failed request is an error entry, not an exception", async () => {
