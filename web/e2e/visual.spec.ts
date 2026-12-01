@@ -240,6 +240,39 @@ test('empty state: nothing found in the region filter', async ({ page, isMobile 
   await shot(page, 'empty-nothing-found.png')
 })
 
+test('filters: «Тип митця» over the regions (D-145)', async ({ page, isMobile }) => {
+  await page.goto('/?discipline=PAINTING')
+  await dotsReady(page)
+  await openFilters(page, isMobile)
+  await expect(page.getByRole('group', { name: text('filters.discipline') }).getByRole('checkbox')).toHaveCount(8)
+  await shot(page, 'filters-disciplines.png')
+})
+
+/** Waits until every picture of the locator has loaded (they are lazy). */
+async function picturesLoaded(where: Locator) {
+  await where.scrollIntoViewIfNeeded()
+  await expect
+    .poll(() => where.locator('img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)))
+    .toBe(true)
+}
+
+test('painter page: «Художниця» and her paintings as pictures with their credit (D-139, D-140)', async ({ page }) => {
+  await page.goto('/m/oksana-verbytska')
+  await expect(page.getByTestId('musician-kind')).toHaveText('Художниця · 1931–2004')
+  const paintings = page.getByTestId('works-PAINTING')
+  await expect(paintings.getByRole('img')).toHaveCount(4)
+  await picturesLoaded(paintings)
+  await shot(page, 'painter-page.png', likes(page))
+})
+
+test('design admin: the badges of the disciplines, LINE_SURFACE recommended (D-148)', async ({ page }) => {
+  await page.goto('/design-admin')
+  const section = page.getByRole('region', { name: 'Позначка дисципліни на піні' })
+  await expect(page.getByTestId('badge-stage-line_surface').getByTestId('pin')).toHaveCount(8)
+  await section.scrollIntoViewIfNeeded()
+  await shot(page, 'design-admin-badges.png')
+})
+
 test.describe('dark theme (evening)', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(EVENING)
@@ -256,6 +289,15 @@ test.describe('dark theme (evening)', () => {
   test('map: the random music player', async ({ page }) => {
     await radioShot(page, 'dark-map-radio.png')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+
+  test('map: avatar pins of Lviv with the badges of their disciplines (D-146)', async ({ page }) => {
+    await openLvivPins(page)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    const pins = page.locator('[data-testid="pin"]')
+    await expect(page.locator('[data-testid="pin"] [data-testid="pin-badge"]')).toHaveCount(await pins.count())
+    await settled(pins.first())
+    await shot(page, 'dark-map-pin-badges.png')
   })
 
   test('design admin: the decisions table', async ({ page }) => {
