@@ -21,16 +21,16 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
   const t = useCopy()
   const [allVideos, setAllVideos] = useState(false)
   const { clips, works, videos } = musician.materials
+  const music = mainDiscipline(musician.disciplines) === 'MUSIC'
   const channel = isSafeHttpUrl(musician.youtubeChannelUrl) ? musician.youtubeChannelUrl : null
   const videoLinks = groupLinks(musician.links).VIDEO.filter((l) => l.url !== channel)
   const shownVideos = allVideos ? videos : videos.slice(0, VIDEOS_SHOWN)
   const hasVideoBlock = videos.length > 0 || channel !== null || videoLinks.some((l) => isSafeHttpUrl(l.url))
   return (
     <section className="n-card n-musician__section" data-testid="musician-materials" aria-labelledby="musician-materials-title">
-      <h2 id="musician-materials-title">
-        {t(mainDiscipline(musician.disciplines) === 'MUSIC' ? 'musician.materials' : 'musician.materialsOther')}
-      </h2>
-      <MusicianAudio musicianId={musician.id} hasAudio={musician.hasAudio} />
+      <h2 id="musician-materials-title">{t(music ? 'musician.materials' : 'musician.materialsOther')}</h2>
+      {/* «Фрагмента немає» is for music; an artist of another discipline without a fragment has no player at all */}
+      {(music || musician.hasAudio) && <MusicianAudio musicianId={musician.id} hasAudio={musician.hasAudio} />}
       {clips.length > 0 && (
         <ul className="n-musician__list">
           {clips.map((c) => (

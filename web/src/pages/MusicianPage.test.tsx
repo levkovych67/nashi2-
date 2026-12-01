@@ -219,6 +219,7 @@ describe('MusicianPage', () => {
     expect(within(paintings).getAllByRole('img')).toHaveLength(4)
     expect(within(paintings).getByRole('img', { name: t('musician.workImage', { title: 'Яблуневий сад' }) })).toBeTruthy()
     expect(within(block).getByTestId('works-EXHIBITION').textContent).toContain('Персональна виставка у Львові · 1989')
+    expect(within(block).queryByText(t('musician.noAudio'))).toBeNull()
   })
 
   it('an artist of another discipline without works reads of works and pictures, not songs', async () => {
