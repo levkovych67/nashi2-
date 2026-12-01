@@ -7,7 +7,7 @@ const failWith = (page: Page, fail: Record<string, number | 'network'>) =>
 const recover = (page: Page) => page.evaluate(() => delete window.__nashiMockFail)
 
 test('API down: the map says so instead of staying empty, and retry loads it', async ({ page }) => {
-  await failWith(page, { '/map/pins': 'network', '/map/regions': 'network', '/map/places': 'network', '/filters': 'network', '/config/public': 'network' })
+  await failWith(page, { '/map/dots': 'network', '/map/regions': 'network', '/map/places': 'network', '/filters': 'network', '/config/public': 'network' })
   await page.goto('/')
   const alert = page.getByTestId('map-error')
   await expect(alert).toContainText(text('errors.network'), { timeout: 15_000 })
@@ -20,7 +20,7 @@ test('API down: the map says so instead of staying empty, and retry loads it', a
 })
 
 test('a server error on the pins: no dots and a retry, which brings them (D-104)', async ({ page }) => {
-  await failWith(page, { '/map/pins': 500 })
+  await failWith(page, { '/map/dots': 500 })
   await page.goto('/')
   const alert = page.getByTestId('map-error')
   await expect(alert).toContainText(text('errors.generic'), { timeout: 15_000 })

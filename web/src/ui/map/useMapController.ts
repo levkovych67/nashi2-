@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { listedMusician, useFilters, useMapPins, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
+import { listedMusician, useFilters, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
 import type { components } from '../../api/types.gen'
 import { useFragmentPlayer } from '../../core/audio/useFragmentPlayer'
 import { useDesign } from '../../core/design/config'
@@ -14,6 +14,7 @@ import { expandBBox, placeAvatars } from '../../core/map/avatars'
 import { clusterCamera, placeCamera, regionsCamera, ukraineCamera, type CameraMove } from '../../core/map/camera'
 import { dotScale } from '../../core/map/dots'
 import { readMapMemory, saveMapMemory } from '../../core/map/mapMemory'
+import { useMapData } from '../../core/map/useMapData'
 import { useMapModel } from '../../core/map/useMapModel'
 import { useRadio } from '../../core/radio/useRadio'
 import { useToast } from '../layout/Toast'
@@ -46,8 +47,11 @@ export interface MapHandlers extends MarkerHandlers {
   /** × of the player: stops the random music. */
   closeRadio(): void
   backToUkraine(): void
-  /** Writes the region filter (?region=) and moves the camera to the chosen regions, or back to all of Ukraine. */
-  applyRegions(codes: string[]): void
+  /**
+   * Writes the region and type-of-artist filters (?region=, ?discipline=, D-145). When the regions change the camera
+   * moves to the chosen ones, or back to all of Ukraine; a change of disciplines alone leaves it where it is.
+   */
+  applyRegions(codes: string[], disciplines?: string[]): void
   toggleSound(): void
   /**
    * A tap on the dots (DOTS_PIN) eases toward it at any zoom (D-93, D-106): two zooms closer, at least half a zoom past
@@ -98,7 +102,8 @@ export function useMapController() {
   const loadError = error ? loadErrorKey(error) : null
   const { state: audio, previewId: tapPreview, gesture, pointerEnter, pointerLeave, stop } = useFragmentPlayer()
   const toast = useToast()
-  const pins = useMapPins().data?.pins
+  // the dots come first, the named pins after them (D-147)
+  const { pins, points } = useMapData()
   const places = useMapPlaces().data
   const regions = useMapRegions().data
   const filtersQuery = useFilters()
@@ -164,6 +169,7 @@ export function useMapController() {
   const placeName = useMemo(() => new Map(places?.map((p) => [p.placeId, p.name])), [places])
   const pinById = useMemo(() => new Map(pins?.map((p) => [p.id, p])), [pins])
   const visiblePins = useMemo(() => (pins ? applyFilters(pins, filters) : []), [pins, filters])
+  const visiblePoints = useMemo(() => (points ? applyFilters(points, filters) : []), [points, filters])
   // One press, at once (D-119): once the pins are there, a moment after the map has what it needs, one musician of the
   // random music is prepared ahead (its profile in the cache); filters that change the pool prepare again.
   const { prepare: prepareRadio } = radio
@@ -281,9 +287,11 @@ export function useMapController() {
         if (current.region?.length) write({ ...current, region: [] })
         camera(ukraineCamera(NO_INSETS, prefersReducedMotion()))
       },
-      applyRegions(codes) {
+      applyRegions(codes, disciplines) {
         const { filters: current, setFilters: write, regions: all } = now()
-        write({ ...current, region: codes })
+        write({ ...current, region: codes, ...(disciplines ? { discipline: disciplines } : {}) })
+        const before = current.region ?? []
+        if (disciplines && before.length === codes.length && before.every((c) => codes.includes(c))) return
         const selected = all?.filter((r) => codes.includes(r.code)) ?? []
         if (selected.length > 0) openRegions(selected, true)
         else camera(ukraineCamera(NO_INSETS, prefersReducedMotion()))
@@ -380,8 +388,8 @@ export function useMapController() {
     dots,
     /** --n-dot-scale at the current zoom: where the dot → pin morph starts and the pin → dot morph ends (D-108). */
     dotScale: viewport ? dotScale(viewport.zoom, pinMetrics.face) : null,
-    /** The pins the dots stand for: those matching the filters (empty until the pins have loaded). */
-    dotPins: visiblePins,
+    /** The dots: the pins matching the filters, as /map/dots has them (empty until it has loaded). */
+    dotPins: visiblePoints,
     placeMaxZoom,
     fillOpacity,
     muted,
@@ -394,6 +402,9 @@ export function useMapController() {
     activeFilterCount: activeFilterCount(filters),
     selectedRegions: filters.region ?? [],
     regionOptions: filterDefs?.find((d) => d.key === 'region')?.options,
+    /** «Тип митця» (D-145): the discipline filter's options, and the chosen ones. */
+    disciplineOptions: filterDefs?.find((d) => d.key === 'discipline')?.options,
+    selectedDisciplines: filters.discipline ?? [],
     showBack: indexes !== null && level !== null && (level !== indexes.level(0) || Boolean(filters.region?.length)),
     previewPin,
     /** The musician of the profile window: the previewed pin, or one opened by its slug without a pin. */

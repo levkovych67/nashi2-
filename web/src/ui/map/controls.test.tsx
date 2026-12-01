@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BottomSheet } from '../layout/BottomSheet'
 import { Toast, useToast } from '../layout/Toast'
@@ -137,13 +137,40 @@ describe('RegionFilter', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
     fireEvent.click(screen.getByRole('checkbox', { name: /Львівська область/ }))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'xyz' } })
-    expect(screen.getByText('Музикантів за цим запитом не знайдено.')).toBeTruthy()
+    expect(screen.getByText('Митців за цим запитом не знайдено.')).toBeTruthy()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } })
     expect(onApply).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Застосувати' }))
-    expect(onApply).toHaveBeenCalledWith(['KYIV', 'LVIV'])
+    expect(onApply).toHaveBeenCalledWith(['KYIV', 'LVIV'], [])
     fireEvent.click(screen.getByRole('button', { name: 'Скинути' }))
     expect(onReset).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('RegionFilter with «Тип митця» (D-145)', () => {
+  const disciplines = [
+    { value: 'MUSIC', label: 'Музика', count: 3661 },
+    { value: 'PAINTING', label: 'Живопис і графіка', count: 2 },
+    { value: 'SCULPTURE', label: 'Скульптура', count: 0 },
+  ]
+
+  it('offers the disciplines that have artists, each with its glyph and count, and applies them with the regions', () => {
+    const onApply = vi.fn()
+    render(<RegionFilter options={options} selected={[]} disciplineOptions={disciplines} onApply={onApply} onReset={() => {}} />)
+    const group = screen.getByRole('group', { name: 'Тип митця' })
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(2)
+    expect(group.querySelector('svg[data-icon="brush"]')).not.toBeNull()
+    expect(group.textContent).toContain('2')
+    fireEvent.click(within(group).getByRole('checkbox', { name: /Живопис і графіка/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Застосувати' }))
+    expect(onApply).toHaveBeenCalledWith([], ['PAINTING'])
+  })
+
+  it('is left out while only one discipline has artists', () => {
+    render(
+      <RegionFilter options={options} selected={[]} disciplineOptions={[{ value: 'MUSIC', label: 'Музика', count: 3661 }]} onApply={() => {}} onReset={() => {}} />,
+    )
+    expect(screen.queryByRole('group', { name: 'Тип митця' })).toBeNull()
   })
 })
 
@@ -160,7 +187,7 @@ describe('FilterSheet', () => {
     fireEvent.click(open)
     expect(screen.getByRole('dialog', { name: 'Фільтри' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Застосувати' }))
-    expect(props.onApply).toHaveBeenCalledWith(['LVIV', 'KYIV'])
+    expect(props.onApply).toHaveBeenCalledWith(['LVIV', 'KYIV'], [])
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

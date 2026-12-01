@@ -1,6 +1,7 @@
 import Supercluster from 'supercluster'
 import type { components } from '../../api/types.gen'
 import { applyFilters, type FilterState } from '../filters/filterState'
+import type { MapPoint } from './mapData'
 
 type MapPin = components['schemas']['MapPin']
 type RegionStat = components['schemas']['RegionStat']
@@ -63,8 +64,14 @@ function sumCount(acc: CountProps, props: CountProps) {
   acc.count += props.count
 }
 
+/** What the counts read of a pin: a full pin, or its dot of /map/dots before the pins are named (D-147). */
+type Counted = Pick<MapPoint, 'region' | 'placeId' | 'disciplines'>
+
 export function buildIndexes(input: {
+  /** The named pins (/map/details): the markers. Empty until they have come. */
   pins: MapPin[]
+  /** The dots (/map/dots): the counts and the total, before the pins are named; the pins when left out. */
+  points?: readonly Counted[]
   regions: RegionStat[]
   places: PlaceStat[]
   filters: FilterState
@@ -72,16 +79,18 @@ export function buildIndexes(input: {
   mode: AggregationMode
 }): MapIndexes {
   const { pins, regions, places, filters, thresholds, mode } = input
-  const loaded = pins.length > 0
+  const points = input.points && input.points.length > 0 ? input.points : pins
+  const loaded = points.length > 0
   const filtered = applyFilters(pins, filters)
+  const counted = points === pins ? filtered : applyFilters([...points], filters)
 
-  // Before the pins arrive only the server's counts exist; they can honour the region filter but nothing else.
+  // Before the dots arrive only the server's counts exist; they can honour the region filter but nothing else.
   const selectedRegions = filters.region?.length ? new Set(filters.region) : null
   const regionCounts = loaded
-    ? countBy(filtered, (p) => p.region)
+    ? countBy(counted, (p) => p.region)
     : new Map(regions.filter((r) => !selectedRegions || selectedRegions.has(r.code)).map((r) => [r.code, r.count]))
   const placeCounts = loaded
-    ? countBy(filtered, (p) => p.placeId)
+    ? countBy(counted, (p) => p.placeId)
     : new Map(places.filter((p) => !selectedRegions || selectedRegions.has(p.region)).map((p) => [p.placeId, p.count]))
 
   const regionItems: Extract<MapItem, { kind: 'region' }>[] = regions
@@ -117,7 +126,7 @@ export function buildIndexes(input: {
 
   return {
     level,
-    total: loaded ? filtered.length : regionItems.reduce((sum, r) => sum + r.count, 0),
+    total: loaded ? counted.length : regionItems.reduce((sum, r) => sum + r.count, 0),
     items(bbox, zoom) {
       const lvl = level(zoom)
       // the dots are a map layer over all the filtered pins (PinDots), not markers

@@ -9,6 +9,7 @@ type PlaceStat = components['schemas']['PlaceStat']
 
 const pin = (id: string, lon: number, lat: number, placeId = 'p'): MapPin => ({
   id, slug: id, name: id, kind: 'PERSON', lon, lat, region: 'LVIV', placeId, hasAudio: false, hasTrack: false,
+  disciplines: ['MUSIC'],
 })
 const place = (placeId: string, lon: number, lat: number, count: number): PlaceStat => ({
   placeId, name: placeId, region: 'LVIV', type: 'CITY', lon, lat, count,

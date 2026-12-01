@@ -22,6 +22,7 @@ vi.mock('react-map-gl/maplibre', () => ({
 
 const pin = (id: string, lon: number, lat: number): MapPin => ({
   id, slug: id, name: id, kind: 'PERSON', lon, lat, region: 'LVIV', placeId: 'Q36036', hasAudio: false, hasTrack: false,
+  disciplines: ['MUSIC'],
 })
 
 afterEach(() => {

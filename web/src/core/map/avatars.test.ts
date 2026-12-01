@@ -9,7 +9,7 @@ type MapPin = components['schemas']['MapPin']
 
 const FOOTPRINT = 44
 const pin = (id: string, lon: number, lat: number, over: Partial<MapPin> = {}): MapPin => ({
-  id, slug: id, name: id, kind: 'PERSON', lon, lat, region: 'KYIV_CITY', placeId: 'Q1899', hasAudio: false, hasTrack: false, ...over,
+  id, slug: id, name: id, kind: 'PERSON', lon, lat, region: 'KYIV_CITY', placeId: 'Q1899', hasAudio: false, hasTrack: false, disciplines: ['MUSIC'], ...over,
 })
 const px = (p: MapPin, zoom: number): [number, number] => {
   const world = TILE_SIZE * 2 ** zoom

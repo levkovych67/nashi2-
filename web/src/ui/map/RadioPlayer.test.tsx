@@ -9,7 +9,7 @@ type MusicEmbed = components['schemas']['MusicEmbed']
 
 const pin: MapPin = {
   id: 'p1', slug: 'dakhabrakha', name: 'ДахаБраха', kind: 'BAND', lon: 30.52, lat: 50.45, region: 'KYIV_CITY', placeId: 'Q1899',
-  hasAudio: true, hasTrack: true, thumbUrl: 'https://img.example/d.jpg',
+  hasAudio: true, hasTrack: true, thumbUrl: 'https://img.example/d.jpg', disciplines: ['MUSIC'],
 }
 const track: MusicEmbed = { provider: 'DEEZER', kind: 'TRACK', externalId: '78453200', title: 'Шо з-под дуба', url: 'https://www.deezer.com/track/78453200' }
 

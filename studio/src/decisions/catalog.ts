@@ -81,6 +81,15 @@ export const DECISIONS = [
     'IRIS',
   ),
   decision(
+    'map.pin-badge',
+    'Карта',
+    'Позначка дисципліни на піні',
+    'Як на піні з аватаркою видно, музикант це, художник чи письменник?',
+    'LINE_SURFACE',
+    'LINE_ACCENT',
+    'BOLD_INK',
+  ),
+  decision(
     'map.origin-notice',
     'Карта',
     'Пояснення походження',

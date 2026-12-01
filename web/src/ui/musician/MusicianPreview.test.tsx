@@ -26,7 +26,7 @@ const t = createCopy({})
 const MUSICIAN = okean as Musician
 const NO_WORKS = noWorks as Musician
 const pinOf = (m: Musician, over: Partial<MapPin> = {}): MapPin => ({
-  id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: 49.84, lon: 24.03, region: 'LVIV', placeId: 'Q36036', hasAudio: m.hasAudio, hasTrack: false, ...over,
+  id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: 49.84, lon: 24.03, region: 'LVIV', placeId: 'Q36036', hasAudio: m.hasAudio, hasTrack: false, disciplines: m.disciplines, ...over,
 })
 const PIN = pinOf(MUSICIAN, { thumbUrl: 'https://img.example/okean-t.jpg' })
 

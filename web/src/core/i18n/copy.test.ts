@@ -43,7 +43,7 @@ describe('copy', () => {
 
   it('substitutes {name}', () => {
     const t = createCopy({})
-    expect(t('cluster.ariaLabel', { name: 'Львів', count: 3 })).toBe('Львів, музикантів: 3')
+    expect(t('cluster.ariaLabel', { name: 'Львів', count: 3 })).toBe('Львів, митців: 3')
   })
 
   it('has every required key from contracts section 8', () => {

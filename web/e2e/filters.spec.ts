@@ -44,7 +44,7 @@ test('the region list is searchable and several regions combine', async ({ page,
   await page.goto('/')
   await openFilters(page, isMobile)
   await page.getByRole('searchbox').fill('льв')
-  await expect(page.getByRole('checkbox')).toHaveCount(1)
+  await expect(page.getByRole('group', { name: text('filters.region') }).getByRole('checkbox')).toHaveCount(1)
   await page.getByRole('checkbox', { name: /Львівська область/ }).check()
   await page.getByRole('searchbox').fill('')
   await page.getByRole('checkbox', { name: /Київська область/ }).check()
@@ -72,4 +72,43 @@ test('on a phone the filter sheet keeps close, apply and reset on screen', async
   expect(await sheet.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   const body = sheet.locator('.n-sheet__body')
   expect(await body.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+})
+
+test('«Тип митця» narrows the map to the artists of the disciplines, with the regions, and survives a reload (D-145)', async ({ page, isMobile }) => {
+  const painters = pins.filter((p) => p.disciplines.includes('PAINTING'))
+  const paintersInLviv = painters.filter((p) => p.region === 'LVIV')
+  expect(painters.length).toBeGreaterThan(1)
+  await page.goto('/')
+  await expect.poll(() => dotsCount(page)).toBe(pins.length)
+
+  await openFilters(page, isMobile)
+  const kinds = page.getByRole('group', { name: text('filters.discipline') })
+  // every discipline of the fixtures has artists; each chip names it and counts them
+  await expect(kinds.getByRole('checkbox')).toHaveCount(8)
+  await expect(kinds.locator('label').filter({ hasText: text('discipline.PAINTING') })).toContainText(String(painters.length))
+  await kinds.getByRole('checkbox', { name: new RegExp(text('discipline.PAINTING')) }).check()
+  await page.getByRole('button', { name: text('filters.apply') }).click()
+  await expect(page).toHaveURL(/[?&]discipline=PAINTING\b/)
+  await expect.poll(() => dotsCount(page)).toBe(painters.length)
+  if (isMobile) await expect(page.getByTestId('filters-open')).toHaveAccessibleName(activeName(1))
+
+  await page.reload()
+  await expect.poll(() => dotsCount(page)).toBe(painters.length)
+  await openFilters(page, isMobile)
+  await page.getByRole('checkbox', { name: /Львівська область/ }).check()
+  await page.getByRole('button', { name: text('filters.apply') }).click()
+  await expect(page).toHaveURL(/discipline=PAINTING/)
+  await expect(page).toHaveURL(/region=LVIV/)
+  await expect.poll(() => dotsCount(page)).toBe(paintersInLviv.length)
+
+  await openFilters(page, isMobile)
+  await page.getByRole('button', { name: text('filters.reset') }).click()
+  await expect(page).not.toHaveURL(/discipline=/)
+  await expect.poll(() => dotsCount(page)).toBe(pins.length)
+})
+
+test('?discipline=LITERATURE,ACTING draws the writers and the actors, a pin of two counted once', async ({ page }) => {
+  await page.goto('/?discipline=LITERATURE,ACTING')
+  const expected = pins.filter((p) => p.disciplines.some((d) => d === 'LITERATURE' || d === 'ACTING')).length
+  await expect.poll(() => dotsCount(page)).toBe(expected)
 })

@@ -7,6 +7,7 @@ type MusicEmbed = components['schemas']['MusicEmbed']
 
 const pin = (id: string, hasTrack = true): MapPin => ({
   id, slug: id, name: id, kind: 'BAND', lon: 24, lat: 49.8, region: 'LVIV', placeId: 'Q36036', hasAudio: false, hasTrack,
+  disciplines: ['MUSIC'],
 })
 const embed = (provider: MusicEmbed['provider'], kind: MusicEmbed['kind'], externalId: string): MusicEmbed => ({
   provider, kind, externalId, title: externalId, url: `https://example.com/${externalId}`,

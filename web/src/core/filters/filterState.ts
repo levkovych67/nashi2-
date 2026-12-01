@@ -29,12 +29,24 @@ export function writeFilterParams(sp: URLSearchParams, state: FilterState): URLS
   return next
 }
 
-/** OR within a key, AND across keys; the key names the pin field it matches. */
-export function applyFilters(pins: MapPin[], state: FilterState): MapPin[] {
+/** The pin field a filter key matches when it is not the key itself: the type of artist is a list (D-145). */
+const FIELD: Record<string, string> = { discipline: 'disciplines' }
+
+/** What a filter reads of a pin: the full pin, or a dot of /map/dots before the pins are named (D-147). */
+export type Filterable = Pick<MapPin, 'region' | 'disciplines'>
+
+/**
+ * OR within a key, AND across keys; the key names the pin field it matches (`discipline` the list `disciplines`, which
+ * matches when it holds any of the values).
+ */
+export function applyFilters<T extends Filterable>(pins: T[], state: FilterState): T[] {
   const active = Object.entries(state).filter(([, values]) => values.length > 0)
   if (active.length === 0) return pins
   return pins.filter((pin) =>
-    active.every(([key, values]) => values.includes(String((pin as unknown as Record<string, unknown>)[key]))),
+    active.every(([key, values]) => {
+      const value = (pin as unknown as Record<string, unknown>)[FIELD[key] ?? key]
+      return Array.isArray(value) ? value.some((v) => values.includes(String(v))) : values.includes(String(value))
+    }),
   )
 }
 

@@ -25,6 +25,30 @@ test('the page: three previews of real pins, BUBBLE recommended and on the map; 
   await expect(page.locator('.n-topbar [href*="design"]')).toHaveCount(0)
 })
 
+test('map.pin-badge (D-148): three styles over a pin of every discipline; «Обрати» BOLD_INK applies on the map', async ({ page }) => {
+  await page.goto('/design-admin')
+  for (const [style, css] of [['line_surface', 'line-surface'], ['line_accent', 'line-accent'], ['bold_ink', 'bold-ink']]) {
+    const stage = page.getByTestId(`badge-stage-${style}`)
+    await expect(stage.getByTestId('pin')).toHaveCount(8)
+    await expect(stage.locator(`.n-badge--${css}`)).toHaveCount(8)
+    const badges = await stage.getByTestId('pin-badge').evaluateAll((els) => els.map((el) => el.getAttribute('data-badge')))
+    expect(badges).toEqual(['note', 'brush', 'bust', 'compass', 'masks', 'clapper', 'book', 'pixel'])
+  }
+  await expect(page.getByTestId('badge-line_surface')).toContainText('Рекомендую')
+  await expect(page.getByTestId('choose-badge-line_surface')).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByTestId('choose-badge-bold_ink').click()
+  await expect(page.getByTestId('choose-badge-bold_ink')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('decision-map.pin-badge')).toHaveAttribute('data-overridden', 'true')
+  await page.getByRole('link', { name: 'Відкрити карту' }).first().click()
+  await tapDots(page, KYIV)
+  await expect(page.locator('[data-testid="pin"] .n-badge--bold-ink').first()).toBeAttached()
+  await expect(page.locator('[data-testid="pin"] .n-badge--line-surface')).toHaveCount(0)
+  await page.goto('/design-admin')
+  await page.getByTestId('design-admin-reset').click()
+  await expect(page.getByTestId('choose-badge-line_surface')).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('«Програти» plays the dots into pins and back: the pins flow back into their dots and go', async ({ page }) => {
   await page.goto('/design-admin')
   const stage = page.getByTestId('morph-stage-drop')

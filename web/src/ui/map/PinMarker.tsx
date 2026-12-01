@@ -1,7 +1,10 @@
 import { memo, type ComponentType, type CSSProperties } from 'react'
 import type { components } from '../../api/types.gen'
-import { useCopy } from '../../core/i18n/copy'
+import { useCopy, type CopyKey } from '../../core/i18n/copy'
+import type { PinBadgeStyle } from '../../core/map/pinBadge'
 import type { PinMorph } from '../../core/map/pinMorph'
+import { mainDiscipline } from '../../core/musician/kind'
+import { DisciplineBadge } from './DisciplineBadge'
 import { itemKey, morphDelayMs, popDelayMs } from './markers'
 import { usePinInput, type PinInput } from './pinInput'
 import type { PinSkinProps } from './variants/AvatarRing'
@@ -17,7 +20,7 @@ type MapPin = components['schemas']['MapPin']
  * (D-109), not pressable meanwhile. Without `morph` it pops up (D-94). Only the inner visual moves: MapLibre owns the
  * marker element's transform.
  */
-export const PinMarker = memo(function PinMarker({ pin, placeName, playing, selected, skin: Skin, badge: Badge = null, morph = null, leaving = false, onActivate, onHoverStart, onHoverEnd }: {
+export const PinMarker = memo(function PinMarker({ pin, placeName, playing, selected, skin: Skin, badge: Badge = null, disciplineBadge = 'LINE_SURFACE', morph = null, leaving = false, onActivate, onHoverStart, onHoverEnd }: {
   pin: MapPin
   placeName: string
   playing: boolean
@@ -25,6 +28,8 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
   skin: ComponentType<PinSkinProps> | null
   /** audio.desktop-hover skin, drawn next to the pin while it plays */
   badge?: ComponentType | null
+  /** map.pin-badge: the style of the badge of the main discipline on the avatar's corner (D-146, D-148); null: none */
+  disciplineBadge?: PinBadgeStyle | null
   /** map.pin-morph: flows out of (and back into) its dot; null pops up instead */
   morph?: PinMorph | null
   /** no longer an avatar: on its way back into its dot */
@@ -48,7 +53,12 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
       data-has-audio={String(pin.hasAudio)}
       data-playing={playing || undefined}
       data-leaving={leaving || undefined}
-      aria-label={t('pin.ariaLabel', { name: pin.name, place: placeName })}
+      data-discipline={mainDiscipline(pin.disciplines)}
+      aria-label={t('pin.ariaLabel', {
+        name: pin.name,
+        discipline: t(`discipline.${mainDiscipline(pin.disciplines)}` as CopyKey).toLocaleLowerCase('uk'),
+        place: placeName,
+      })}
       aria-pressed={selected}
       aria-hidden={leaving || undefined}
       tabIndex={leaving ? -1 : undefined}
@@ -63,12 +73,18 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
     >
       {morph ? (
         <span className="n-pin-morph">
-          <span className="n-pin-morph__skin">{skin}</span>
+          <span className="n-pin-morph__skin">
+            {skin}
+            {disciplineBadge && <DisciplineBadge disciplines={pin.disciplines} variant={disciplineBadge} />}
+          </span>
           <i className="n-pin-morph__dot" aria-hidden="true" />
           <i className="n-pin-morph__ring" aria-hidden="true" />
         </span>
       ) : (
-        skin
+        <>
+          {skin}
+          {disciplineBadge && <DisciplineBadge disciplines={pin.disciplines} variant={disciplineBadge} />}
+        </>
       )}
       {playing && Badge && <Badge />}
     </button>

@@ -44,6 +44,11 @@
       "variant": "BUBBLE",
       "note": "Пропозиція: BUBBLE (D-114). Варіанти можна порівняти в дизайн-адмінці (лише в режимі розробки)."
     },
+    "map.pin-badge": {
+      "status": "PROPOSED",
+      "variant": "LINE_SURFACE",
+      "note": "Пропозиція: LINE_SURFACE (D-146, D-148; узагальнює ноту D-135). Варіанти можна порівняти на /design-admin у режимі розробки."
+    },
     "map.origin-notice": {
       "status": "APPROVED",
       "variant": "LEGEND_BAR",

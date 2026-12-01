@@ -10,14 +10,26 @@ const STALE_MAP = 10 * MIN
 
 export interface MusiciansParams {
   region?: string[]
+  discipline?: string[]
   q?: string
   sort?: 'NAME' | 'LIKES' | 'RECENT'
   page?: number
   size?: number
 }
 
-export const useMapPins = () =>
-  useQuery({ queryKey: ['map', 'pins'], queryFn: () => apiFetch<S['MapPinsResponse']>('/map/pins'), staleTime: STALE_MAP })
+/** /map/dots (D-147): every pin's dot at start; the map decodes it with core/map/mapData. */
+export const mapDotsQuery = {
+  queryKey: ['map', 'dots'],
+  queryFn: () => apiFetch<S['MapDots']>('/map/dots'),
+  staleTime: STALE_MAP,
+}
+
+/** /map/details (D-147): names, addresses and avatars of the same pins, asked for once the dots are there. */
+export const mapDetailsQuery = {
+  queryKey: ['map', 'details'],
+  queryFn: () => apiFetch<S['MapDetails']>('/map/details'),
+  staleTime: STALE_MAP,
+}
 
 export const useMapRegions = () =>
   useQuery({ queryKey: ['map', 'regions'], queryFn: () => apiFetch<S['RegionStat'][]>('/map/regions'), staleTime: STALE_MAP })

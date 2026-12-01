@@ -2,6 +2,7 @@ import { memo, useMemo, type ComponentType } from 'react'
 import type { components } from '../../api/types.gen'
 import { useDesign } from '../../core/design/config'
 import type { MapItem } from '../../core/map/aggregation'
+import { isPinBadgeStyle, PIN_BADGE_STYLES, type PinBadgeStyle } from '../../core/map/pinBadge'
 import { MORPH_LEAVE_MS, type PinMorph } from '../../core/map/pinMorph'
 import { resolveVariant } from '../variants'
 import { ClusterBubble, type ClusterItem } from './ClusterBubble'
@@ -32,7 +33,10 @@ interface Skins {
   pin: ComponentType<PinSkinProps> | null
   bubble: ComponentType<BubbleSkinProps> | null
   badge: ComponentType | null
+  disciplineBadge: PinBadgeStyle
 }
+
+const badgeStyle = (variant: string): PinBadgeStyle => (isPinBadgeStyle(variant) ? variant : PIN_BADGE_STYLES[0])
 
 /**
  * The map's markers. Each one is memoized on its own props (the item object, its name and its pin's
@@ -57,6 +61,8 @@ export function MapMarkers({ items, names, placeName, numeralRegions, playingId,
       pin: resolveVariant<PinSkinProps>('map.pin', design),
       bubble: resolveVariant<BubbleSkinProps>('map.cluster', design),
       badge: resolveVariant<object>('audio.desktop-hover', design),
+      // map.pin-badge (D-148): the style of the discipline badge; a value the core does not know falls back to the first
+      disciplineBadge: badgeStyle(design.variant('map.pin-badge')),
     }),
     [design],
   )
@@ -108,6 +114,7 @@ const ItemMarker = memo(function ItemMarker({ item, leaving, morph, name, placeN
           selected={selected}
           skin={skins.pin}
           badge={skins.badge}
+          disciplineBadge={skins.disciplineBadge}
           morph={morph}
           leaving={leaving}
           onActivate={handlers.onPin}

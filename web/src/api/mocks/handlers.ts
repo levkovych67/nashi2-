@@ -2,6 +2,8 @@ import { delay, http, HttpResponse } from 'msw'
 import { API_BASE } from '../client'
 import type { components } from '../types.gen'
 import mapPins from '../../../../contracts/fixtures/map-pins.json'
+import mapDots from '../../../../contracts/fixtures/map-dots.json'
+import mapDetails from '../../../../contracts/fixtures/map-details.json'
 import mapRegions from '../../../../contracts/fixtures/map-regions.json'
 import mapPlaces from '../../../../contracts/fixtures/map-places.json'
 import filters from '../../../../contracts/fixtures/filters.json'
@@ -68,7 +70,7 @@ const aborted = new Set<string>()
 const url = (path: string) => `${API_BASE}${path}`
 
 declare global {
-  // e2e switch, set by a test in the page: `{ '/map/pins': 500 }` answers that status, `'network'` drops the request.
+  // e2e switch, set by a test in the page: `{ '/map/dots': 500 }` answers that status, `'network'` drops the request.
   // eslint-disable-next-line no-var
   var __nashiMockFail: Record<string, number | 'network'> | undefined
 }
@@ -82,6 +84,9 @@ function failure(path: string) {
 
 export const handlers = [
   http.get(url('/map/pins'), () => failure('/map/pins') ?? HttpResponse.json(mapPins)),
+  // the site's two steps (D-147): the dots at start, the details after them
+  http.get(url('/map/dots'), () => failure('/map/dots') ?? HttpResponse.json(mapDots)),
+  http.get(url('/map/details'), () => failure('/map/details') ?? HttpResponse.json(mapDetails)),
   http.get(url('/map/regions'), () => failure('/map/regions') ?? HttpResponse.json(mapRegions)),
   http.get(url('/map/places'), () => failure('/map/places') ?? HttpResponse.json(mapPlaces)),
   http.get(url('/filters'), () => failure('/filters') ?? HttpResponse.json(filters)),
@@ -93,6 +98,7 @@ export const handlers = [
     if (failed) return failed
     const sp = new URL(request.url).searchParams
     const regions = sp.getAll('region')
+    const disciplines = sp.getAll('discipline')
     const q = norm(sp.get('q') ?? '')
     const sort = sp.get('sort') ?? 'NAME'
     const page = Math.max(0, Number(sp.get('page') ?? 0))
@@ -109,8 +115,10 @@ export const handlers = [
       hasAudio: m.hasAudio,
       // fixtures carry no date: spread them one per day back from a fixed day so dev/e2e are stable
       publishedAt: new Date(Date.UTC(2026, 10, 28, 9, 0) - i * 86_400_000).toISOString(),
+      disciplines: m.disciplines,
     }))
     if (regions.length) items = items.filter((m) => m.region && regions.includes(m.region))
+    if (disciplines.length) items = items.filter((m) => m.disciplines.some((d) => disciplines.includes(d)))
     if (q.length >= 2) items = items.filter((m) => norm(m.name).includes(q))
     if (sort === 'LIKES') items.sort((a, b) => b.likesCount - a.likesCount)
     else if (sort === 'RECENT') items.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))

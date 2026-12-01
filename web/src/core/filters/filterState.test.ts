@@ -14,8 +14,8 @@ const defs: Def[] = [
   },
 ]
 
-const pin = (id: string, region: Pin['region'], kind: Pin['kind'] = 'PERSON'): Pin => ({
-  id, slug: id, name: id, kind, lat: 50, lon: 30, region, placeId: 'p', hasAudio: false, hasTrack: false,
+const pin = (id: string, region: Pin['region'], kind: Pin['kind'] = 'PERSON', disciplines: Pin['disciplines'] = ['MUSIC']): Pin => ({
+  id, slug: id, name: id, kind, lat: 50, lon: 30, region, placeId: 'p', hasAudio: false, hasTrack: false, disciplines,
 })
 
 describe('filterState', () => {
@@ -41,6 +41,27 @@ describe('filterState', () => {
     expect(applyFilters(pins, { region: ['LVIV', 'ODESA'] }).map((p) => p.id)).toEqual(['a', 'b', 'c'])
     expect(applyFilters(pins, { region: ['LVIV', 'ODESA'], kind: ['BAND'] }).map((p) => p.id)).toEqual(['c'])
     expect(applyFilters(pins, { region: ['KYIV'] })).toEqual([])
+  })
+
+  it('the discipline filter matches a pin that has any of the chosen disciplines, main or not (D-145)', () => {
+    const pins = [
+      pin('singer', 'LVIV'),
+      pin('poet-painter', 'LVIV', 'PERSON', ['LITERATURE', 'PAINTING']),
+      pin('actor', 'ODESA', 'PERSON', ['ACTING']),
+    ]
+    expect(applyFilters(pins, { discipline: ['PAINTING'] }).map((p) => p.id)).toEqual(['poet-painter'])
+    expect(applyFilters(pins, { discipline: ['ACTING', 'MUSIC'] }).map((p) => p.id)).toEqual(['singer', 'actor'])
+    expect(applyFilters(pins, { discipline: ['LITERATURE'], region: ['ODESA'] })).toEqual([])
+    expect(applyFilters(pins, { discipline: ['SCULPTURE'] })).toEqual([])
+  })
+
+  it('parses discipline=PAINTING,ACTING against its definition', () => {
+    const withDisciplines: Def[] = [...defs, {
+      key: 'discipline', label: 'Тип митця', type: 'MULTI_SELECT',
+      options: ['MUSIC', 'PAINTING', 'ACTING'].map((value) => ({ value, label: value, count: 1 })),
+    }]
+    expect(parseFilterParams(new URLSearchParams('discipline=PAINTING,ACTING,JUGGLING'), withDisciplines))
+      .toEqual({ discipline: ['PAINTING', 'ACTING'] })
   })
 
   it('counts active filters by selected values', () => {

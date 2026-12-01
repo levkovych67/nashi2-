@@ -2,10 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ApiProblem } from '../../api/client'
-import { useFilters, useMapPins, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
+import { useFilters, useMapPlaces, useMapRegions, usePublicConfig } from '../../api/queries'
 import { useDesign } from '../design/config'
 import { parseFilterParams, writeFilterParams, type FilterState } from '../filters/filterState'
 import { buildIndexes, type AggregationMode, type MapIndexes } from './aggregation'
+import { useMapData } from './useMapData'
 
 export function useMapModel(): {
   indexes: MapIndexes | null
@@ -18,7 +19,7 @@ export function useMapModel(): {
 } {
   const [searchParams, setSearchParams] = useSearchParams()
   const mode = useDesign().variant('map.aggregation') as AggregationMode
-  const pinsQuery = useMapPins()
+  const data = useMapData()
   const regionsQuery = useMapRegions()
   const placesQuery = useMapPlaces()
   const filtersQuery = useFilters()
@@ -40,7 +41,7 @@ export function useMapModel(): {
     [defs, setSearchParams],
   )
 
-  const pins = pinsQuery.data?.pins
+  const { pins, points } = data
   const regions = regionsQuery.data
   const places = placesQuery.data
   const map = configQuery.data?.map
@@ -51,13 +52,14 @@ export function useMapModel(): {
     if (!regions || !places || regionMaxZoom === undefined || placeMaxZoom === undefined) return null
     return buildIndexes({
       pins: pins ?? [],
+      points: points ?? [],
       regions,
       places,
       filters,
       thresholds: { regionMaxZoom, placeMaxZoom },
       mode,
     })
-  }, [pins, regions, places, filters, regionMaxZoom, placeMaxZoom, mode])
+  }, [pins, points, regions, places, filters, regionMaxZoom, placeMaxZoom, mode])
 
   const queryClient = useQueryClient()
   const retry = useCallback(
@@ -65,7 +67,7 @@ export function useMapModel(): {
     [queryClient],
   )
 
-  const queries = [pinsQuery, regionsQuery, placesQuery, filtersQuery, configQuery]
-  const error = (queries.find((q) => q.error)?.error as ApiProblem | undefined) ?? null
-  return { indexes, filters, setFilters, loading: queries.some((q) => q.isPending), error, retry }
+  const queries = [regionsQuery, placesQuery, filtersQuery, configQuery]
+  const error = data.error ?? (queries.find((q) => q.error)?.error as ApiProblem | undefined) ?? null
+  return { indexes, filters, setFilters, loading: data.isPending || queries.some((q) => q.isPending), error, retry }
 }

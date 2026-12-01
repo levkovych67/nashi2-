@@ -14,7 +14,7 @@ import { HeartBurst } from './musician/variants/HeartBurst'
 
 // Registry of IMPLEMENTED variants per decision (one per decision: the customer's selection), filled in by the UI
 // tasks. Decisions that are core configuration (not components) never appear here.
-export const CORE_CONFIG_DECISIONS: readonly DecisionId[] = ['map.aggregation', 'map.initial-view', 'map.pin-morph', 'audio.mobile-trigger']
+export const CORE_CONFIG_DECISIONS: readonly DecisionId[] = ['map.aggregation', 'map.initial-view', 'map.pin-morph', 'map.pin-badge', 'audio.mobile-trigger']
 
 export type VariantRegistry = Partial<Record<DecisionId, Record<string, ComponentType<any>>>>
 

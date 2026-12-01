@@ -16,6 +16,7 @@ const musician = (slug: string, publishedAt?: string): MusicianListItem => ({
   region: 'LVIV',
   likesCount: 0,
   hasAudio: false,
+  disciplines: ['MUSIC'],
   ...(publishedAt ? { publishedAt } : {}),
 })
 const iso = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h).toISOString()

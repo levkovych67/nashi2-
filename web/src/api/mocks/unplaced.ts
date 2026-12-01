@@ -1,7 +1,7 @@
 import type { components } from '../types.gen'
 
 /**
- * Musicians with a profile but no pin: most of the newest come from the Wikipedia import without a place. The contract
+ * Artists with a profile but no pin: most of the newest come from the Wikipedia import without a place. The contract
  * fixtures hold only musicians with a pin (their tests tie every profile to one), so the mock keeps these here; they
  * are the newest musicians, at the top of «Останні».
  */
@@ -11,6 +11,8 @@ export const UNPLACED: components['schemas']['MusicianDetails'][] = [
     slug: 'kalush',
     name: 'Kalush',
     kind: 'BAND',
+    disciplines: ['MUSIC'],
+    gender: null,
     tagline: 'український хіп-хоп гурт',
     summary: 'Kalush — український хіп-хоп гурт, заснований 2019 року.',
     description: 'Kalush — український хіп-хоп гурт, заснований 2019 року.',

@@ -4,7 +4,10 @@ import { useDesignAdmin } from '../core/design/AdminDesignRoot'
 import { loadDesignConfig, useDesign } from '../core/design/config'
 import { DEFAULT_VARIANTS, SUPPORTED_VARIANTS } from '../core/design/defaults'
 import type { DecisionId } from '../core/design/types'
+import { PIN_BADGE_STYLES, type PinBadgeStyle } from '../core/map/pinBadge'
 import { MORPH_ENTER_MS, MORPH_LEAVE_MS, PIN_MORPHS, type PinMorph } from '../core/map/pinMorph'
+import { BadgePreview } from '../ui/designAdmin/BadgePreview'
+import { BADGE_INFO } from '../ui/designAdmin/badges'
 import { MorphPreview } from '../ui/designAdmin/MorphPreview'
 import { MORPH_INFO } from '../ui/designAdmin/morphs'
 import { prefersReducedMotion } from '../ui/map/viewport'
@@ -80,8 +83,41 @@ function MorphCard({ morph, chosen, reduced, onChoose }: { morph: PinMorph; chos
   )
 }
 
+function BadgeCard({ variant, chosen, onChoose }: { variant: PinBadgeStyle; chosen: boolean; onChoose(): void }) {
+  const info = BADGE_INFO[variant]
+  const titleId = `badge-${variant.toLowerCase()}-title`
+  return (
+    <article className="n-card n-design-admin__morph" aria-labelledby={titleId} data-testid={`badge-${variant.toLowerCase()}`} data-chosen={chosen || undefined}>
+      <BadgePreview variant={variant} />
+      <h3 id={titleId} className="n-design-admin__name">
+        {info.name} <code>{variant}</code>
+        {info.recommended && <span className="n-design-admin__tag n-design-admin__tag--accent">Рекомендую</span>}
+        {chosen && <span className="n-design-admin__tag">Зараз на карті</span>}
+      </h3>
+      <p>{info.description}</p>
+      <ul className="n-design-admin__pros">
+        <li>
+          <b>Плюс.</b> {info.plus}
+        </li>
+        <li>
+          <b>Мінус.</b> {info.minus}
+        </li>
+      </ul>
+      <button
+        type="button"
+        className={chosen ? 'n-button' : 'n-button n-button--primary'}
+        aria-pressed={chosen}
+        data-testid={`choose-badge-${variant.toLowerCase()}`}
+        onClick={onChoose}
+      >
+        {chosen ? 'Обрано' : 'Обрати'}
+      </button>
+    </article>
+  )
+}
+
 /**
- * /design-admin (D-110…D-117), on in development only (D-111): previews of the three ways a dot flows into its pin,
+ * /design-admin (D-110…D-117, D-148), on in development only (D-111): previews of the three ways a dot flows into its pin,
  * with a choice that applies to the whole app in this browser at once, and an override for every other decision of
  * the registry. A local experiment, not an approval: the studio approves (studio/handoff/decisions.json).
  */
@@ -94,6 +130,7 @@ export default function DesignAdminPage() {
   const base = useMemo(() => (admin ? loadDesignConfig(admin.base) : null), [admin])
   if (!admin || !base) return null
   const current = design.variant('map.pin-morph')
+  const badge = design.variant('map.pin-badge')
   const overridden = Object.keys(admin.overrides).length
   return (
     <div className="n-design-admin" data-testid="design-admin">
@@ -127,6 +164,22 @@ export default function DesignAdminPage() {
           <div className="n-design-admin__morphs">
             {PIN_MORPHS.map((morph) => (
               <MorphCard key={morph} morph={morph} chosen={current === morph} reduced={reduced} onChoose={() => admin.set('map.pin-morph', morph)} />
+            ))}
+          </div>
+        </section>
+
+        <section className="n-design-admin__section" aria-labelledby="design-admin-badge">
+          <div className="n-design-admin__lead">
+            <h2 id="design-admin-badge">Позначка дисципліни на піні</h2>
+            <p>
+              Маленький значок у куті піна з аватаркою: нота — музика, пензель — живопис, бюст — скульптура, циркуль —
+              архітектура й дизайн, маска — акторство, хлопавка — режисура, книга — література, екран — цифрові медіа.
+              Митець кількох дисциплін — значок основної. Цяточки без значка.
+            </p>
+          </div>
+          <div className="n-design-admin__morphs">
+            {PIN_BADGE_STYLES.map((variant) => (
+              <BadgeCard key={variant} variant={variant} chosen={badge === variant} onChoose={() => admin.set('map.pin-badge', variant)} />
             ))}
           </div>
         </section>

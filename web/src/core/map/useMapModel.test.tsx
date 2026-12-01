@@ -58,7 +58,7 @@ describe('useMapModel', () => {
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     server.use(
-      http.get('*/map/pins', async () => {
+      http.get('*/map/dots', async () => {
         if (fail) return HttpResponse.error()
         await gate
         return undefined // the fixture handler answers

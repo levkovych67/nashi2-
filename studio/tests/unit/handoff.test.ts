@@ -27,7 +27,7 @@ const run = (decisions: unknown, source = root) =>
   })
 
 describe('передача дизайн-рішень', () => {
-  it('включає всі 18 рішень і позначає початкові значення як пропозиції', async () => {
+  it('включає всі 19 рішень і позначає початкові значення як пропозиції', async () => {
     const r = await run({
       'like.button': {
         status: 'PROPOSED',
@@ -50,7 +50,7 @@ describe('передача дизайн-рішень', () => {
     const read = (path: string) =>
       readFile(join(workspace, 'bundle', path), 'utf8')
     const file = JSON.parse(await read('decisions.json'))
-    expect(Object.keys(file.decisions)).toHaveLength(18)
+    expect(Object.keys(file.decisions)).toHaveLength(19)
     expect(file.decisions['like.button']).toMatchObject({
       variant: 'APPLAUSE',
       params: { maxBatch: 50 },

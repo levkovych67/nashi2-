@@ -314,7 +314,7 @@ export const FINDINGS: AuditFinding[] = [
     'Назва кнопки пояснює дію навіть без зображення',
     'Окремий маркер називає артиста, а стек також повідомляє кількість інших людей і дію. Бульбашки мають доступну назву для наближення.',
     'Зберегти назви кнопок, помітний фокус і доступ до всіх імен зі списку.',
-    ['map.pin', 'map.cluster', 'audio.desktop-hover'],
+    ['map.pin', 'map.cluster', 'audio.desktop-hover', 'map.pin-badge'],
     'src/features/map/components/StackMarker.tsx#L32',
     'kyiv-stack',
   ),

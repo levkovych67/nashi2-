@@ -18,7 +18,7 @@ type MapPin = components['schemas']['MapPin']
 
 const pin = (over: Partial<MapPin> = {}): MapPin => ({
   id: 'id-1', slug: 'okean-elzy', name: 'Океан Ельзи', kind: 'BAND', lon: 24, lat: 49.8, region: 'LVIV',
-  placeId: 'Q36036', hasAudio: true, hasTrack: false, ...over,
+  placeId: 'Q36036', hasAudio: true, hasTrack: false, disciplines: ['MUSIC'], ...over,
 })
 afterEach(cleanup)
 
@@ -45,6 +45,27 @@ function renderPin(over: Partial<ComponentProps<typeof PinMarker>> = {}) {
 }
 
 describe('PinMarker', () => {
+  it('wears the badge of its main discipline in the style of map.pin-badge, named in its label (D-146, D-148)', () => {
+    const { button } = renderPin({ pin: pin({ disciplines: ['LITERATURE', 'PAINTING'], name: 'Тарас Гайовий' }) })
+    const badge = button.querySelector('[data-testid="pin-badge"]')!
+    expect(badge.getAttribute('data-badge')).toBe('book')
+    expect(badge.getAttribute('aria-hidden')).toBe('true')
+    expect(badge.classList.contains('n-badge--line-surface')).toBe(true)
+    expect(button.getAttribute('aria-label')).toBe('Тарас Гайовий, література, Львів')
+    expect(button.dataset.discipline).toBe('LITERATURE')
+    cleanup()
+    const bold = renderPin({ pin: pin(), disciplineBadge: 'BOLD_INK' }).button.querySelector('[data-testid="pin-badge"]')!
+    expect(bold.getAttribute('data-badge')).toBe('note')
+    expect(bold.classList.contains('n-badge--bold-ink')).toBe(true)
+    cleanup()
+    expect(renderPin({ disciplineBadge: null }).button.querySelector('[data-testid="pin-badge"]')).toBeNull()
+  })
+
+  it('a morphing pin keeps its badge inside the visual that flows out of the dot, so the dot has none', () => {
+    const { button } = renderPin({ morph: 'BUBBLE' })
+    expect(button.querySelector('.n-pin-morph__skin [data-testid="pin-badge"]')).not.toBeNull()
+  })
+
   it('draws the playing badge next to the pin only while it plays', () => {
     const { rerender } = render(
       <PinMarker pin={pin()} placeName="Львів" playing={false} selected={false} skin={AvatarRing} badge={EqualizerBadge} onActivate={vi.fn()} onHoverStart={vi.fn()} onHoverEnd={vi.fn()} />,
@@ -58,7 +79,7 @@ describe('PinMarker', () => {
 
   it('carries the e2e contract and names the musician and the place', () => {
     const { button } = renderPin()
-    expect(button).toBe(screen.getByRole('button', { name: 'Океан Ельзи, Львів' }))
+    expect(button).toBe(screen.getByRole('button', { name: 'Океан Ельзи, музика, Львів' }))
     expect(button.dataset.slug).toBe('okean-elzy')
     expect(button.dataset.hasAudio).toBe('true')
   })
@@ -153,7 +174,7 @@ describe('RegionBubble', () => {
     const onSelect = vi.fn()
     const item = { kind: 'region' as const, code: 'LVIV' as const, name: 'Львівська область', lon: 24, lat: 49.7, count: 484 }
     render(<RegionBubble item={item} choropleth={false} skin={BubbleCount} onSelect={onSelect} />)
-    const button = screen.getByRole('button', { name: 'Львівська область, музикантів: 484' })
+    const button = screen.getByRole('button', { name: 'Львівська область, митців: 484' })
     expect(button.dataset.testid).toBe('region-bubble')
     fireEvent.click(button)
     expect(onSelect).toHaveBeenCalledWith(item)

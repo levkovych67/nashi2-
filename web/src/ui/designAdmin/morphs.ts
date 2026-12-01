@@ -30,7 +30,8 @@ export const MORPH_INFO: Record<PinMorph, { name: string; description: string; p
 }
 
 const sample = (id: string, name: string, x: number, y: number, hasAudio = false): MapPin & { x: number; y: number } => ({
-  id, slug: id, name, kind: 'BAND', lon: 0, lat: 0, region: 'KYIV_CITY', placeId: 'Q1899', hasAudio, hasTrack: false, x, y,
+  id, slug: id, name, kind: 'BAND', lon: 0, lat: 0, region: 'KYIV_CITY', placeId: 'Q1899', hasAudio, hasTrack: false,
+  disciplines: ['MUSIC'], x, y,
 })
 
 /** Six pins on a preview stage: where they stand, in % of the stage (no map, no network). */

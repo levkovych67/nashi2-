@@ -9,6 +9,9 @@ import { RECENT_MUSICIANS } from '../../api/queries'
 import type { components } from '../../api/types.gen'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import type { DesignConfig } from '../../core/design/types'
+import mapDots from '../../../../contracts/fixtures/map-dots.json'
+import mapDetails from '../../../../contracts/fixtures/map-details.json'
+import { decodeDots, joinDetails } from '../../core/map/mapData'
 import { useMapController } from './useMapController'
 
 type MapPin = components['schemas']['MapPin']
@@ -25,10 +28,22 @@ const player = vi.hoisted(() => ({
 }))
 vi.mock('../../core/audio/useFragmentPlayer', () => ({ useFragmentPlayer: () => ({ ...player }) }))
 
+/** The pins MSW serves as /map/dots and /map/details (D-147), named, in their order. */
+const FIXTURE_PINS = joinDetails(
+  decodeDots(mapDots as components['schemas']['MapDots']),
+  mapDetails as components['schemas']['MapDetails'],
+  mapDots.version,
+)!
+const LVIV_COUNT = FIXTURE_PINS.filter((p) => p.region === 'LVIV').length
+/** The named pin of a dot. */
+const pinAt = (dot: { index: number }) => FIXTURE_PINS[dot.index]
+
 // A pin from contracts/fixtures/map-pins.json, served by MSW.
+const round4 = (degrees: number) => Math.round(degrees * 1e4) / 1e4
+
 const okeanElzy: MapPin = {
   id: '945a9193544ad1ca7a278141', slug: 'okean-elzy', name: 'Океан Ельзи', kind: 'BAND', hasAudio: true, hasTrack: false,
-  lat: 49.828536358078686, lon: 24.021302050093865, region: 'LVIV', placeId: 'Q36036',
+  lat: 49.828536358078686, lon: 24.021302050093865, region: 'LVIV', placeId: 'Q36036', disciplines: ['MUSIC'],
 }
 
 let search = ''
@@ -150,7 +165,7 @@ describe('useMapController', () => {
     })
 
     it('a server error says the generic message', async () => {
-      server.use(http.get('*/map/pins', () => new HttpResponse(null, { status: 500 })))
+      server.use(http.get('*/map/dots', () => new HttpResponse(null, { status: 500 })))
       const { result } = setup()
       await waitFor(() => expect(result.current.loadError).toBe('errors.generic'))
     })
@@ -191,7 +206,8 @@ describe('useMapController', () => {
       const { result, flyTo } = setupAt('/?musician=okean-elzy')
       await waitFor(() => expect(result.current.previewPin?.slug).toBe('okean-elzy'))
       expect(flyTo).toHaveBeenCalledTimes(1)
-      expect(flyTo.mock.calls[0][0]).toMatchObject({ center: [okeanElzy.lon, okeanElzy.lat], zoom: 16 })
+      // the pin as /map/dots has it, ×10⁴ (D-147)
+      expect(flyTo.mock.calls[0][0]).toMatchObject({ center: [round4(okeanElzy.lon), round4(okeanElzy.lat)], zoom: 16 })
       expect(result.current.toast).toBeNull()
       expect(player.gesture).not.toHaveBeenCalled()
       await waitFor(() => expect(search).toBe(''))
@@ -261,9 +277,9 @@ describe('useMapController', () => {
 
   it('the dots stand for the musicians that match the filters', async () => {
     const { result } = setup()
-    await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
+    await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
     act(() => result.current.handlers.applyRegions(['LVIV']))
-    await waitFor(() => expect(result.current.dotPins).toHaveLength(484))
+    await waitFor(() => expect(result.current.dotPins).toHaveLength(LVIV_COUNT))
   })
 
   describe('back from another page', () => {
@@ -424,14 +440,14 @@ describe('useMapController', () => {
 
     it('the overview is dots: no markers, every filtered pin a dot', async () => {
       const { result } = setup(dots)
-      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
       act(() => result.current.handlers.onViewport(UKRAINE))
       expect(result.current.level).toBe('DOTS')
       expect(result.current.dots).toBe(true)
       expect(result.current.items).toEqual([])
       expect(result.current.showBack).toBe(false)
       act(() => result.current.handlers.applyRegions(['LVIV']))
-      await waitFor(() => expect(result.current.dotPins).toHaveLength(484))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(LVIV_COUNT))
       expect(result.current.dotPins.every((p) => p.region === 'LVIV')).toBe(true)
     })
 
@@ -456,7 +472,7 @@ describe('useMapController', () => {
       const { result } = setup(dots)
       await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
       act(() => result.current.handlers.onViewport(LVIV_PINS))
-      const lviv = result.current.dotPins.filter((p) => p.lon >= 23.9 && p.lon <= 24.2 && p.lat >= 49.7 && p.lat <= 49.95)
+      const lviv = result.current.dotPins.filter((p) => p.lon >= 23.9 && p.lon <= 24.2 && p.lat >= 49.7 && p.lat <= 49.95).map(pinAt)
       const shown = new Set(result.current.items.map((i) => (i.kind === 'pin' ? i.pin.id : '')))
       const hidden = lviv.find((p) => !shown.has(p.id))!
       act(() => result.current.handlers.onPin(hidden, 'mouse'))
@@ -525,7 +541,7 @@ describe('useMapController', () => {
 
     it('shades every region by its count at region level, with numerals and the legend', async () => {
       const { result } = setup(approved)
-      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
       act(() => result.current.handlers.onViewport(UKRAINE))
       expect(result.current.level).toBe('REGION')
       expect(result.current.numeralRegions).toBe(true)
@@ -547,7 +563,7 @@ describe('useMapController', () => {
 
     it('the PROPOSED default (REGION_PLACE_PIN) has neither', async () => {
       const { result } = setup()
-      await waitFor(() => expect(result.current.dotPins).toHaveLength(3661))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
       act(() => result.current.handlers.onViewport(UKRAINE))
       expect(result.current.level).toBe('REGION')
       expect(result.current.numeralRegions).toBe(false)

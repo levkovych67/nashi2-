@@ -32,6 +32,8 @@ export default function MapPage() {
   const filterProps = {
     options: map.regionOptions ?? [],
     selected: map.selectedRegions,
+    disciplineOptions: map.disciplineOptions,
+    selectedDisciplines: map.selectedDisciplines,
     activeCount: map.activeFilterCount,
     onApply: handlers.applyRegions,
   }
