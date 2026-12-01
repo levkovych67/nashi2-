@@ -20,5 +20,5 @@ test-results/
 dist-lhci/
 .lighthouseci/
 /infra/.last-good-tag
-/scraper/.data/
+/scraper/.data*/
 /scraper/.env
