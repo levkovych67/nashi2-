@@ -216,6 +216,22 @@ class MusicianMapperTest {
     }
 
     @Test
+    void worksGoUpToTheirOwnCapOfAHundredWhileOtherMaterialsStayAtTwenty() {
+        List<Work> works = new ArrayList<>();
+        List<Video> videos = new ArrayList<>();
+        for (int i = 0; i < 120; i++) {
+            works.add(new Work("Твір " + i, 1900 + i, WorkType.PAINTING, null));
+            videos.add(new Video(String.format("%011d", i), "v" + i));
+        }
+        Artist a = base().enrichment(enrichment(List.of(), works, videos, List.of(), List.of())).build();
+
+        MusicianDetails d = mapper.toDetails(a);
+
+        assertThat(d.materials().works()).hasSize(MusicianMapper.MAX_WORKS).containsExactlyElementsOf(works.subList(0, 100));
+        assertThat(d.materials().videos()).hasSize(MusicianMapper.MAX_ITEMS);
+    }
+
+    @Test
     void enrichmentWorksAndVideosReplaceWikipediaOnes() {
         Work w = new Work("Новий", 2020, WorkType.ALBUM, null);
         Artist a = base().works(List.of(new Work("Старий", 2000, WorkType.ALBUM, null)))

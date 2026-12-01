@@ -56,7 +56,8 @@ class EnrichmentValidatorTest {
     void twentyOneItemsOfAnyKindAreRejectedWithTheirField() {
         Builder b = valid();
         assertThat(fields(b.images(times(21, image())).build())).containsExactly("images");
-        assertThat(fields(valid().works(times(21, b.works.get(0))).build())).containsExactly("works");
+        assertThat(fields(valid().works(times(100, b.works.get(0))).build())).isEmpty();
+        assertThat(fields(valid().works(times(101, b.works.get(0))).build())).containsExactly("works");
         assertThat(fields(valid().videos(times(21, b.videos.get(0))).build())).containsExactly("videos");
         assertThat(fields(valid().music(times(21, b.music.get(0))).build())).containsExactly("music");
         assertThat(fields(valid().projects(times(21, b.projects.get(0))).build())).containsExactly("projects");

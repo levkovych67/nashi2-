@@ -19,7 +19,8 @@ import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
 /**
- * Every rule of {@code EnrichmentInput} (D-75, contract): at most {@value #MAX_ITEMS} items of each kind, biography
+ * Every rule of {@code EnrichmentInput} (D-75, contract): at most {@value #MAX_ITEMS} items of each kind (works:
+ * {@value #MAX_WORKS}, D-151), biography
  * limits, absolute {@code http(s)} URLs ({@code https} for photos), YouTube ids and music embed ids, and every
  * required field and list element present. Field paths are the contract's ({@code images[2].credit.sourceUrl}).
  * Nothing invalid reaches the database, so {@code MusicianMapper} never meets a null element or URL.
@@ -28,6 +29,7 @@ import java.util.regex.Pattern;
 public class EnrichmentValidator {
 
     static final int MAX_ITEMS = MusicianMapper.MAX_ITEMS;
+    static final int MAX_WORKS = MusicianMapper.MAX_WORKS;
     static final int MAX_PARAGRAPHS = 30;
     static final int MAX_PARAGRAPH = 2000;
     static final int MAX_BIOGRAPHY = 20_000;
@@ -54,7 +56,7 @@ public class EnrichmentValidator {
             biography(in.biography(), e);
         }
         list(in.images(), "images", MAX_ITEMS, e, (i, p) -> image(i, p, e));
-        list(in.works(), "works", MAX_ITEMS, e, (w, p) -> work(w, p, e));
+        list(in.works(), "works", MAX_WORKS, e, (w, p) -> work(w, p, e));
         list(in.videos(), "videos", MAX_ITEMS, e, (v, p) -> video(v, p, e));
         list(in.music(), "music", MAX_ITEMS, e, (m, p) -> music(m, p, e));
         list(in.projects(), "projects", MAX_ITEMS, e, (pr, p) -> project(pr, p, e));

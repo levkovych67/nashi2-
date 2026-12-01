@@ -270,7 +270,7 @@ test('enrichment schemas: fields, required lists, nullability and limits', () =>
   const d = S.MusicianDetails.properties;
   for (const [n, p] of [['images', d.images], ['links', d.links], ['projects', d.projects], ['products', d.products],
     ['works', S.Materials.properties.works], ['videos', S.Materials.properties.videos], ['music', S.Materials.properties.music]]) {
-    assert.equal(p.maxItems, 20, `${n} maxItems`);
+    assert.equal(p.maxItems, n === 'works' ? 100 : 20, `${n} maxItems`); // works: D-151
   }
   assert.equal(S.Materials.properties.music.items.$ref, '#/components/schemas/MusicEmbed');
 });
@@ -505,7 +505,7 @@ test('admin schemas: fields, required lists, nullability and limits', () => {
   const items = { images: 'ImageInput', works: 'Work', videos: 'Video', music: 'MusicEmbed', projects: 'Project',
     products: 'Product', links: 'LinkInput' };
   for (const [f, ref] of Object.entries(items)) {
-    assert.equal(i[f].maxItems, 20, `${f} maxItems`);
+    assert.equal(i[f].maxItems, f === 'works' ? 100 : 20, `${f} maxItems`); // works: D-151
     assert.equal(i[f].items.$ref, `#/components/schemas/${ref}`, `${f} items`);
   }
   const b = S.BiographyInput.properties;

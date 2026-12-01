@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Discipline, EnrichmentTarget } from "../src/backend/types.ts";
-import { readDraft } from "../src/claude/drafts.ts";
-import { checkManual, ingestManual, prepareManual, proRussianHits, responsePath, skipPath, taskPath } from "../src/claude/manual.ts";
+import { draftPath, readDraft } from "../src/claude/drafts.ts";
+import { checkManual, ingestManual, prepareManual, previousPath, proRussianHits, responsePath, skipPath, taskPath } from "../src/claude/manual.ts";
 import { ARTS_PROMPT_VERSION } from "../src/claude/prompt.ts";
 import type { ArtsProfileDraft } from "../src/claude/schema.ts";
 import { readSpend } from "../src/claude/spend.ts";
@@ -179,6 +179,35 @@ describe("manual mode: prepare → answer → check → ingest", () => {
     const flagged = JSON.parse(await readFile(join(dir, "manual", "pro-russian.json"), "utf8"));
     expect(flagged.ru).toMatchObject({ name: "Марія Малярка ru", slug: "slug-ru" });
     expect(flagged.ru.hits[0].snippet).toContain("Народний артист Росії");
+  });
+
+  it("after the works cap is raised (D-151) only drafts the old cap cut are prepared again, with the old answer as the base", async () => {
+    await seed(painterBundle("full"));
+    await seed(painterBundle("short"));
+    await seed(painterBundle("nofit"));
+    await prepareManual(cfg);
+    const docWorks = (n: number) => Array.from({ length: n }, (_, i) => ({ candidateId: null, title: `Твір ${i}`, type: "PAINTING" as const, year: 1900 + i, documentIds: ["wp-uk"] }));
+    await write(responsePath(dir, "full"), answer({ works: docWorks(20) }));
+    await write(responsePath(dir, "short"), answer({ works: docWorks(5) }));
+    await write(responsePath(dir, "nofit"), answer({ works: docWorks(1) }));
+    expect((await ingestManual(cfg)).done).toEqual(["full", "short"]);
+    // as if the drafts were made with the first arts prompt
+    for (const id of ["full", "short", "nofit"]) {
+      const state = (await readState(id, dir))!;
+      state.synthesize!.promptVersion = "2026-12-01.1";
+      await writeState(state, dir);
+      const meta = JSON.parse(await readFile(join(dir, "manual", "requests", `${id}.meta.json`), "utf8"));
+      await write(join(dir, "manual", "requests", `${id}.meta.json`), { ...meta, promptVersion: "2026-12-01.1" });
+    }
+    for (const id of ["full", "short"]) {
+      const file = (await readDraft(dir, id))!;
+      await write(draftPath(dir, id), { ...file, promptVersion: "2026-12-01.1" });
+    }
+    const p = await prepareManual(cfg);
+    expect(p.prepared).toEqual(["full"]);
+    expect(JSON.parse(await readFile(previousPath(dir, "full"), "utf8")).works).toHaveLength(20);
+    expect(await readFile(taskPath(dir, "full"), "utf8")).toContain(previousPath(dir, "full"));
+    expect((await checkManual(cfg, "full")).issues).toEqual(["немає відповіді"]);
   });
 
   it("an answer to an older bundle is stale and the task is written again for the new one", async () => {

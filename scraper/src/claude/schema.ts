@@ -3,7 +3,7 @@ import { z } from "zod";
 import { WORK_TYPES } from "../backend/types.ts";
 import type { Profile } from "../disciplines.ts";
 
-/** At most this many items of each kind end up in a profile (D-75). Applied after Claude (assemble), not by the schema. */
+/** At most this many items of each kind end up in a profile (D-75; works: MAX_WORKS, D-151). Applied after Claude (assemble), not by the schema. */
 export const MAX_ITEMS_PER_KIND = 20;
 
 export const SOURCE_VERDICTS = ["SAME", "DIFFERENT", "UNSURE"] as const;

@@ -1339,7 +1339,7 @@ components:
           items: { $ref: '#/components/schemas/ClipSummary' }
         works:
           type: array
-          maxItems: 20
+          maxItems: 100
           items: { $ref: '#/components/schemas/Work' }
         videos:
           type: array
@@ -1606,7 +1606,7 @@ components:
     EnrichmentInput:
       type: object
       description: |
-        Збагачення митця, яке замінює попереднє цілком. Кожного виду матеріалів — не більше 20 (D-75).
+        Збагачення митця, яке замінює попереднє цілком. Кожного виду матеріалів — не більше 20 (D-75), робіт — не більше 100 (D-151).
         Посилання — абсолютні `http(s)` URL до 2048 символів; `videos[].youtubeId` — `^[A-Za-z0-9_-]{11}$`;
         `music[].externalId` — за правилами `MusicEmbed`; назви (`works[].title`, `videos[].title`,
         `projects[].name`, `products[].title`) непорожні. Помилки — `400` з `errors[].field` на кшталт
@@ -1631,7 +1631,7 @@ components:
           items: { $ref: '#/components/schemas/ImageInput' }
         works:
           type: array
-          maxItems: 20
+          maxItems: 100
           items: { $ref: '#/components/schemas/Work' }
         videos:
           type: array

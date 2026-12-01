@@ -300,7 +300,9 @@ describe("EnrichmentInput schema", () => {
     expect(problems((i) => (i.links[0]!.platform = "MYSPACE" as never))).toContain("links[0].platform");
     expect(problems((i) => (i.links[0]!.url = "ftp://x"))).toContain("links[0].url");
     expect(problems((i) => (i.contentHash = "abc"))).toContain("contentHash");
-    expect(problems((i) => (i.works = Array.from({ length: 21 }, () => i.works[0]!)))).toContain("works");
+    expect(problems((i) => (i.works = Array.from({ length: 100 }, () => i.works[0]!)))).not.toContain("works"); // D-151
+    expect(problems((i) => (i.works = Array.from({ length: 101 }, () => i.works[0]!)))).toContain("works");
+    expect(problems((i) => (i.videos = Array.from({ length: 21 }, () => i.videos[0]!)))).toContain("videos");
     expect(problems((i) => (i.biography!.paragraphs = []))).toContain("biography.paragraphs");
     expect(problems((i) => (i.biography!.paragraphs = ["а".repeat(2001)]))).toContain("biography.paragraphs[0]");
     expect(problems((i) => (i.biography!.paragraphs = Array.from({ length: 11 }, () => "б".repeat(2000))))).toContain("biography.paragraphs");

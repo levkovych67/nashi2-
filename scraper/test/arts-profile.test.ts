@@ -145,6 +145,14 @@ describe("assemble for the arts profile", () => {
     expect(assemble(artsBundle(), d, "m").input.works.map((w) => w.title)).not.toContain("Квіти");
   });
 
+  it("keeps up to 100 works and a valid wire input (D-151)", () => {
+    const works = Array.from({ length: 120 }, (_, i) => ({ candidateId: null, title: `Твір ${i}`, type: "PAINTING" as const, year: 1900 + i, documentIds: ["wp-uk"] }));
+    const { input, dropped } = assemble(artsBundle(), artsDraft({ works }), "m");
+    expect(input.works).toHaveLength(100);
+    expect(dropped.filter((d) => d.kind === "works" && d.reason === "понад 100")).toHaveLength(20);
+    expect(validateEnrichmentInput(input)).toBeNull();
+  });
+
   it("a musician's draft assembles exactly as before (the contentHash of exported profiles stays)", () => {
     const b = makeBundle("a1");
     const r = assemble(b, validDraft(), "claude-opus-5-5");

@@ -4,6 +4,8 @@ import { isValidEmbed } from "../sources/embedIds.ts";
 
 /** The wire limits of `EnrichmentInput` (contracts/openapi.yaml, D-75). */
 export const MAX_ITEMS = 20;
+/** Works go further: as many as the sources name (D-151). */
+export const MAX_WORKS = 100;
 export const MAX_PARAGRAPHS = 30;
 export const MAX_PARAGRAPH_CHARS = 2000;
 export const MAX_BIOGRAPHY_CHARS = 20_000;
@@ -87,7 +89,7 @@ export const EnrichmentInputSchema = z.strictObject({
   aiModel: z.string().max(MAX_AI_MODEL_CHARS).nullable(),
   biography: Biography.nullable(),
   images: list(Image),
-  works: list(z.strictObject({ title: text, year: z.number().int().nullable(), type: z.enum(WORK_TYPES), url: httpUrl.nullable() })),
+  works: z.array(z.strictObject({ title: text, year: z.number().int().nullable(), type: z.enum(WORK_TYPES), url: httpUrl.nullable() })).max(MAX_WORKS),
   videos: list(z.strictObject({ youtubeId: z.string().regex(/^[A-Za-z0-9_-]{11}$/), title: text })),
   music: list(Music),
   projects: list(z.strictObject({ name: text, role: z.string().nullable(), years: z.string().nullable(), url: httpUrl.nullable(), musicianSlug: z.string().nullable() })),

@@ -15,7 +15,7 @@ import type { ArtistBundle, PhotoCandidate } from "../sources/types.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { readState } from "../store/state.ts";
 import { loadBundle } from "./batch.ts";
-import { recordOutcome } from "./drafts.ts";
+import { readDraft, recordOutcome } from "./drafts.ts";
 import { promptVersionFor } from "./profiles.ts";
 import { bundleProfile, systemPrompt, userMessage } from "./prompt.ts";
 import { draftSchema, profileDraftFormat, type AnyDraft, type ArtsProfileDraft } from "./schema.ts";
@@ -25,6 +25,11 @@ import { needsSynthesis } from "./synthesize.ts";
 export const MIN_WORKS = 3;
 /** A task is prepared only when the documents may name works, if the candidate table has fewer than MIN_WORKS. */
 export const MIN_WIKIPEDIA_CHARS = 3000;
+/** The works cap of the first arts prompt (2026-12-01.1): a draft with fewer works was not cut by it (D-151). */
+export const OLD_WORKS_CAP = 20;
+/** Outcomes recorded for a bundle that a newer prompt does not change: a skip, a profile without the portrait or
+ * works the rule asks for, an artist held for the owner. */
+const KEPT_STATUSES = new Set(["SKIPPED", "CRITERIA", "HELD_OWNER"]);
 /** A paragraph longer than this breaks the prompt's rule. */
 const MAX_PARAGRAPH_CHARS = 2000;
 
@@ -51,6 +56,8 @@ export const manualDir = (dataDir: string) => join(dataDir, "manual");
 const requestsDir = (dataDir: string) => join(manualDir(dataDir), "requests");
 export const responsePath = (dataDir: string, id: string) => join(manualDir(dataDir), "responses", `${id}.json`);
 export const skipPath = (dataDir: string, id: string) => join(manualDir(dataDir), "skips", `${id}.json`);
+/** The answer made for an older prompt or bundle: the base of the next one (its biography is not written again). */
+export const previousPath = (dataDir: string, id: string) => join(manualDir(dataDir), "previous", `${id}.json`);
 const metaPath = (dataDir: string, id: string) => join(requestsDir(dataDir), `${id}.meta.json`);
 export const taskPath = (dataDir: string, id: string) => join(requestsDir(dataDir), `${id}.md`);
 
@@ -162,7 +169,7 @@ async function readJson<T>(path: string): Promise<T | null> {
   }
 }
 
-function taskText(bundle: ArtistBundle, meta: ManualTaskMeta, dataDir: string): string {
+function taskText(bundle: ArtistBundle, meta: ManualTaskMeta, dataDir: string, previous: boolean): string {
   const profile = bundleProfile(bundle);
   return [
     `# Завдання: ${meta.name} (${meta.artistId})`,
@@ -172,6 +179,11 @@ function taskText(bundle: ArtistBundle, meta: ManualTaskMeta, dataDir: string): 
     `- Відповідь: ${responsePath(dataDir, meta.artistId)}`,
     `- Пропуск (проросійськість, чужа особа): ${skipPath(dataDir, meta.artistId)}`,
     `- Версія промпту: ${meta.promptVersion}; пакет: ${meta.bundleHash.slice(0, 12)}`,
+    ...(previous
+      ? [
+          `- Попередня відповідь (за старшим промптом, до 20 робіт): ${previousPath(dataDir, meta.artistId)} — візьми її за основу: біографію, фото й решту не переписуй, якщо пакет їм не суперечить; доповни works за чинними інструкціями (якнайбільше, до 100) і перевір, що перше фото — справжній портрет.`,
+        ]
+      : []),
     "",
     "---",
     "",
@@ -207,7 +219,14 @@ export async function prepareManual(cfg: Pick<Config, "model" | "dataDir">, opts
     const bundle = await loadBundle(cfg.dataDir, id);
     const hash = bundleHash(bundle);
     const meta = await readJson<ManualTaskMeta>(metaPath(cfg.dataDir, id));
-    if (!opts.force && meta?.bundleHash === hash) {
+    const promptVersion = promptVersionFor(bundleProfile(bundle));
+    if (!opts.force && meta?.bundleHash === hash && meta.promptVersion === promptVersion) {
+      summary.unchanged++;
+      continue;
+    }
+    // what a newer prompt does not change: kept outcomes, and drafts the old works cap did not cut
+    const synth = state.synthesize;
+    if (!opts.force && synth?.bundleHash === hash && (KEPT_STATUSES.has(synth.status) || (synth.status === "done" && ((await readDraft(cfg.dataDir, id))?.draft.works.length ?? 0) < OLD_WORKS_CAP))) {
       summary.unchanged++;
       continue;
     }
@@ -223,10 +242,16 @@ export async function prepareManual(cfg: Pick<Config, "model" | "dataDir">, opts
     }
     const wiki = bundle.documents.filter((d) => d.kind === "WIKIPEDIA").reduce((n, d) => n + d.text.length, 0);
     queue.push({ id, score: (bundle.candidates.works.length >= MIN_WORKS ? 1e9 : 0) + wiki });
-    const next: ManualTaskMeta = { artistId: id, slug: state.slug, name: bundle.artist.name, bundleHash: hash, promptVersion: promptVersionFor(bundleProfile(bundle)), preparedAt: new Date().toISOString() };
-    await writeFile(taskPath(cfg.dataDir, id), taskText(bundle, next, cfg.dataDir), "utf8");
+    const next: ManualTaskMeta = { artistId: id, slug: state.slug, name: bundle.artist.name, bundleHash: hash, promptVersion, preparedAt: new Date().toISOString() };
+    // an answer to an older bundle or prompt is not an answer to this one, but it is the base of the next
+    const old = (await readJson<unknown>(responsePath(cfg.dataDir, id)).catch(() => null)) ?? (synth?.status === "done" ? (await readDraft(cfg.dataDir, id))?.draft ?? null : null);
+    if (old) {
+      await mkdir(join(dir, "previous"), { recursive: true });
+      await writeJsonAtomic(previousPath(cfg.dataDir, id), old);
+    }
+    await writeFile(taskPath(cfg.dataDir, id), taskText(bundle, next, cfg.dataDir, !!old || (await readJson<unknown>(previousPath(cfg.dataDir, id))) !== null), "utf8");
     await writeJsonAtomic(metaPath(cfg.dataDir, id), next);
-    await rm(responsePath(cfg.dataDir, id), { force: true }); // an answer to an older bundle is not an answer to this one
+    await rm(responsePath(cfg.dataDir, id), { force: true });
     await rm(skipPath(cfg.dataDir, id), { force: true });
     delete flagged[id];
     summary.prepared.push(id);

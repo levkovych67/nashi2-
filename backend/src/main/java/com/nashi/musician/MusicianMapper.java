@@ -26,8 +26,11 @@ import java.util.Set;
 @Component
 public class MusicianMapper {
 
-    /** Upper bound of every material type in the public response (D-71, D-75). */
+    /** Upper bound of every material type in the public response (D-71, D-75), works aside. */
     public static final int MAX_ITEMS = 20;
+
+    /** Upper bound of the works: as many as the sources name (D-151, the owner's rule of 2026-12-01). */
+    public static final int MAX_WORKS = 100;
 
     private final FileStorage storage;
     private final AudioPolicy audioPolicy;
@@ -58,7 +61,7 @@ public class MusicianMapper {
                 orEmpty(a.getGenres()),
                 new MusicianDetails.Materials(
                         audioPolicy.playableClips(a.getAudio()).stream().map(MusicianMapper::toClip).toList(),
-                        cap(e != null && !orEmpty(e.works()).isEmpty() ? e.works() : a.getWorks()),
+                        cap(e != null && !orEmpty(e.works()).isEmpty() ? e.works() : a.getWorks(), MAX_WORKS),
                         cap(e != null && !orEmpty(e.videos()).isEmpty() ? e.videos() : videosOf(a)),
                         e == null ? List.of() : cap(orEmpty(e.music()).stream()
                                 .filter(m -> MusicEmbedIds.isValid(m.provider(), m.kind(), m.externalId())).toList())),
@@ -132,8 +135,12 @@ public class MusicianMapper {
     }
 
     private static <T> List<T> cap(List<T> list) {
+        return cap(list, MAX_ITEMS);
+    }
+
+    private static <T> List<T> cap(List<T> list, int max) {
         List<T> l = orEmpty(list);
-        return l.size() > MAX_ITEMS ? l.subList(0, MAX_ITEMS) : l;
+        return l.size() > max ? l.subList(0, max) : l;
     }
 
     private MusicianDetails.Image toImage(ImageAsset i) {

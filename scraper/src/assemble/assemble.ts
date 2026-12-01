@@ -11,7 +11,7 @@ import { collapseWhitespace, truncateText } from "../sources/text.ts";
 import type { ArtistBundle } from "../sources/types.ts";
 import { writeJsonAtomic } from "../store/files.ts";
 import { readState, writeState } from "../store/state.ts";
-import { isWireUrl, MAX_AI_MODEL_CHARS, MAX_ALT_CHARS, MAX_BIOGRAPHY_CHARS, MAX_ITEMS, MAX_PARAGRAPH_CHARS, MAX_PARAGRAPHS, MAX_URL_CHARS } from "./schema.ts";
+import { isWireUrl, MAX_AI_MODEL_CHARS, MAX_ALT_CHARS, MAX_BIOGRAPHY_CHARS, MAX_ITEMS, MAX_PARAGRAPH_CHARS, MAX_WORKS, MAX_PARAGRAPHS, MAX_URL_CHARS } from "./schema.ts";
 
 export interface Dropped {
   kind: string;
@@ -278,7 +278,7 @@ export function assemble(bundle: ArtistBundle, draft: AnyDraft, model: string): 
       if (item && !reason) {
         const key = `${item.title.toLowerCase()}|${item.year ?? ""}`;
         if (seen.has(key)) reason = "повтор";
-        else if (out.length >= MAX_ITEMS) reason = `понад ${MAX_ITEMS}`;
+        else if (out.length >= MAX_WORKS) reason = `понад ${MAX_WORKS}`;
         else {
           seen.add(key);
           out.push(item);

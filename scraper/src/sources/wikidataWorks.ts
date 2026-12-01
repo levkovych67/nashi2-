@@ -7,7 +7,7 @@ const SOURCE = "wikidata-works";
 /** Works asked from the query service per artist (by notability); candidates and images are fewer. */
 export const MAX_QUERY_WORKS = 200;
 /** Work candidates given to Claude (P800 first, then the most notable). */
-export const MAX_WORK_CANDIDATES = 40;
+export const MAX_WORK_CANDIDATES = 100;
 
 interface Binding {
   value: string;
