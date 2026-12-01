@@ -67,7 +67,7 @@ test('enums match 02-contracts section 2', () => {
     'BANDCAMP', 'YOUTUBE', 'WIKIPEDIA', 'WEBSITE', 'INSTAGRAM', 'FACEBOOK', 'TIKTOK', 'TELEGRAM', 'X', 'OTHER']);
 });
 
-test('every operation has an operationId from the agreed list (20, no more, no less)', () => {
+test('every operation has an operationId from the agreed list (19, no more, no less)', () => {
   const expected = ['getMapPins', 'getMapDots', 'getMapDetails', 'getMapRegions', 'getMapPlaces', 'getFilters',
     'listMusicians', 'getMusician', 'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig',
     'getHealth', 'listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment', 'startWikiImport',

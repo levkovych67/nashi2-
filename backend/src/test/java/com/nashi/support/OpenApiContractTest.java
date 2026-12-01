@@ -14,7 +14,7 @@ class OpenApiContractTest {
 
     private static String details(String summary, String credit, String updatedAt) {
         return """
-                {"id": "a1", "slug": "s", "name": "Ім'я", "kind": "PERSON", "tagline": null, "summary": %s,
+                {"id": "a1", "slug": "s", "name": "Ім'я", "kind": "PERSON", "disciplines": ["MUSIC"], "gender": null, "tagline": null, "summary": %s,
                  "description": null, "textSource": null,
                  "images": [{"url": "https://img/full.jpg", "thumbUrl": "https://img/thumb.jpg", "alt": "alt",
                              "credit": %s}],

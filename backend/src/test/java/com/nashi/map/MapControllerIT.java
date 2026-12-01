@@ -128,7 +128,8 @@ class MapControllerIT extends MongoIT {
                 full = p;
             }
         }
-        Set<String> ten = Set.of("id", "slug", "name", "kind", "lat", "lon", "region", "placeId", "hasAudio", "hasTrack");
+        Set<String> ten = Set.of("id", "slug", "name", "kind", "lat", "lon", "region", "placeId", "hasAudio", "hasTrack",
+                "disciplines");
         assertThat(keys(bare)).isEqualTo(new TreeSet<>(ten));
         Set<String> eleven = new TreeSet<>(ten);
         eleven.add("thumbUrl");
@@ -139,6 +140,45 @@ class MapControllerIT extends MongoIT {
         assertThat(full.get("lat").asDouble()).isEqualTo(49.9);
         assertThat(full.get("lon").asDouble()).isEqualTo(24.2);
         assertThat(full.get("region").asString()).isEqualTo("KYIV_CITY");
+        assertThat(full.get("disciplines").toString()).as("phase 1 documents without disciplines are music")
+                .isEqualTo("[\"MUSIC\"]");
+    }
+
+    @Test
+    void dotsAndDetailsAreTheSamePinsAsColumnsWithTheEtagOfThePins() throws IOException {
+        artists.save(artist("painter", Region.LVIV, LVIV_ID, "Львів")
+                .disciplines(List.of(com.nashi.artist.Discipline.PAINTING, com.nashi.artist.Discipline.LITERATURE))
+                .kind(MusicianKind.PERSON).build());
+        events.publishEvent(new ArtistChangedEvent("painter"));
+        var pins = get("/pins", null);
+        var dots = get("/dots", null);
+        var details = get("/details", null);
+        OpenApiContract.assertResponse("getMapDots", dots);
+        OpenApiContract.assertResponse("getMapDetails", details);
+        String etag = pins.getResponseHeaders().getFirst("ETag");
+        assertThat(dots.getResponseHeaders().getFirst("ETag")).isEqualTo(etag);
+        assertThat(details.getResponseHeaders().getFirst("ETag")).isEqualTo(etag);
+        assertThat(dots.getResponseHeaders().getFirst("Cache-Control")).isEqualTo("public, max-age=60");
+
+        JsonNode d = JSON.readTree(dots.getResponseBody());
+        JsonNode t = JSON.readTree(details.getResponseBody());
+        assertThat(d.get("version").asString()).isEqualTo(etag.replace("\"", ""));
+        assertThat(t.get("version").asString()).isEqualTo(d.get("version").asString());
+        // Kyiv (Q1899) sorts before Lviv (Q36036): one pin there, two in Lviv
+        assertThat(d.get("places").toString()).isEqualTo("[\"Q1899\",\"Q36036\"]");
+        assertThat(d.get("regions").toString()).isEqualTo("[\"KYIV_CITY\",\"LVIV\"]");
+        assertThat(d.get("counts").toString()).isEqualTo("[1,2]");
+        assertThat(d.get("lat").get(0).asInt()).isEqualTo(499000);
+        assertThat(d.get("lat").get(1).asInt()).isZero();
+        assertThat(d.get("flags").get(0).asInt()).as("the full band: band and audio").isEqualTo(3);
+        assertThat(t.get("slugs").toString()).isEqualTo("[\"full\"," + (t.get("slugs").get(1).asString().equals("bare")
+                ? "\"bare\",\"painter\"]" : "\"painter\",\"bare\"]"));
+        int painter = t.get("slugs").get(1).asString().equals("painter") ? 1 : 2;
+        assertThat(d.get("disciplines").get(painter).asString()).isEqualTo("16");
+        assertThat(t.get("thumbs").get(0).asString()).isEqualTo("https://img/thumb.jpg");
+        assertThat(t.get("thumbs").get(painter).asString()).isEmpty();
+        assertThat(get("/dots", etag).getStatus()).isEqualTo(HttpStatus.NOT_MODIFIED);
+        assertThat(get("/details", etag).getStatus()).isEqualTo(HttpStatus.NOT_MODIFIED);
     }
 
     @Test

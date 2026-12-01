@@ -24,7 +24,9 @@ export function thumbCode(pin, thumbBase) {
   const url = pin.thumbUrl;
   if (!url) return '';
   if (!thumbBase || !url.startsWith(thumbBase)) return url;
-  return url.slice(thumbBase.length).replaceAll(pin.id,'{id}');
+  const path = url.slice(thumbBase.length).replaceAll(pin.id,'{id}');
+  // a path that would read as a whole URL must stay one
+  return isWholeUrl(path) ? url : path;
 }
 
 /** {dots, details} of the pins, both with `version`. */

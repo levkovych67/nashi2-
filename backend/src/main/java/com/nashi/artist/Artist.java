@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A musician or a band ({@code docs/02-contracts.md} section 3, {@code artists}). {@code legacyV1Id} is internal
+ * An artist of any discipline, a person or a band ({@code docs/02-contracts.md} section 3, {@code artists}). {@code legacyV1Id} is internal
  * (the id in V1, for the migration); {@code version} gives optimistic locking and makes {@code save} with a
  * pre-assigned id an insert. {@code likesCount} is changed only with {@code $inc}.
  */
@@ -31,8 +31,11 @@ public class Artist {
     private String slug;
     private String name;
     private String nameNormalized;
+    /** The main discipline first (D-137); never empty for a new artist, read through {@link Discipline#of}. */
     private List<Discipline> disciplines;
     private MusicianKind kind;
+    /** From Wikidata P21; {@code null} when unknown (a band, or not stated). */
+    private Gender gender;
     private ArtistStatus status;
     private ArtistSource source;
     private String wikidataId;

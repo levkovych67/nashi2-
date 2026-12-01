@@ -3,6 +3,7 @@ package com.nashi.enrichment;
 import com.nashi.api.NotFoundException;
 import com.nashi.api.UnavailableException;
 import com.nashi.artist.Artist;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.ArtistStatus;
 import com.nashi.artist.ImageAsset;
 import com.nashi.artist.LifeDates;
@@ -60,7 +61,7 @@ public class EnrichmentService {
         long total = mongo.count(new Query(visible), Artist.class);
         Query query = new Query(visible).with(Sort.by(Sort.Direction.ASC, "id")).skip((long) page * size).limit(size);
         // likesCount is a primitive of Artist's constructor, so it must be read even though it is not shown
-        query.fields().include("slug", "name", "kind", "status", "source", "wikidataId", "wikiTitle", "dates",
+        query.fields().include("slug", "name", "kind", "disciplines", "status", "source", "wikidataId", "wikiTitle", "dates",
                 "origin", "links", "youtubeChannelUrl", "enrichment.contentHash", "enrichment.updatedAt", "likesCount");
         List<EnrichmentTarget> items = mongo.find(query, Artist.class).stream().map(EnrichmentService::target).toList();
         return new EnrichmentTarget.Page(items, page, size, total);
@@ -160,7 +161,8 @@ public class EnrichmentService {
         List<MusicianDetails.LinkDto> links = a.getLinks() == null ? List.of() : a.getLinks().stream()
                 .map(l -> new MusicianDetails.LinkDto(l.platform(), l.platform().group(), l.url()))
                 .toList();
-        return new EnrichmentTarget(a.getId(), a.getSlug(), a.getName(), a.getKind(), a.getStatus(), a.getSource(),
+        return new EnrichmentTarget(a.getId(), a.getSlug(), a.getName(), a.getKind(),
+                List.copyOf(Discipline.of(a.getDisciplines())), a.getStatus(), a.getSource(),
                 a.getWikidataId(), a.getWikiTitle(),
                 a.getDates() == null ? new LifeDates(null, null, null, null) : a.getDates(),
                 a.getOrigin() == null ? null : a.getOrigin().placeName(), links, a.getYoutubeChannelUrl(),

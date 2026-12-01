@@ -4,6 +4,7 @@ import com.nashi.api.NotFoundException;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistStatus;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.Names;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Reads of published musicians for the public API. */
+/** Reads of published artists for the public API. */
 @Service
 public class MusicianQueryService {
 
@@ -39,6 +40,15 @@ public class MusicianQueryService {
         }
         if (q.q() != null) {
             criteria = criteria.and("nameNormalized").regex(Pattern.quote(Names.normalize(q.q())));
+        }
+        if (!q.disciplines().isEmpty()) {
+            // D-145: any of them; a phase 1 document without disciplines is music
+            Criteria any = Criteria.where("disciplines").in(q.disciplines());
+            if (q.disciplines().contains(Discipline.MUSIC)) {
+                any = new Criteria().orOperator(any, Criteria.where("disciplines").exists(false),
+                        Criteria.where("disciplines").size(0));
+            }
+            criteria = criteria.andOperator(any);
         }
         long total = mongo.count(new Query(criteria), Artist.class);
         List<Artist> found = q.sort() == MusicianSort.RECENT

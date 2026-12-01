@@ -1,6 +1,8 @@
 package com.nashi.musician;
 
 import com.nashi.artist.AudioSource;
+import com.nashi.artist.Discipline;
+import com.nashi.artist.Gender;
 import com.nashi.artist.ImageCredit;
 import com.nashi.artist.LifeDates;
 import com.nashi.artist.LinkGroup;
@@ -23,9 +25,11 @@ import java.util.List;
 
 /**
  * {@code MusicianDetails} of the contract ({@code docs/02-contracts.md} 2.6). Nullable fields are written as
- * {@code null}, never omitted. {@code origin} is {@code null} for a musician without a map pin.
+ * {@code null}, never omitted. {@code origin} is {@code null} for an artist without a map pin; {@code disciplines} the
+ * main one first, {@code gender} {@code null} when unknown (D-139).
  */
-public record MusicianDetails(String id, String slug, String name, MusicianKind kind, String tagline, String summary,
+public record MusicianDetails(String id, String slug, String name, MusicianKind kind, List<Discipline> disciplines,
+                              Gender gender, String tagline, String summary,
                               String description, TextSource textSource, List<Image> images, OriginDto origin,
                               LifeDates dates, List<String> genres, Materials materials, List<LinkDto> links,
                               String youtubeChannelUrl, long likesCount, boolean hasAudio, Instant updatedAt,

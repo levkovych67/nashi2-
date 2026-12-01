@@ -111,6 +111,23 @@ public class EnrichmentValidator {
         notBlank(w.title(), path + ".title", e);
         required(w.type(), path + ".type", e);
         optionalUrl(w.url(), path + ".url", e);
+        if (w.image() != null) {
+            // a picture of the work by link (D-140), never stored: https only, with its credit
+            String image = path + ".image";
+            url(w.image().url(), image + ".url", true, e);
+            if (w.image().thumbUrl() != null) {
+                url(w.image().thumbUrl(), image + ".thumbUrl", true, e);
+            }
+            ImageCredit credit = w.image().credit();
+            if (credit == null) {
+                e.add(image + ".credit", REQUIRED);
+            } else {
+                url(credit.sourceUrl(), image + ".credit.sourceUrl", false, e);
+                if (credit.licenseUrl() != null) {
+                    url(credit.licenseUrl(), image + ".credit.licenseUrl", false, e);
+                }
+            }
+        }
     }
 
     private static void video(Video v, String path, Errors e) {

@@ -5,6 +5,7 @@ import com.nashi.artist.ImageCredit;
 import com.nashi.artist.LinkPlatform;
 import com.nashi.artist.Video;
 import com.nashi.artist.Work;
+import com.nashi.artist.WorkImage;
 import com.nashi.artist.WorkType;
 import com.nashi.enrichment.EnrichmentInput.BiographyInput;
 import com.nashi.enrichment.EnrichmentInput.ImageInput;
@@ -158,6 +159,22 @@ class EnrichmentValidatorTest {
 
         assertThat(fields(in)).containsExactly("images", "works[0]", "works[1].title", "works[1].type",
                 "projects", "links[0].url", "links[1].platform", "links[2]");
+    }
+
+    @Test
+    void aPictureOfAWorkIsAnHttpsLinkWithItsCredit() {
+        ImageCredit credit = new ImageCredit("Автор", "Public domain", null,
+                "https://commons.wikimedia.org/wiki/File:Painting.jpg");
+        List<Work> works = List.of(
+                new Work("Картина", 1905, WorkType.PAINTING, null, new WorkImage(
+                        "https://upload.wikimedia.org/a/Painting.jpg", null, credit)),
+                new Work("Без https", 1906, WorkType.PAINTING, null, new WorkImage(
+                        "http://upload.wikimedia.org/a/P.jpg", "ftp://x", credit)),
+                new Work("Без авторства", 1907, WorkType.SCULPTURE, null, new WorkImage(
+                        "https://upload.wikimedia.org/a/S.jpg", null, null)));
+
+        assertThat(fields(valid().works(works).build()))
+                .containsExactly("works[1].image.url", "works[1].image.thumbUrl", "works[2].image.credit");
     }
 
     @Test

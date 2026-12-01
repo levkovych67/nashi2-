@@ -3,6 +3,8 @@ package com.nashi.musician;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistStatus;
+import com.nashi.artist.Discipline;
+import com.nashi.artist.Gender;
 import com.nashi.artist.AudioClip;
 import com.nashi.artist.AudioSource;
 import com.nashi.artist.ImageAsset;
@@ -107,6 +109,40 @@ class MusicianControllerIT extends MongoIT {
     void filtersByRepeatedRegion() {
         get("?region=LVIV&region=KYIV_CITY").expectStatus().isOk().expectBody()
                 .jsonPath("$.totalItems").isEqualTo(3);
+    }
+
+    @Test
+    void filtersByAnyOfTheRepeatedDisciplinesWherePhaseOneArtistsAreMusic() {
+        artists.save(Artist.builder().slug("painter").name("Художниця").kind(MusicianKind.PERSON)
+                .disciplines(List.of(Discipline.PAINTING, Discipline.LITERATURE)).gender(Gender.FEMALE)
+                .status(ArtistStatus.PUBLISHED).summary("Опис").publishedAt(Instant.parse("2026-06-01T00:00:00Z"))
+                .build());
+        artists.save(Artist.builder().slug("actor").name("Актор").kind(MusicianKind.PERSON)
+                .disciplines(List.of(Discipline.ACTING)).status(ArtistStatus.PUBLISHED).summary("Опис").build());
+
+        get("?discipline=LITERATURE").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("painter")
+                .jsonPath("$.items[0].disciplines.length()").isEqualTo(2)
+                .jsonPath("$.items[0].disciplines[0]").isEqualTo("PAINTING");
+        get("?discipline=ACTING&discipline=PAINTING").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(2);
+        get("?discipline=MUSIC").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(4)
+                .jsonPath("$.items[0].disciplines[0]").isEqualTo("MUSIC");
+        get("?discipline=MUSIC&region=KYIV_CITY").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1);
+        get("/painter").expectStatus().isOk().expectBody()
+                .jsonPath("$.disciplines[1]").isEqualTo("LITERATURE")
+                .jsonPath("$.gender").isEqualTo("FEMALE");
+        get("/kamianets").expectStatus().isOk().expectBody()
+                .jsonPath("$.disciplines[0]").isEqualTo("MUSIC")
+                .jsonPath("$.gender").value(v -> assertThat(v).isNull());
+    }
+
+    @Test
+    void unknownDisciplineIs400() {
+        expect400("?discipline=JUGGLING", "discipline");
     }
 
     @Test

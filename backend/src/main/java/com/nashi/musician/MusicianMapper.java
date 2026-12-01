@@ -2,6 +2,7 @@ package com.nashi.musician;
 
 import com.nashi.artist.Artist;
 import com.nashi.artist.AudioClip;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.ImageAsset;
 import com.nashi.artist.LifeDates;
 import com.nashi.artist.Link;
@@ -42,12 +43,14 @@ public class MusicianMapper {
                 ImageUrls.portraitAvatar(a, storage),
                 origin == null ? null : origin.placeName(), origin == null ? null : origin.region(),
                 a.getLikesCount(), audioPolicy.hasAudio(a),
-                a.getPublishedAt() != null ? a.getPublishedAt() : a.getCreatedAt());
+                a.getPublishedAt() != null ? a.getPublishedAt() : a.getCreatedAt(),
+                List.copyOf(Discipline.of(a.getDisciplines())));
     }
 
     public MusicianDetails toDetails(Artist a) {
         ArtistEnrichment e = a.getEnrichment();
-        return new MusicianDetails(a.getId(), a.getSlug(), a.getName(), a.getKind(), a.getTagline(), a.getSummary(),
+        return new MusicianDetails(a.getId(), a.getSlug(), a.getName(), a.getKind(),
+                List.copyOf(Discipline.of(a.getDisciplines())), a.getGender(), a.getTagline(), a.getSummary(),
                 a.getDescription(), a.getTextSource(),
                 mergedImages(a, e).stream().map(this::toImage).toList(),
                 toOrigin(a.getOrigin(), a.getPin()),

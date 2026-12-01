@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Both documents are read as plain maps (SnakeYAML for the contract, Jackson for springdoc's JSON) with a small
  * {@code $ref} resolver instead of swagger-parser: only names, flags and enum values are compared, and this avoids
  * pulling a second Jackson/YAML stack into the build. T14 adds {@code createSubmission}, T21 {@code getFragment}, the
- * enrichment plan the three admin operations.
+ * enrichment plan the three admin operations, the new disciplines plan the map columns (D-147).
  * <p>
  * What the server actually sends (status, {@code Content-Type}, declared headers, and bodies against the schemas with
  * types, nulls and formats) is checked by {@link com.nashi.support.OpenApiContract} in the HTTP ITs.
@@ -43,7 +43,8 @@ class ContractConformanceIT extends MongoIT {
             "getHealth", "searchPlaces", "listMusicians", "getMusician", "getMapPins", "getMapRegions",
             "getMapPlaces", "getFilters", "getPublicConfig", "addLikes",
             "createSubmission", "getFragment",
-            "listEnrichmentTargets", "putArtistEnrichment", "deleteArtistEnrichment");
+            "listEnrichmentTargets", "putArtistEnrichment", "deleteArtistEnrichment",
+            "getMapDots", "getMapDetails");
 
     /** Schemas whose property names are compared: the response/request bodies of the implemented operations. */
     private static final List<String> SCHEMAS = List.of(
@@ -53,12 +54,13 @@ class ContractConformanceIT extends MongoIT {
             "TextSource", "LifeDates", "Work", "Video", "SubmissionRequest", "SubmissionAccepted", "Fragment",
             "Biography", "BiographySource", "MusicEmbed", "Project", "Product",
             "EnrichmentTargetsPage", "EnrichmentTarget", "EnrichmentStamp", "EnrichmentInput", "BiographyInput",
-            "ImageInput", "LinkInput", "EnrichmentResult", "SkippedImage");
+            "ImageInput", "LinkInput", "EnrichmentResult", "SkippedImage",
+            "MapDots", "MapDetails", "WorkImage");
 
     private static final List<String> ENUMS = List.of(
             "Region", "MusicianKind", "OriginBasis", "PinPrecision", "AudioSource", "LinkPlatform", "LinkGroup",
             "PlaceType", "WorkType", "FilterType", "MusicProvider", "MusicEmbedKind", "ProductKind", "ArtistStatus",
-            "ArtistSource");
+            "ArtistSource", "Discipline", "Gender");
 
     private static final String SERVER_PREFIX = "/api/v2";
 
@@ -66,8 +68,8 @@ class ContractConformanceIT extends MongoIT {
     private RestTestClient http;
 
     @Test
-    void allFifteenOperationsAreCovered() {
-        assertThat(IMPLEMENTED_OPERATIONS).hasSize(15).doesNotHaveDuplicates();
+    void allSeventeenOperationsAreCovered() {
+        assertThat(IMPLEMENTED_OPERATIONS).hasSize(17).doesNotHaveDuplicates();
     }
 
     @Test

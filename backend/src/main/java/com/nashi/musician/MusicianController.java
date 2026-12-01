@@ -2,6 +2,7 @@ package com.nashi.musician;
 
 import com.nashi.api.FieldViolation;
 import com.nashi.api.ValidationFailedException;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.Names;
 import com.nashi.geo.Region;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
 
-/** {@code GET /api/v2/musicians} and {@code /{slug}} ({@code docs/02-contracts.md} 2.5, 2.6). */
+/**
+ * {@code GET /api/v2/musicians} and {@code /{slug}} ({@code docs/02-contracts.md} 2.5, 2.6): artists of every
+ * discipline under the historical path (D-139).
+ */
 @RestController
 @RequestMapping("/api/v2/musicians")
 public class MusicianController {
@@ -28,11 +32,15 @@ public class MusicianController {
         this.service = service;
     }
 
-    /** An unknown {@code region} or {@code sort}, or a non-numeric {@code page}/{@code size}, is a 400 from the advice. */
-    @Operation(operationId = "listMusicians", summary = "Список музикантів")
+    /**
+     * An unknown {@code region}, {@code discipline} or {@code sort}, or a non-numeric {@code page}/{@code size}, is a
+     * 400 from the advice.
+     */
+    @Operation(operationId = "listMusicians", summary = "Список митців")
     @GetMapping
     public MusicianPage list(
             @RequestParam(name = "region", required = false) List<Region> region,
+            @RequestParam(name = "discipline", required = false) List<Discipline> discipline,
             @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "sort", defaultValue = "NAME") MusicianSort sort,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -53,10 +61,11 @@ public class MusicianController {
         if (!errors.isEmpty()) {
             throw new ValidationFailedException(errors);
         }
-        return service.list(new MusicianListQuery(region == null ? List.of() : region, q, sort, page, size));
+        return service.list(new MusicianListQuery(region == null ? List.of() : region,
+                discipline == null ? List.of() : discipline, q, sort, page, size));
     }
 
-    @Operation(operationId = "getMusician", summary = "Сторінка музиканта")
+    @Operation(operationId = "getMusician", summary = "Сторінка митця")
     @GetMapping("/{slug}")
     public MusicianDetails get(@PathVariable("slug") String slug) {
         return service.details(slug);

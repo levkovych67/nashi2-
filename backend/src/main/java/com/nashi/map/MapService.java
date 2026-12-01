@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistStatus;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.Origin;
 import com.nashi.audio.AudioPolicy;
 import com.nashi.enrichment.ArtistEnrichment;
@@ -34,6 +35,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -60,10 +62,10 @@ public class MapService {
     private static final String KEY = "snapshot";
     /**
      * Bump when the JSON of {@code /map/*} changes shape, or what a pin shows changes without the artists changing
-     * (v3: a pin without a Wikipedia photo shows the enrichment's; v4: {@code hasTrack}), so clients holding the old
-     * ETag get the new body.
+     * (v3: a pin without a Wikipedia photo shows the enrichment's; v4: {@code hasTrack}; v5: {@code disciplines}, and
+     * {@code /map/dots} with {@code /map/details}), so clients holding the old ETag get the new body.
      */
-    static final String SHAPE = "map-v4";
+    static final String SHAPE = "map-v5";
 
     private final MongoTemplate mongo;
     private final RegionCatalog regions;
@@ -102,22 +104,28 @@ public class MapService {
         long start = System.nanoTime();
         Query query = Query.query(Criteria.where("status").is(ArtistStatus.PUBLISHED)
                 .and("pin").ne(null).and("origin.placeId").ne(null).and("origin.region").ne(null));
-        query.fields().include("slug", "name", "kind", "pin", "origin", "images", "enrichment.images",
+        query.fields().include("slug", "name", "kind", "disciplines", "pin", "origin", "images", "enrichment.images",
                 "enrichment.music", "audio", "likesCount", "updatedAt");
         List<Artist> artists = new ArrayList<>(mongo.find(query, Artist.class));
         artists.sort(Comparator.comparing(Artist::getId));
 
         List<MapPin> pins = new ArrayList<>(artists.size());
         Map<com.nashi.geo.Region, Long> regionCounts = new HashMap<>();
+        Map<Discipline, Long> disciplineCounts = new EnumMap<>(Discipline.class);
+        for (Discipline d : Discipline.values()) {
+            disciplineCounts.put(d, 0L);
+        }
         Map<String, PlaceAcc> placeCounts = new LinkedHashMap<>();
         MessageDigest sha = sha256();
         sha.update((versionSeed(audioPolicy) + "\n").getBytes(StandardCharsets.UTF_8));
         for (Artist a : artists) {
             Origin o = a.getOrigin();
+            List<Discipline> disciplines = Discipline.of(a.getDisciplines());
             pins.add(new MapPin(a.getId(), a.getSlug(), a.getName(), a.getKind(), round(a.getPin().getY()), round(a.getPin().getX()),
                     o.region(), o.placeId(), ImageUrls.portraitAvatar(a, storage), audioPolicy.hasAudio(a),
-                    hasTrack(a.getEnrichment())));
+                    hasTrack(a.getEnrichment()), List.copyOf(disciplines)));
             regionCounts.merge(o.region(), 1L, Long::sum);
+            disciplines.stream().distinct().forEach(d -> disciplineCounts.merge(d, 1L, Long::sum));
             placeCounts.computeIfAbsent(o.placeId(), id -> new PlaceAcc(o)).count++;
             // "<id>:<updatedAt>" per artist, joined with '\n' (a character that is in neither part)
             sha.update((a.getId() + ":" + a.getUpdatedAt() + "\n").getBytes(StandardCharsets.UTF_8));
@@ -130,9 +138,11 @@ public class MapService {
         List<PlaceStat> placeStats = placeCounts.entrySet().stream().map(e -> placeStat(e.getKey(), e.getValue()))
                 .sorted(Comparator.comparing(PlaceStat::placeId)).toList();
 
+        MapDataEncoder.Encoded columns = MapDataEncoder.encode(version, pins, storage.publicUrl(""));
         LOG.info("Map snapshot {} built in {} ms: {} pins, {} places", version, (System.nanoTime() - start) / 1_000_000,
                 pins.size(), placeStats.size());
-        return new MapSnapshot(version, List.copyOf(pins), regionStats, placeStats);
+        return new MapSnapshot(version, List.copyOf(pins), regionStats, placeStats, columns.dots(), columns.details(),
+                Map.copyOf(disciplineCounts));
     }
 
     /**
