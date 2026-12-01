@@ -32,19 +32,26 @@ public final class OccupationCategories {
     static final List<Tree> TREES = List.of(
             new Tree(Discipline.MUSIC, MUSICIAN_ROOTS, List.of()),
             // painter, graphic artist, illustrator, printmaker, draftsperson, iconographer, cartoonist, caricaturist;
-            // animators belong to digital media
+            // animators belong to digital media; cartographer, topographer and technical drafter are not art
+            // (Ukrainians with these occupations listed on 2026-12-01)
             new Tree(Discipline.PAINTING, List.of("Q1028181", "Q1925963", "Q644687", "Q11569986", "Q15296811",
-                    "Q4199058", "Q1114448", "Q3658608"), List.of("Q266569")),
+                    "Q4199058", "Q1114448", "Q3658608"), List.of("Q266569", "Q1734662", "Q2443377", "Q683754")),
             // sculptor (medalist, carver and gem engraver are under it)
             new Tree(Discipline.SCULPTURE, List.of("Q1281618"), List.of()),
-            // architect, designer
-            new Tree(Discipline.ARCHITECTURE_DESIGN, List.of("Q42973", "Q5322166"), List.of()),
-            // actor (film, stage, television, voice)
-            new Tree(Discipline.ACTING, List.of("Q33999"), List.of()),
+            // architect, designer; not design: builder, make-up artist, florist, perfumer, crossword compiler,
+            // cosplayer, automobile designer, video game developer and Q100709388 (unlabelled)
+            new Tree(Discipline.ARCHITECTURE_DESIGN, List.of("Q42973", "Q5322166"), List.of("Q1340643", "Q935666",
+                    "Q4491179", "Q579021", "Q16157743", "Q18810049", "Q11295636", "Q58287519", "Q100709388")),
+            // actor (film, stage, television, voice); not acting: television and news presenter, KVN player,
+            // pornographic actor, sports and esports commentator, VJ, weather presenter, sports analyst, cosplayer
+            new Tree(Discipline.ACTING, List.of("Q33999"), List.of("Q947873", "Q270389", "Q98925420", "Q488111",
+                    "Q66382950", "Q2986228", "Q63349295", "Q6399436", "Q1154500", "Q7579803", "Q18810049")),
             // film director, theatre director, television director
             new Tree(Discipline.DIRECTING, List.of("Q2526255", "Q3387717", "Q2059704"), List.of()),
-            // writer (poet, novelist, playwright, screenwriter…); columnist and correspondent are not literature
-            new Tree(Discipline.LITERATURE, List.of("Q36180"), List.of("Q1086863", "Q3589290")),
+            // writer (poet, novelist, playwright, screenwriter…); not literature: columnist, correspondent, historian
+            // of science, of mathematics and of medicine, speechwriter, crossword compiler, political publicist
+            new Tree(Discipline.LITERATURE, List.of("Q36180"), List.of("Q1086863", "Q3589290", "Q16063546",
+                    "Q17486330", "Q15985128", "Q175301", "Q16157743", "Q15958642")),
             // digital artist, new media artist, video artist, animator, computer artist, internet artist,
             // multimedia artist
             new Tree(Discipline.DIGITAL_MEDIA, List.of("Q11079476", "Q7016454", "Q18216771", "Q266569", "Q106208189",

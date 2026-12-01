@@ -88,6 +88,12 @@ class OccupationCategoriesTest {
         assertTrue(OccupationCategories.tree(PAINTING).excluded().contains("Q266569"));
         assertTrue(OccupationCategories.tree(Discipline.DIGITAL_MEDIA).roots().contains("Q266569"));
         assertEquals(List.of("Q36180"), OccupationCategories.tree(LITERATURE).roots());
+        // checked against the occupations Ukrainians actually hold, 2026-12-01: presenters, porn and KVN are not acting,
+        // builders are not design, cartographers are not painting, historians of science are not literature
+        assertTrue(OccupationCategories.tree(Discipline.ACTING).excluded().containsAll(List.of("Q947873", "Q98925420", "Q488111")));
+        assertTrue(OccupationCategories.tree(Discipline.ARCHITECTURE_DESIGN).excluded().contains("Q1340643"));
+        assertTrue(OccupationCategories.tree(PAINTING).excluded().containsAll(List.of("Q1734662", "Q683754")));
+        assertTrue(OccupationCategories.tree(LITERATURE).excluded().containsAll(List.of("Q1086863", "Q3589290", "Q16063546")));
     }
 
     private static Map<Discipline, List<String>> trees(Object... pairs) {
