@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { NashiAdminClient } from "./backend/client.ts";
 import { getConfig } from "./config.ts";
 import { fail, info } from "./log.ts";
@@ -6,6 +7,7 @@ import type { EnrichmentTarget } from "./backend/types.ts";
 import { runCollect, type CollectSummary, type ResearchSummary } from "./collect/collect.ts";
 import { createClaudeClient, describeClaudeError } from "./claude/client.ts";
 import { runSynthesize } from "./claude/synthesize.ts";
+import { checkManual, ingestManual, manualDir, MIN_WORKS, prepareManual } from "./claude/manual.ts";
 import { runSync, targetsPath } from "./sync.ts";
 import { COMMANDS, parseArgs, parseIdsFile, USAGE, type CliOptions, type Command } from "./args.ts";
 import { withLock } from "./store/lock.ts";
@@ -256,6 +258,42 @@ async function removeCommand(options: CliOptions): Promise<void> {
   if (s.unauthorized) process.exitCode = 1;
 }
 
+async function manualPrepareCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  const s = await prepareManual(config, { ids: options.ids, disciplines: options.disciplines, limit: options.limit, force: options.force });
+  await mkdir(manualDir(config.dataDir), { recursive: true });
+  await writeFile(join(manualDir(config.dataDir), "queue.txt"), s.prepared.join("\n") + (s.prepared.length ? "\n" : ""), "utf8");
+  info(`Підготовано завдань: ${s.prepared.length} (черга: ${join(manualDir(config.dataDir), "queue.txt")})`);
+  info(`Уже підготовані для того самого пакета: ${s.unchanged}`);
+  info(`Без портрета або без матеріалу на ${MIN_WORKS} роботи: ${s.notPromising}`);
+  info(`Відкладено як можливо проросійських (manual/pro-russian.json): ${s.flagged}`);
+}
+
+async function manualCheckCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  if (!options.ids?.length) throw new Error("manual-check потребує --ids");
+  let bad = 0;
+  for (const id of options.ids) {
+    const r = await checkManual(config, id);
+    if (!r.ok) bad++;
+    if (r.skip) info(`${r.ok ? "OK" : "ПОМИЛКА"} ${id}: пропуск ${r.skip.reason}`);
+    else if (r.ok) info(`OK ${id}: робіт ${r.works}, портрет ${r.portrait ? "так" : "ні"}${(r.works ?? 0) < MIN_WORKS || !r.portrait ? " — на сайт не піде (потрібні портрет і щонайменше " + MIN_WORKS + " роботи)" : ""}`);
+    else info(`ПОМИЛКА ${id}:\n  - ${r.issues.join("\n  - ")}`);
+  }
+  if (bad > 0) process.exitCode = 1;
+}
+
+async function manualIngestCommand(options: CliOptions): Promise<void> {
+  const config = getConfig();
+  const s = await withLock(config.dataDir, "manual-ingest", () => ingestManual(config, { ids: options.ids, budget: options.budget }));
+  info(`Чернеток записано: ${s.done.length}`);
+  info(`Без портрета чи з меншою кількістю робіт (на сайт не підуть): ${s.criteria.length}`);
+  info(`Пропущено пілотом: ${s.skipped.length}${s.skipped.length ? ` (${s.skipped.map((x) => `${x.id} ${x.reason}`).join(", ")})` : ""}`);
+  info(`Невалідних відповідей: ${s.invalid.length}${s.invalid.length ? ` (${s.invalid.map((x) => `${x.id}: ${x.issues[0]}`).join("; ")})` : ""}`);
+  info(`Пакет змінився після завдання: ${s.stale.length}`);
+  info(`Ще без відповіді: ${s.waiting}`);
+}
+
 async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2));
   const command = parsed.command;
@@ -275,6 +313,9 @@ async function main(): Promise<void> {
   if ((command as Command) === "report") return reportCommand(options);
   if ((command as Command) === "remove") return removeCommand(options);
   if ((command as Command) === "portraits") return portraitsCommand(options);
+  if ((command as Command) === "manual-prepare") return manualPrepareCommand(options);
+  if ((command as Command) === "manual-check") return manualCheckCommand(options);
+  if ((command as Command) === "manual-ingest") return manualIngestCommand(options);
 }
 
 main().catch((e: unknown) => {

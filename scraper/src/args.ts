@@ -2,7 +2,7 @@
 
 import { parseDisciplines, type Discipline } from "./disciplines.ts";
 
-export const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove", "portraits"] as const;
+export const COMMANDS = ["sync", "collect", "synthesize", "assemble", "export", "run", "status", "report", "remove", "portraits", "manual-prepare", "manual-check", "manual-ingest"] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export interface CliOptions {
@@ -44,6 +44,9 @@ export interface CliOptions {
 export const USAGE = `Використання: node src/cli.ts <команда> [--limit N] [--ids a,b] [--ids-file файл] [--discipline d1,d2] [--force] [--dry-run] [--yes] [--mode batch|direct] [--wait] [--new-only] [--stale-days N] [--include-flagged] [--research] [--max-usd N] [--budget назва]
   report --estimate [--discipline …] [--ids …] [--mode batch|direct] [--all] [--portraits [--claude-pick]]
   portraits --ids-file файл [--discipline MUSIC] [--claude-pick] [--export] [--dry-run]
+  manual-prepare [--discipline …] [--ids …] [--limit N] [--force] — завдання для чернеток без API (Claude Code)
+  manual-check --ids a,b — перевірити відповіді manual/responses/<id>.json
+  manual-ingest [--ids …] — записати перевірені відповіді як чернетки ($0)
 Команди: ${COMMANDS.join(", ")}`;
 
 function positiveNumber(raw: string | undefined, flag: string, integer: boolean): number {

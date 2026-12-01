@@ -86,7 +86,8 @@ export function priceOf(model: string): { input: number; output: number; cacheRe
   return PRICES[model] ?? PRICES[DEFAULT_MODEL]!;
 }
 
-export type Mode = "batch" | "direct";
+/** `manual`: written in a Claude Code session from the same prompt (`manual-*` commands), no API usage. */
+export type Mode = "batch" | "direct" | "manual";
 
 /** Token usage of one Claude call, as recorded in the artist's state. */
 export interface CallUsage {
