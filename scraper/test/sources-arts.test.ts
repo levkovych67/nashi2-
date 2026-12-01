@@ -59,6 +59,10 @@ describe("Wikidata works (D-140)", () => {
     expect(workTypeOf(["P50"], ["Q5185279"], "LITERATURE")).toBe("POETRY");
     expect(workTypeOf(["P50"], ["Q25379"], "LITERATURE")).toBe("PLAY");
     expect(workTypeOf(["P50"], [], "LITERATURE")).toBe("BOOK");
+    // Wikidata types Ukrainian classics as "literary work" and puts the poem or the drama in form/genre (P7937/P136)
+    expect(workTypeOf(["P50"], ["Q7725634", "Q5185279"], "LITERATURE")).toBe("POETRY");
+    expect(workTypeOf(["P800", "P50"], ["Q7725634", "Q25372"], "LITERATURE")).toBe("PLAY");
+    expect(workTypeOf(["P50"], ["Q7725634"], "LITERATURE")).toBe("BOOK");
     expect(workTypeOf(["P84"], ["Q16970"], "ARCHITECTURE_DESIGN")).toBe("BUILDING");
     expect(workTypeOf(["P170"], ["Q860861"], "PAINTING")).toBe("SCULPTURE");
     expect(workTypeOf(["P170"], ["Q838948"], "PAINTING")).toBe("PAINTING");
@@ -71,6 +75,7 @@ describe("Wikidata works (D-140)", () => {
     const q = worksQuery("Q7", ["P800", "P50"]);
     expect(q).toContain("wd:Q7 wdt:P800 ?work");
     expect(q).toContain("?work wdt:P50 wd:Q7");
+    expect(q).toContain("wdt:P31|wdt:P7937|wdt:P136");
     expect(q).toMatch(/LIMIT 200$/);
   });
 

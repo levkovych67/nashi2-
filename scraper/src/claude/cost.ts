@@ -51,13 +51,20 @@ export const MUSIC_OUTPUT_CURVE: readonly (readonly [number, number])[] = [
  */
 export const ARTS_OUTPUT_FACTOR = 1.5;
 
+/** Mean characters of a musician's documents in that run. */
+export const MUSICIANS_MEAN_DOCUMENT_CHARS = 4385;
+
 /**
  * Per profile, for an artist not collected yet (no bundle to measure): the musicians' run means; for the arts profile
- * the user message is doubled (both full articles and the works table, an assumption) and the output is
- * `ARTS_OUTPUT_FACTOR` times longer. `collect` (free) gives real bundles and a much better estimate.
+ * twice the documents (both full articles) and the works table — so twice the user message and the curve's output at
+ * twice the musicians' mean documents, `ARTS_OUTPUT_FACTOR` times longer. An assumption: `collect` (free) gives real
+ * bundles and an exact estimate; on the most notable artists (long articles in both languages) it is 2–3× higher.
  */
 export const PRIOR_USER_TOKENS: Record<Profile, number> = { music: 4112, arts: 8224 };
-export const PRIOR_OUTPUT_TOKENS: Record<Profile, number> = { music: 2160, arts: Math.round(2160 * ARTS_OUTPUT_FACTOR) };
+export const PRIOR_OUTPUT_TOKENS: Record<Profile, number> = {
+  music: 2160,
+  arts: Math.round(musicOutputTokens(2 * MUSICIANS_MEAN_DOCUMENT_CHARS) * ARTS_OUTPUT_FACTOR),
+};
 
 /** USD per 1M tokens. A fallback may answer on another model, so the likely ones are listed too. */
 export const PRICES: Record<string, { input: number; output: number; cacheRead: number }> = {

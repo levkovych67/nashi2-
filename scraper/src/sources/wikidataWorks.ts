@@ -40,7 +40,8 @@ const TYPE_BY_CLASS: Record<string, WorkType> = {
   Q41176: "BUILDING", Q16970: "BUILDING", Q811979: "BUILDING", Q3947: "BUILDING", Q12280: "BUILDING", Q24354: "BUILDING", Q33506: "BUILDING", Q2977: "BUILDING", Q55488: "BUILDING",
   Q11424: "FILM", Q24869: "FILM", Q93204: "FILM", Q202866: "FILM", Q24862: "FILM", Q5398426: "FILM", Q506240: "FILM",
   Q25379: "PLAY", Q7777570: "PLAY",
-  Q5185279: "POETRY", Q12106333: "POETRY",
+  Q5185279: "POETRY", Q12106333: "POETRY", Q482: "POETRY", Q102166: "POETRY", Q37484: "POETRY",
+  Q25372: "PLAY", Q80930: "PLAY", Q40831: "PLAY",
   Q7725634: "BOOK", Q8261: "BOOK", Q571: "BOOK", Q49084: "BOOK", Q149537: "BOOK", Q47461344: "BOOK", Q1279564: "BOOK",
   Q464980: "EXHIBITION", Q667276: "EXHIBITION",
   Q7889: "MEDIA_WORK", Q20437094: "MEDIA_WORK",
@@ -52,15 +53,21 @@ const BY_DISCIPLINE: Record<Discipline, WorkType> = {
   MUSIC: "OTHER", PAINTING: "PAINTING", SCULPTURE: "SCULPTURE", ARCHITECTURE_DESIGN: "BUILDING", ACTING: "ROLE", DIRECTING: "FILM", LITERATURE: "BOOK", DIGITAL_MEDIA: "MEDIA_WORK",
 };
 
+/** Classes too general to decide on while a more specific one is known ("literary work" says nothing of poem vs play). */
+const GENERIC_CLASSES = new Set(["Q7725634", "Q47461344", "Q571"]);
+
 /**
  * The work type of D-140: an actor's film is a `ROLE` (unless the actor also directed it); otherwise the item's class
- * (P31), else what the relation implies (author → book, director → film, architect → building), else the discipline.
+ * (P31), form (P7937) or genre (P136) — a specific one before "literary work" or "book" —, else what the relation
+ * implies (author → book, director → film, architect → building), else the discipline.
  */
 export function workTypeOf(relations: readonly string[], classes: readonly string[], primary: Discipline): WorkType {
   if (relations.includes("P161") && !relations.includes("P57")) return "ROLE";
-  for (const c of classes) {
-    const t = TYPE_BY_CLASS[c];
-    if (t) return t;
+  for (const generic of [false, true]) {
+    for (const c of classes) {
+      const t = TYPE_BY_CLASS[c];
+      if (t && GENERIC_CLASSES.has(c) === generic) return t;
+    }
   }
   for (const r of relations) {
     const t = BY_RELATION[r];
@@ -77,7 +84,7 @@ export function worksQuery(qid: string, relations: readonly string[]): string {
     `(MIN(?date) AS ?when) (SAMPLE(?img) AS ?image) (SAMPLE(?yt) AS ?youtube) (SAMPLE(?ukLabel) AS ?uk) (SAMPLE(?enLabel) AS ?en)`,
     `(SAMPLE(?ukTitle) AS ?ukwiki) (SAMPLE(?enTitle) AS ?enwiki) (MAX(?n) AS ?sitelinks) WHERE {`,
     branches.join(" UNION "),
-    `OPTIONAL { ?work wdt:P31 ?class . BIND(STRAFTER(STR(?class), "/entity/") AS ?type) }`,
+    `OPTIONAL { ?work wdt:P31|wdt:P7937|wdt:P136 ?class . BIND(STRAFTER(STR(?class), "/entity/") AS ?type) }`,
     `OPTIONAL { ?work wdt:P577|wdt:P571|wdt:P1191|wdt:P580 ?date }`,
     `OPTIONAL { ?work wdt:P18 ?img }`,
     `OPTIONAL { ?work wdt:P1651 ?yt }`,
