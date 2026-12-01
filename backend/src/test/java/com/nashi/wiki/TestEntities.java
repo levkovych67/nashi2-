@@ -62,6 +62,7 @@ final class TestEntities {
         private List<String> countries = List.of();
         private List<String> wholes = List.of();
         private List<String> conferredBy = List.of();
+        private List<String> genders = List.of();
 
         private Builder(String qid) {
             this.qid = qid;
@@ -98,12 +99,13 @@ final class TestEntities {
         Builder countries(List<String> v) { this.countries = v; return this; }
         Builder wholes(List<String> v) { this.wholes = v; return this; }
         Builder conferredBy(List<String> v) { this.conferredBy = v; return this; }
+        Builder genders(List<String> v) { this.genders = v; return this; }
 
         WikiEntity build() {
             return new WikiEntity(qid, labelUk, labelEn, descriptionUk, ukTitle, instanceOf, citizenships, birthPlaces,
                     formationPlaces, residences, workPlaces, inception, dissolved, workStart, workEnd, imageFile,
                     genres, socialIds, lat, lon, partOf, occupations, birthDate, deathDate, movements, notableWorks,
-                    commonsCategory, wikisourceTitle, awards, countries, wholes, conferredBy);
+                    commonsCategory, wikisourceTitle, awards, countries, wholes, conferredBy, genders);
         }
     }
 }

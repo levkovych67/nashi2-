@@ -104,4 +104,35 @@ class WorkSelectorTest {
         assertTrue(lesya.get(0).notable());
         assertEquals(8, lesya.size());
     }
+
+    @Test
+    void albumsAreCappedOnTheirOwnAndOtherWorksFillUpToTheMax() {
+        java.util.List<WorkRow> rows = new java.util.ArrayList<>();
+        for (int i = 1; i <= 15; i++) {
+            rows.add(new WorkRow("Q1", "Q" + (100 + i), "Альбом " + i, 2000 + i, null, null, false));
+        }
+        for (int i = 1; i <= 15; i++) {
+            rows.add(new WorkRow("Q1", "Q" + (200 + i), "Твір " + i, 1990 + i, null, null, true, WorkRelation.NOTABLE,
+                    java.util.Set.of()));
+        }
+
+        java.util.List<WorkRow> chosen = WorkSelector.select(rows, 20, 12).get("Q1");
+
+        org.junit.jupiter.api.Assertions.assertEquals(20, chosen.size());
+        org.junit.jupiter.api.Assertions.assertEquals(15,
+                chosen.stream().filter(r -> r.relation() == WorkRelation.NOTABLE).count(), "notable first");
+        org.junit.jupiter.api.Assertions.assertEquals(5,
+                chosen.stream().filter(r -> r.relation() == WorkRelation.ALBUM).count());
+    }
+
+    @Test
+    void aWorkWithAPictureComesBeforeOneWithout() {
+        WorkRow bare = new WorkRow("Q1", "Q10", "Без картинки", 1900, null, null, false, WorkRelation.CREATOR,
+                java.util.Set.of());
+        WorkRow pictured = new WorkRow("Q1", "Q11", "З картинкою", 1950, "Picture.jpg", null, false,
+                WorkRelation.CREATOR, java.util.Set.of());
+
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(pictured, bare),
+                WorkSelector.select(java.util.List.of(bare, pictured), 20).get("Q1"));
+    }
 }

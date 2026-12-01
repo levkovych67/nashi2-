@@ -89,7 +89,7 @@ class WikipediaEnrichmentServiceIT extends MongoIT {
                 .build();
         ArtistCandidateSource source = new ArtistCandidateSource() {
             @Override
-            public List<WikiCandidate> listCandidates() {
+            public List<WikiCandidate> listCandidates(java.util.Set<com.nashi.artist.Discipline> disciplines) {
                 return List.of();
             }
 

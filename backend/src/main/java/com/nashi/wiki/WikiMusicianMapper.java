@@ -14,7 +14,7 @@ import com.nashi.artist.OriginBasis;
 import com.nashi.artist.PinPrecision;
 import com.nashi.artist.TextSource;
 import com.nashi.artist.Work;
-import com.nashi.artist.WorkType;
+import com.nashi.artist.WorkImage;
 import com.nashi.geo.PinPlacer;
 import com.nashi.geo.PlaceRef;
 import com.nashi.place.Place;
@@ -24,7 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Turns what the collector found into a published {@link Artist} ({@code source WIKIPEDIA}). The origin rule differs
+ * Turns what the collector found into a published {@link Artist} ({@code source WIKIPEDIA}) of its disciplines. The origin rule differs
  * from V1, which took the first of birth, residence and work place: a person is on the map only by the place of birth
  * (P19) and a band only by the place of formation (P740), both with {@code SETTLEMENT} precision; anyone else is saved
  * with {@code origin} and {@code pin} null, so the page exists but the map does not show them.
@@ -61,8 +61,9 @@ public final class WikiMusicianMapper {
                 .id(artistId)
                 .slug(slug)
                 .name(d.name())
-                .disciplines(List.of(Discipline.MUSIC))
+                .disciplines(List.copyOf(Discipline.of(d.disciplines())))
                 .kind(d.ensemble() ? MusicianKind.BAND : MusicianKind.PERSON)
+                .gender(d.ensemble() ? null : d.gender())
                 .status(ArtistStatus.PUBLISHED)
                 .source(ArtistSource.WIKIPEDIA)
                 .wikidataId(d.qid())
@@ -116,15 +117,28 @@ public final class WikiMusicianMapper {
                 .toList();
     }
 
-    /** The albums, each as an {@code ALBUM}. */
+    /** The works with their types (D-140); a picture of one as a {@link WorkImage} with its credit. */
     public static List<Work> works(WikiArtistData d) {
         if (d.works() == null) {
             return List.of();
         }
         return d.works().stream()
                 .filter(w -> w.title() != null)
-                .map(w -> new Work(w.title(), w.year(), WorkType.ALBUM, w.articleUrl()))
+                .map(w -> new Work(w.title(), w.year(), w.type(), w.articleUrl(), workImage(w)))
                 .toList();
+    }
+
+    private static WorkImage workImage(WikiWork w) {
+        if (w.imageUrl() == null && w.fullImageUrl() == null) {
+            return null;
+        }
+        WikiImageCredit c = w.imageCredit();
+        if (c == null || c.getFilePageUrl() == null) {
+            return null;
+        }
+        String url = w.fullImageUrl() != null ? w.fullImageUrl() : w.imageUrl();
+        return new WorkImage(url, w.imageUrl() != null ? w.imageUrl() : url,
+                new ImageCredit(c.getAuthor(), c.getLicense(), c.getLicenseUrl(), c.getFilePageUrl()));
     }
 
     private static Origin origin(Place place, boolean ensemble) {

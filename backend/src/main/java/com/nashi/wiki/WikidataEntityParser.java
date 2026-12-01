@@ -83,7 +83,8 @@ public final class WikidataEntityParser {
                 itemIds(ordered(claims, "P166")),
                 itemIds(best(claims, "P17")),
                 itemIds(ordered(claims, "P361")),
-                itemIds(best(claims, "P1027")));
+                itemIds(best(claims, "P1027")),
+                itemIds(best(claims, "P21")));
     }
 
     private static String label(JsonObject e, String language) {

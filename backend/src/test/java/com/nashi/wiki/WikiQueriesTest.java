@@ -84,4 +84,20 @@ class WikiQueriesTest {
         assertTrue(query.contains(rule), query);
         assertTrue(query.contains("wdt:P31 wd:Q5. "), query);
     }
+
+    @Test
+    void worksAreAskedPerRelationGroupedByCreatorAndWork() {
+        String query = WikiQueries.works(WorkRelation.CREATOR, java.util.List.of("Q1", "Q2"));
+
+        org.junit.jupiter.api.Assertions.assertTrue(query.startsWith("SELECT ?creator ?work (SAMPLE(?label) AS ?title)"));
+        org.junit.jupiter.api.Assertions.assertTrue(query.contains("VALUES ?creator { wd:Q1 wd:Q2 } ?work wdt:P170 ?creator. "));
+        org.junit.jupiter.api.Assertions.assertTrue(query.contains("(GROUP_CONCAT(DISTINCT ?class; separator=\" \") AS ?classes)"));
+        org.junit.jupiter.api.Assertions.assertTrue(query.endsWith("} GROUP BY ?creator ?work"));
+        org.junit.jupiter.api.Assertions.assertTrue(WikiQueries.works(WorkRelation.NOTABLE, java.util.List.of("Q1"))
+                .contains("?creator wdt:P800 ?work. "));
+        org.junit.jupiter.api.Assertions.assertTrue(WikiQueries.works(WorkRelation.CAST, java.util.List.of("Q1"))
+                .contains("?work wdt:P161 ?creator. "));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> WikiQueries.works(WorkRelation.ALBUM, java.util.List.of("Q1")));
+    }
 }

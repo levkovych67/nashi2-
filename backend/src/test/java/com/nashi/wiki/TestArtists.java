@@ -1,5 +1,8 @@
 package com.nashi.wiki;
 
+import com.nashi.artist.Discipline;
+import com.nashi.artist.Gender;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +46,8 @@ public final class TestArtists {
         private LocationBasis locationBasis;
         private List<String> genres = List.of();
         private List<WikiWork> works = List.of();
+        private List<Discipline> disciplines = List.of(Discipline.MUSIC);
+        private Gender gender;
 
         private Builder(String qid, String name) {
             this.qid = qid;
@@ -60,6 +65,8 @@ public final class TestArtists {
         public Builder genres(List<String> v) { this.genres = v; return this; }
         public Builder works(List<WikiWork> v) { this.works = v; return this; }
         public Builder youtubeChannelUrl(String v) { this.youtubeChannelUrl = v; return this; }
+        public Builder disciplines(List<Discipline> v) { this.disciplines = v; return this; }
+        public Builder gender(Gender v) { this.gender = v; return this; }
 
         /** The place and what it stands for. */
         public Builder place(WikiPlace place, LocationBasis basis) {
@@ -85,8 +92,8 @@ public final class TestArtists {
         public WikiArtistData build() {
             return new WikiArtistData(qid, name, tagline, wikiTitle, ensemble, biography, null, Set.of(),
                     foundationYear, disbandYear, place, null, List.copyOf(socialLinks), youtubeChannelUrl, imageUrl,
-                    imageFullUrl, imageCredit, List.of(ensemble ? WikiCategory.BAND : WikiCategory.MUSICIAN), birthDate,
-                    deathDate, null, locationBasis, genres, works);
+                    imageFullUrl, imageCredit, disciplines, birthDate, deathDate, null, locationBasis, genres, works,
+                    ensemble ? null : gender);
         }
     }
 }

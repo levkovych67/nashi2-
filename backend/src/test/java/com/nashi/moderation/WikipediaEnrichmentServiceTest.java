@@ -104,7 +104,7 @@ class WikipediaEnrichmentServiceTest {
     };
     private final ArtistCandidateSource source = new ArtistCandidateSource() {
         @Override
-        public List<WikiCandidate> listCandidates() {
+        public List<WikiCandidate> listCandidates(java.util.Set<com.nashi.artist.Discipline> disciplines) {
             throw new AssertionError("enrichment never lists candidates");
         }
 

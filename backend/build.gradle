@@ -128,9 +128,11 @@ tasks.register('placesSeed', JavaExec) {
     }
 }
 
-// Collects musicians and bands from the live Wikimedia APIs (sequential, pause >= 1 s, project User-Agent) without
-// Spring, the database or Telegram, and writes build/wiki-dry-run.json; nothing is saved. Not part of the build.
+// Collects artists (musicians and bands by default) from the live Wikimedia APIs (sequential, pause >= 1 s, project
+// User-Agent) without Spring, the database or Telegram, and writes build/wiki-dry-run.json; nothing is saved. Not part
+// of the build.
 // Usage: ./gradlew wikiDryRun   or   ./gradlew wikiDryRun -Plimit=50   (the first 50 candidates of each group)
+//        ./gradlew wikiDryRun -Pdisciplines=PAINTING,SCULPTURE   (or -Pdisciplines=all; D-136)
 // Optional: -PuserAgent='NashiBot/2.0 (+https://<domain>/about)'  -PrequestGap=2s
 tasks.register('wikiDryRun', JavaExec) {
     group = 'application'
@@ -140,6 +142,9 @@ tasks.register('wikiDryRun', JavaExec) {
     workingDir = projectDir
     if (project.hasProperty('limit')) {
         args '--limit', project.property('limit')
+    }
+    if (project.hasProperty('disciplines')) {
+        args '--disciplines', project.property('disciplines')
     }
     if (project.hasProperty('userAgent')) {
         systemProperty 'nashi.http.user-agent', project.property('userAgent')

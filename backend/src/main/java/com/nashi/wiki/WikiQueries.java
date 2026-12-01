@@ -7,8 +7,8 @@ import java.util.stream.Collectors;
  * SPARQL queries that list import candidates and their works. Asking for people by an occupation root with all its
  * subclasses ({@code wdt:P106/wdt:P279*}) times out on the public endpoint (60 s), so the occupation trees are fetched
  * first ({@link #occupationTree}) and people are asked for a chunk of occupations at a time
- * ({@link #peopleWithOccupations}), once per rule (citizen of / born in Ukraine). Ensembles are one query. Albums are
- * asked for a chunk of artists at a time ({@link #albums}).
+ * ({@link #peopleWithOccupations}), once per rule (citizen of / born in Ukraine). Ensembles are one query. Albums and
+ * the works of the other disciplines are asked for a chunk of artists at a time ({@link #albums}, {@link #works}).
  */
 public final class WikiQueries {
 
@@ -68,6 +68,28 @@ public final class WikiQueries {
                 + WORK_ARTICLE
                 + WORK_LABEL
                 + "}";
+    }
+
+    /**
+     * Works tied to the creators by {@code relation} (D-140), one row per creator and work: a label (uk, else en),
+     * the earliest year of publication (P577) or inception (P571), a picture (P18), the uk.wikipedia article and what
+     * the work is an instance of (P31, space-separated QIDs). Binds {@code ?creator} and {@code ?work} like
+     * {@link #albums}, so {@link SparqlParser#parseWorks(String, WorkRelation)} reads it.
+     */
+    static String works(WorkRelation relation, List<String> creators) {
+        if (relation.pattern() == null) {
+            throw new IllegalArgumentException("Albums have their own query: " + relation);
+        }
+        return "SELECT ?creator ?work (SAMPLE(?label) AS ?title) (MIN(?y) AS ?year) (SAMPLE(?img) AS ?image) "
+                + "(SAMPLE(?article) AS ?ukTitle) (GROUP_CONCAT(DISTINCT ?class; separator=\" \") AS ?classes) WHERE { "
+                + values("creator", creators)
+                + relation.pattern()
+                + "OPTIONAL { ?work wdt:P31 ?c. BIND(STRAFTER(STR(?c), \"http://www.wikidata.org/entity/\") AS ?class) } "
+                + "OPTIONAL { ?work wdt:P18 ?img. } "
+                + "OPTIONAL { ?work wdt:P577|wdt:P571 ?date. } BIND(YEAR(?date) AS ?y) "
+                + "OPTIONAL { ?a schema:about ?work; schema:isPartOf <https://uk.wikipedia.org/>; schema:name ?article. } "
+                + "SERVICE wikibase:label { bd:serviceParam wikibase:language \"uk,en\". ?work rdfs:label ?label. } "
+                + "} GROUP BY ?creator ?work";
     }
 
     private static String values(String var, List<String> ids) {

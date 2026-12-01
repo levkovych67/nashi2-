@@ -4,6 +4,7 @@ import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistSource;
 import com.nashi.artist.ArtistStatus;
 import com.nashi.artist.Discipline;
+import com.nashi.artist.Gender;
 import com.nashi.artist.ImageAsset;
 import com.nashi.artist.ImageCredit;
 import com.nashi.artist.LifeDates;
@@ -16,6 +17,7 @@ import com.nashi.artist.OriginBasis;
 import com.nashi.artist.PinPrecision;
 import com.nashi.artist.TextSource;
 import com.nashi.artist.Work;
+import com.nashi.artist.WorkImage;
 import com.nashi.artist.WorkType;
 import com.nashi.geo.PinPlacer;
 import com.nashi.geo.PlaceRef;
@@ -223,6 +225,36 @@ class WikiMusicianMapperTest {
                 "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Jamala.jpg/400px-Jamala.jpg", "Джамала",
                 new ImageCredit("Автор", "CC BY-SA 4.0", null, "https://commons.wikimedia.org/wiki/File:Jamala.jpg")));
         assertThat(artist.getLinks()).isEmpty();
+    }
+
+    @Test
+    void anArtistOfOtherDisciplinesKeepsThemTheGenderAndTheTypedWorksWithTheirPictures() {
+        WikiImageCredit credit = WikiImageCredit.builder().author("Микола Пимоненко").license("Public domain")
+                .filePageUrl("https://commons.wikimedia.org/wiki/File:Idyll.jpg").build();
+        Artist artist = map(TestArtists.musician("Q42", "Поет і художник")
+                .disciplines(List.of(Discipline.LITERATURE, Discipline.PAINTING)).gender(Gender.MALE)
+                .works(List.of(
+                        new WikiWork("Q1", "Кобзар", 1840, null, null, null, null, WorkType.POETRY),
+                        new WikiWork("Q2", "Ідилія", 1908, "https://upload.wikimedia.org/400px-Idyll.jpg",
+                                "https://upload.wikimedia.org/800px-Idyll.jpg", credit, null, WorkType.PAINTING),
+                        new WikiWork("Q3", "Без кредиту", 1909, "https://upload.wikimedia.org/400px-X.jpg", null, null,
+                                null, WorkType.PAINTING)))
+                .build());
+
+        assertThat(artist.getDisciplines()).containsExactly(Discipline.LITERATURE, Discipline.PAINTING);
+        assertThat(artist.getGender()).isEqualTo(Gender.MALE);
+        assertThat(artist.getWorks()).containsExactly(
+                new Work("Кобзар", 1840, WorkType.POETRY, null),
+                new Work("Ідилія", 1908, WorkType.PAINTING, null, new WorkImage(
+                        "https://upload.wikimedia.org/800px-Idyll.jpg", "https://upload.wikimedia.org/400px-Idyll.jpg",
+                        new ImageCredit("Микола Пимоненко", "Public domain", null,
+                                "https://commons.wikimedia.org/wiki/File:Idyll.jpg"))),
+                new Work("Без кредиту", 1909, WorkType.PAINTING, null));
+    }
+
+    @Test
+    void aBandHasNoGender() {
+        assertThat(map(TestArtists.band("Q43", "Гурт").gender(Gender.FEMALE).build()).getGender()).isNull();
     }
 
     @Test

@@ -105,4 +105,23 @@ class SparqlParserTest {
     private static WorkRow work(List<WorkRow> rows, String qid) {
         return rows.stream().filter(r -> r.work().equals(qid)).findFirst().orElseThrow();
     }
+
+    @Test
+    void worksOfARelationCarryItTheirClassesAndNotabilityOfP800() {
+        String json = "{\"head\":{\"vars\":[]},\"results\":{\"bindings\":[{"
+                + "\"creator\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/Q1\"},"
+                + "\"work\":{\"type\":\"uri\",\"value\":\"http://www.wikidata.org/entity/Q9\"},"
+                + "\"title\":{\"type\":\"literal\",\"value\":\"Кобзар\"},"
+                + "\"classes\":{\"type\":\"literal\",\"value\":\"Q12106333 Q7725634 junk\"}}]}}";
+
+        WorkRow notable = SparqlParser.parseWorks(json, WorkRelation.NOTABLE).get(0);
+        WorkRow written = SparqlParser.parseWorks(json, WorkRelation.AUTHOR).get(0);
+
+        org.junit.jupiter.api.Assertions.assertTrue(notable.notable());
+        org.junit.jupiter.api.Assertions.assertFalse(written.notable());
+        org.junit.jupiter.api.Assertions.assertEquals(WorkRelation.AUTHOR, written.relation());
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Set.of("Q12106333", "Q7725634"), written.classes());
+        org.junit.jupiter.api.Assertions.assertEquals(WorkRelation.ALBUM,
+                SparqlParser.parseWorks(Fixtures.read("sparql-albums.json")).get(0).relation());
+    }
 }

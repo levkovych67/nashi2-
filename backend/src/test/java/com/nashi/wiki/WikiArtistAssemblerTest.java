@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static com.nashi.wiki.WikiCategory.BAND;
-import static com.nashi.wiki.WikiCategory.MUSICIAN;
+import static com.nashi.artist.Discipline.MUSIC;
+import static com.nashi.artist.Discipline.PAINTING;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WikiArtistAssemblerTest {
@@ -189,7 +189,30 @@ class WikiArtistAssemblerTest {
         WikiEntity singer = TestEntities.entity("Q15").labelUk("Співак").ukTitle("Співак").instanceOf(Set.of("Q5"))
                 .occupations(List.of("Q177220")).build();
 
-        assertEquals(List.of(MUSICIAN), assemble(singer, CandidateGroup.MUSIC).orElseThrow().categories());
+        assertEquals(List.of(MUSIC), assemble(singer, CandidateGroup.MUSIC).orElseThrow().disciplines());
+    }
+
+    @Test
+    void genderComesFromP21AndBandsHaveNone() {
+        WikiEntity singer = TestEntities.entity("Q18").labelUk("Співачка").ukTitle("Співачка").instanceOf(Set.of("Q5"))
+                .occupations(List.of("Q177220")).genders(List.of("Q6581072")).build();
+        WikiEntity unknown = TestEntities.entity("Q19").labelUk("Хтось").ukTitle("Хтось").instanceOf(Set.of("Q5"))
+                .genders(List.of("Q48270")).build();
+        WikiEntity trans = TestEntities.entity("Q21").labelUk("Він").ukTitle("Він").instanceOf(Set.of("Q5"))
+                .genders(List.of("Q2449503")).build();
+
+        assertEquals(com.nashi.artist.Gender.FEMALE, assemble(singer, CandidateGroup.MUSIC).orElseThrow().gender());
+        assertNull(assemble(unknown, CandidateGroup.MUSIC).orElseThrow().gender(), "non-binary: no gendered noun");
+        assertEquals(com.nashi.artist.Gender.MALE, assemble(trans, CandidateGroup.MUSIC).orElseThrow().gender());
+        assertNull(assemble(artists.get("Q1008489"), CandidateGroup.ENSEMBLE).orElseThrow().gender());
+    }
+
+    @Test
+    void aPersonOfAnotherDisciplineFoundWithoutAnOccupationInATreeGetsTheDisciplineOfItsQuery() {
+        WikiEntity painter = TestEntities.entity("Q20").labelUk("Художниця").ukTitle("Художниця")
+                .instanceOf(Set.of("Q5")).occupations(List.of("Q99999999")).build();
+
+        assertEquals(List.of(PAINTING), assemble(painter, CandidateGroup.PAINTING).orElseThrow().disciplines());
     }
 
     @Test
@@ -205,21 +228,22 @@ class WikiArtistAssemblerTest {
 
     @Test
     void bandIsBand() {
-        assertEquals(List.of(BAND), assemble(artists.get("Q1008489"), CandidateGroup.ENSEMBLE).orElseThrow()
-                .categories());
-        assertEquals(List.of(BAND), assemble(artists.get("Q1008489"), CandidateGroup.MUSIC).orElseThrow()
-                .categories(), "an ensemble is a band whichever query found it");
+        assertEquals(List.of(MUSIC), assemble(artists.get("Q1008489"), CandidateGroup.ENSEMBLE).orElseThrow()
+                .disciplines());
+        assertTrue(assemble(artists.get("Q1008489"), CandidateGroup.ENSEMBLE).orElseThrow().ensemble());
+        assertEquals(List.of(MUSIC), assemble(artists.get("Q1008489"), CandidateGroup.PAINTING).orElseThrow()
+                .disciplines(), "an ensemble makes music whichever query found it");
     }
 
     @Test
     void fallsBackToTheGroupWhenNoOccupationIsInATree() {
         // Lysenko's recorded item has no P106; an occupation outside every tree counts for nothing.
-        assertEquals(List.of(MUSICIAN), assemble(artists.get("Q172425"), CandidateGroup.MUSIC).orElseThrow()
-                .categories());
+        assertEquals(List.of(MUSIC), assemble(artists.get("Q172425"), CandidateGroup.MUSIC).orElseThrow()
+                .disciplines());
         WikiEntity critic = TestEntities.entity("Q14").labelUk("Критик").ukTitle("Критик").instanceOf(Set.of("Q5"))
                 .occupations(List.of("Q99999999")).build();
-        assertEquals(List.of(MUSICIAN), assemble(critic, CandidateGroup.MUSIC).orElseThrow().categories());
-        assertEquals(List.of(BAND), assemble(critic, CandidateGroup.ENSEMBLE).orElseThrow().categories());
+        assertEquals(List.of(MUSIC), assemble(critic, CandidateGroup.MUSIC).orElseThrow().disciplines());
+        assertEquals(List.of(MUSIC), assemble(critic, CandidateGroup.ENSEMBLE).orElseThrow().disciplines());
     }
 
     @Test

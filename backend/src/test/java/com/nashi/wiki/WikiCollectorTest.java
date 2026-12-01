@@ -22,10 +22,12 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static com.nashi.wiki.WikiCategory.MUSICIAN;
+import static com.nashi.artist.Discipline.MUSIC;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WikiCollectorTest {
+
+    private static final Set<com.nashi.artist.Discipline> MUSIC_ONLY = java.util.EnumSet.of(MUSIC);
 
     private static final String SPARQL = "https://query.wikidata.org/sparql";
     private static final String MUSICIAN_ROOT = "Q639669";
@@ -93,7 +95,7 @@ class WikiCollectorTest {
 
     @Test
     void listsEachCandidateOnceAcrossAllQueries() {
-        List<WikiCandidate> candidates = new WikiCollector(http).listCandidates();
+        List<WikiCandidate> candidates = new WikiCollector(http).listCandidates(MUSIC_ONLY);
 
         assertEquals(List.of("Q1008489", "Q172425"), candidates.stream().map(WikiCandidate::qid).toList());
         List<String> peopleQueries = sparqlQueries().stream().filter(q -> !isTree(q)).toList();
@@ -108,7 +110,7 @@ class WikiCollectorTest {
         sparql = this::smallWorld;
         WikiCollector collector = new WikiCollector(http);
 
-        List<WikiCandidate> candidates = collector.listCandidates();
+        List<WikiCandidate> candidates = collector.listCandidates(MUSIC_ONLY);
 
         assertEquals(List.of(
                 new WikiCandidate("Q172425", "Лисенко Микола Віталійович", CandidateGroup.MUSIC),
@@ -122,23 +124,25 @@ class WikiCollectorTest {
         WikiCollector collector = new WikiCollector(http);
 
         OccupationCategories kinds = collector.occupationCategories();
-        collector.listCandidates();
-        collector.listCandidates();
+        collector.listCandidates(MUSIC_ONLY);
+        collector.listCandidates(MUSIC_ONLY);
 
-        assertEquals(List.of(
-                WikiQueries.occupationTree("Q639669", List.of()),
-                WikiQueries.occupationTree("Q177220", List.of()),
-                WikiQueries.occupationTree("Q36834", List.of())),
+        // every discipline's tree, whatever the run imports (D-137), each root with its tree's exclusions
+        assertEquals(OccupationCategories.TREES.stream()
+                        .flatMap(t -> t.roots().stream().map(root -> WikiQueries.occupationTree(root, t.excluded())))
+                        .toList(),
                 sparqlQueries().stream().filter(WikiCollectorTest::isTree).toList());
         assertSame(kinds, collector.occupationCategories());
-        assertEquals(List.of(MUSICIAN), kinds.categoriesOf(List.of("Q49757", "Q36834")));
+        assertEquals(List.of(MUSIC), kinds.disciplinesOf(List.of("Q49757", "Q36834")));
+        assertEquals(List.of(com.nashi.artist.Discipline.LITERATURE, MUSIC),
+                kinds.disciplinesOf(List.of("Q36180", "Q36834")));
     }
 
     @Test
     void asksForEveryGroupInChunksOfItsTree() {
         sparql = this::smallWorld;
 
-        new WikiCollector(http).listCandidates();
+        new WikiCollector(http).listCandidates(MUSIC_ONLY);
 
         List<String> peopleQueries = sparqlQueries().stream().filter(q -> !isTree(q)).toList();
         List<List<String>> chunks = peopleQueries.stream()
@@ -165,7 +169,7 @@ class WikiCollectorTest {
         };
         WikiCollector collector = new WikiCollector(http);
 
-        List<WikiCandidate> candidates = collector.listCandidates();
+        List<WikiCandidate> candidates = collector.listCandidates(MUSIC_ONLY);
 
         // The musician root fails alone once per rule; the run goes on without it and with the ensembles.
         assertEquals(2, collector.failedCandidateChunks());
@@ -184,7 +188,7 @@ class WikiCollectorTest {
         };
         WikiCollector collector = new WikiCollector(http);
 
-        List<WikiCandidate> candidates = collector.listCandidates();
+        List<WikiCandidate> candidates = collector.listCandidates(MUSIC_ONLY);
 
         assertEquals(6, collector.failedCandidateChunks());
         assertEquals(List.of("Q1008489"), candidates.stream().map(WikiCandidate::qid).toList());
@@ -204,8 +208,10 @@ class WikiCollectorTest {
         assertEquals(2, byId.size());
         assertFalse(byId.containsKey("Q1980296"));
         assertEquals(1, collector.russiaLinkedExcluded(), "Kobzon is a citizen of Russia");
-        assertEquals(List.of(WikiQueries.albums(List.of("Q172425", "Q1008489"))),
-                sparqlQueries().stream().filter(q -> !isTree(q)).toList(), "one album query for the assembled");
+        assertEquals(List.of(WikiQueries.albums(List.of("Q172425", "Q1008489")),
+                        WikiQueries.works(WorkRelation.NOTABLE, List.of("Q172425", "Q1008489"))),
+                sparqlQueries().stream().filter(q -> !isTree(q)).toList(),
+                "one album query and one of notable works for the assembled musicians (D-140)");
 
         WikiArtistData lysenko = byId.get("Q172425");
         assertEquals(Region.POLTAVA, lysenko.place().region());
@@ -226,9 +232,10 @@ class WikiCollectorTest {
         List<String> imageRequests = urls.stream().filter(u -> u.startsWith("https://commons.wikimedia.org/")).toList();
         assertEquals(2, imageRequests.size(), "the portrait at 400 px and at 800 px: " + imageRequests);
         assertTrue(imageRequests.get(0).contains("iiurlwidth=400") && imageRequests.get(1).contains("iiurlwidth=800"));
-        assertEquals(List.of(WikiCategory.BAND), band.categories());
+        assertEquals(List.of(MUSIC), band.disciplines());
+        assertTrue(band.ensemble());
         assertEquals(LocationBasis.FORMATION, band.locationBasis());
-        assertEquals(List.of(MUSICIAN), lysenko.categories());
+        assertEquals(List.of(MUSIC), lysenko.disciplines());
         assertEquals(LocationBasis.BIRTH, lysenko.locationBasis());
         assertEquals("Гриньки", lysenko.birthPlace());
         assertEquals(List.of("опера", "національна музика", "art song", "симфонічна музика"), lysenko.genres());
@@ -302,6 +309,57 @@ class WikiCollectorTest {
                 "the «(альбом)» qualifier is dropped: " + band.works());
         assertTrue(band.works().stream().noneMatch(w -> w.year() != null && w.year() >= 2016),
                 "the newest are left out by the cap");
+    }
+
+    @Test
+    void asksForTheWorksOfEachDisciplineAndKeepsTheFreePicturesOfPaintings() {
+        List<String> queries = new ArrayList<>();
+        WikiHttp recorded = url -> {
+            String decoded = URLDecoder.decode(url, StandardCharsets.UTF_8);
+            if (decoded.startsWith(SPARQL)) {
+                String query = queryOf(decoded);
+                queries.add(query);
+                return query.contains("?work wdt:P170 ?creator.") ? Fixtures.read("sparql-works-visual.json") : NO_ROWS;
+            }
+            if (decoded.startsWith("https://commons.wikimedia.org/")) {
+                assertTrue(decoded.contains("iiurlwidth=800"), decoded);
+                return Fixtures.read("imageinfo-works.json");
+            }
+            throw new AssertionError("unexpected " + decoded);
+        };
+        WikiArtistData painter = TestArtists.musician("Q2601651", "Микола Пимоненко")
+                .disciplines(List.of(com.nashi.artist.Discipline.PAINTING)).build();
+        WikiArtistData poet = TestArtists.musician("Q5", "Поет")
+                .disciplines(List.of(com.nashi.artist.Discipline.LITERATURE)).build();
+
+        Map<String, List<WikiWork>> works = new WikiCollector(recorded).works(List.of(painter, poet));
+
+        assertEquals(List.of(WikiQueries.works(WorkRelation.NOTABLE, List.of("Q2601651", "Q5")),
+                WikiQueries.works(WorkRelation.AUTHOR, List.of("Q5")),
+                WikiQueries.works(WorkRelation.CREATOR, List.of("Q2601651"))), queries,
+                "no albums, films, roles or buildings for a painter and a poet");
+        List<WikiWork> paintings = works.get("Q2601651");
+        assertFalse(paintings.isEmpty());
+        assertTrue(paintings.size() <= WikiCollector.MAX_WORKS);
+        assertTrue(paintings.stream().allMatch(w -> w.type() == com.nashi.artist.WorkType.PAINTING), paintings.toString());
+        assertEquals(paintings.stream().map(WikiWork::wikidataId).distinct().count(), paintings.size(), "each once");
+        assertTrue(paintings.stream().anyMatch(w -> w.imageUrl() != null), "a picture: " + paintings);
+        for (WikiWork w : paintings) {
+            if (w.imageUrl() != null) {
+                assertTrue(com.nashi.enrichment.FreeLicense.isFree(w.imageCredit().getLicense()), w.toString());
+                assertNotNull(w.fullImageUrl());
+            }
+        }
+        assertNull(works.get("Q5"), "the recorded answer has nothing of the poet");
+        assertFalse(works.containsKey("Q4307907"), "a creator nobody asked for is dropped");
+    }
+
+    @Test
+    void thumbnailOfAWorkPictureIsThe400PxOneOfTheSameFile() {
+        assertEquals("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/400px-X.jpg",
+                WikiCollector.thumbnail("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/800px-X.jpg"));
+        assertEquals("https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg",
+                WikiCollector.thumbnail("https://upload.wikimedia.org/wikipedia/commons/a/ab/Small.jpg"));
     }
 
     @Test

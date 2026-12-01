@@ -111,6 +111,42 @@ class AdminCommandHandlerTest {
     }
 
     @Test
+    void wikiImportOfDisciplinesStartsThoseAndSaysWhich() {
+        com.nashi.wiki.MusicianImportService job = mock(com.nashi.wiki.MusicianImportService.class);
+        when(job.startInBackground(java.util.EnumSet.of(com.nashi.artist.Discipline.PAINTING,
+                com.nashi.artist.Discipline.SCULPTURE))).thenReturn(true);
+        when(wiki.getIfAvailable()).thenReturn(job);
+
+        handler.handle(message(1L, "/wiki_import painting, SCULPTURE"));
+
+        verify(gateway).sendText("Запущено імпорт з Вікіпедії: Живопис і графіка, Скульптура… Звіт прийде сюди, "
+                + "коли імпорт завершиться.");
+    }
+
+    @Test
+    void wikiImportOfAnUnknownDisciplineShowsTheUsage() {
+        com.nashi.wiki.MusicianImportService job = mock(com.nashi.wiki.MusicianImportService.class);
+        when(wiki.getIfAvailable()).thenReturn(job);
+
+        handler.handle(message(1L, "/wiki_import juggling"));
+
+        verify(gateway).sendText("Використання: /wiki_import [MUSIC|PAINTING|SCULPTURE|ARCHITECTURE_DESIGN|ACTING|"
+                + "DIRECTING|LITERATURE|DIGITAL_MEDIA|all] — без дисципліни імпортує музику");
+        org.mockito.Mockito.verifyNoMoreInteractions(job);
+    }
+
+    @Test
+    void wikiImportOfAllWhileOneRunsSaysSo() {
+        com.nashi.wiki.MusicianImportService job = mock(com.nashi.wiki.MusicianImportService.class);
+        when(job.startInBackground(java.util.EnumSet.allOf(com.nashi.artist.Discipline.class))).thenReturn(false);
+        when(wiki.getIfAvailable()).thenReturn(job);
+
+        handler.handle(message(1L, "/wiki_import all"));
+
+        verify(gateway).sendText("Імпорт уже йде");
+    }
+
+    @Test
     void jobsNotConfiguredYet() {
         handler.handle(message(1L, "/wiki_import"));
         handler.handle(message(1L, "/audio_resolve"));

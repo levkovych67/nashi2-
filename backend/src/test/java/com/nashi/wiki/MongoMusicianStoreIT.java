@@ -5,6 +5,7 @@ import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistRepository;
 import com.nashi.artist.ArtistSource;
 import com.nashi.artist.ArtistStatus;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.Names;
 import com.nashi.support.MongoIT;
 import com.nashi.support.RecordedEvents;
@@ -17,7 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -99,13 +104,13 @@ class MongoMusicianStoreIT extends MongoIT {
         artist("Гурт", ArtistSource.SUBMISSION, ArtistStatus.PUBLISHED, null, null);
         MongoTemplate spied = spy(mongo);
 
-        new MongoMusicianStore(spied, artists, events).loadKnown();
+        new MongoMusicianStore(spied, artists, events, java.time.Clock.systemUTC()).loadKnown();
 
         ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
         verify(spied).find(query.capture(), eq(Document.class), eq("artists"));
         assertThat(query.getValue().getQueryObject()).as("every status counts").isEmpty();
         assertThat(query.getValue().getFieldsObject().keySet())
-                .containsExactlyInAnyOrder("wikidataId", "wikiTitle", "nameNormalized", "source");
+                .containsExactlyInAnyOrder("wikidataId", "wikiTitle", "nameNormalized", "source", "disciplines");
     }
 
     @Test
@@ -143,5 +148,49 @@ class MongoMusicianStoreIT extends MongoIT {
         assertThat(store.slugExists(wiki.getSlug())).isTrue();
         assertThat(store.slugExists("nobody")).isFalse();
         assertThat(store.countWikipediaArtists()).isEqualTo(1);
+    }
+
+    @Test
+    void knownArtistsCarryTheirDisciplinesByWikidataId() {
+        Artist painter = artist("Художниця", ArtistSource.WIKIPEDIA, ArtistStatus.PUBLISHED, "Q501", "Художниця");
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(painter.getId())),
+                new Update().set("disciplines", List.of("PAINTING", "LITERATURE")), Artist.class);
+        artist("Без дисциплін", ArtistSource.WIKIPEDIA, ArtistStatus.PUBLISHED, "Q502", "Без дисциплін");
+
+        KnownArtists known = store.loadKnown();
+
+        assertThat(known.disciplinesOf("Q501")).containsExactly(Discipline.PAINTING, Discipline.LITERATURE);
+        assertThat(known.disciplinesOf("Q502")).as("a phase 1 document is music").containsExactly(Discipline.MUSIC);
+    }
+
+    @Test
+    void replaceDisciplinesAddsOnlyWhileTheyAreStillWhatTheRunRead() {
+        Artist singer = artists.save(Artist.builder().id(new ObjectId().toHexString()).name("Співак").slug("spivak")
+                .source(ArtistSource.WIKIPEDIA).status(ArtistStatus.PUBLISHED).wikidataId("Q601")
+                .disciplines(List.of(Discipline.MUSIC)).build());
+        Long version = artists.findById(singer.getId()).orElseThrow().getVersion();
+
+        boolean added = store.replaceDisciplines("Q601", List.of(Discipline.MUSIC),
+                List.of(Discipline.MUSIC, Discipline.PAINTING));
+        boolean stale = store.replaceDisciplines("Q601", List.of(Discipline.MUSIC),
+                List.of(Discipline.MUSIC, Discipline.ACTING));
+
+        assertThat(added).isTrue();
+        assertThat(stale).as("someone changed them meanwhile").isFalse();
+        Artist stored = artists.findById(singer.getId()).orElseThrow();
+        assertThat(stored.getDisciplines()).containsExactly(Discipline.MUSIC, Discipline.PAINTING);
+        assertThat(stored.getVersion()).isEqualTo(version + 1);
+        assertThat(recorded.artistEvents()).contains(new ArtistChangedEvent(singer.getId()));
+        assertThat(store.replaceDisciplines("Q999", List.of(Discipline.MUSIC), List.of(Discipline.PAINTING))).isFalse();
+    }
+
+    @Test
+    void replaceDisciplinesTreatsAPhaseOneDocumentWithoutThemAsMusic() {
+        Artist old = artist("Старий", ArtistSource.WIKIPEDIA, ArtistStatus.PUBLISHED, "Q701", "Старий");
+
+        assertThat(store.replaceDisciplines("Q701", List.of(Discipline.MUSIC),
+                List.of(Discipline.MUSIC, Discipline.LITERATURE))).isTrue();
+        assertThat(artists.findById(old.getId()).orElseThrow().getDisciplines())
+                .containsExactly(Discipline.MUSIC, Discipline.LITERATURE);
     }
 }

@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Both documents are read as plain maps (SnakeYAML for the contract, Jackson for springdoc's JSON) with a small
  * {@code $ref} resolver instead of swagger-parser: only names, flags and enum values are compared, and this avoids
  * pulling a second Jackson/YAML stack into the build. T14 adds {@code createSubmission}, T21 {@code getFragment}, the
- * enrichment plan the three admin operations, the new disciplines plan the map columns (D-147).
+ * enrichment plan the three admin operations, the new disciplines plan the map columns (D-147) and the Wikipedia
+ * import of a discipline (D-150).
  * <p>
  * What the server actually sends (status, {@code Content-Type}, declared headers, and bodies against the schemas with
  * types, nulls and formats) is checked by {@link com.nashi.support.OpenApiContract} in the HTTP ITs.
@@ -44,7 +45,7 @@ class ContractConformanceIT extends MongoIT {
             "getMapPlaces", "getFilters", "getPublicConfig", "addLikes",
             "createSubmission", "getFragment",
             "listEnrichmentTargets", "putArtistEnrichment", "deleteArtistEnrichment",
-            "getMapDots", "getMapDetails");
+            "getMapDots", "getMapDetails", "startWikiImport", "getWikiImport");
 
     /** Schemas whose property names are compared: the response/request bodies of the implemented operations. */
     private static final List<String> SCHEMAS = List.of(
@@ -55,7 +56,8 @@ class ContractConformanceIT extends MongoIT {
             "Biography", "BiographySource", "MusicEmbed", "Project", "Product",
             "EnrichmentTargetsPage", "EnrichmentTarget", "EnrichmentStamp", "EnrichmentInput", "BiographyInput",
             "ImageInput", "LinkInput", "EnrichmentResult", "SkippedImage",
-            "MapDots", "MapDetails", "WorkImage");
+            "MapDots", "MapDetails", "WorkImage", "WikiImportRequest", "WikiImportStarted", "WikiImportStatus",
+            "WikiImportRun");
 
     private static final List<String> ENUMS = List.of(
             "Region", "MusicianKind", "OriginBasis", "PinPrecision", "AudioSource", "LinkPlatform", "LinkGroup",
@@ -68,8 +70,8 @@ class ContractConformanceIT extends MongoIT {
     private RestTestClient http;
 
     @Test
-    void allSeventeenOperationsAreCovered() {
-        assertThat(IMPLEMENTED_OPERATIONS).hasSize(17).doesNotHaveDuplicates();
+    void allNineteenOperationsAreCovered() {
+        assertThat(IMPLEMENTED_OPERATIONS).hasSize(19).doesNotHaveDuplicates();
     }
 
     @Test

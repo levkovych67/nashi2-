@@ -1,5 +1,8 @@
 package com.nashi.wiki;
 
+import com.nashi.artist.Discipline;
+import com.nashi.artist.Gender;
+
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,6 +19,9 @@ public final class WikiArtistAssembler {
 
     static final String RUSSIA = "Q159";
     static final String HUMAN = "Q5";
+    /** P21 values, checked against the live API on 2026-12-01: female, trans woman; male, trans man. */
+    static final Map<String, Gender> GENDERS = Map.of("Q6581072", Gender.FEMALE, "Q1052281", Gender.FEMALE,
+            "Q6581097", Gender.MALE, "Q2449503", Gender.MALE);
     static final int MAX_GENRES = 5;
     private static final Pattern PATRONYMIC = Pattern.compile(".+(ович|евич|йович|ич|іч|івна|ївна|овна|евна|ична)");
 
@@ -23,10 +29,11 @@ public final class WikiArtistAssembler {
     }
 
     /**
-     * @param group         the candidate query that found the item; gives the kind when no occupation is in a tree
+     * @param group         the candidate query that found the item; gives the discipline when no occupation is in a
+     *                      tree
      * @param places        places in Ukraine, from {@link PlaceResolver#resolve}
      * @param labels        genres (P136) and movements (P135) with their labels
-     * @param kinds         occupation → kind
+     * @param kinds         occupation → discipline
      * @param placeLabel    label of any fetched place, in Ukraine or not; null when unknown
      * @param russianAwards awards for which {@link #isRussianAward} holds
      */
@@ -81,13 +88,14 @@ public final class WikiArtistAssembler {
                 null,
                 null,
                 null,
-                categories(e, ensemble, group, kinds),
+                disciplines(e, ensemble, group, kinds),
                 ensemble || e.birthDate() == null ? null : e.birthDate().iso(),
                 ensemble || e.deathDate() == null ? null : e.deathDate().iso(),
                 ensemble || e.birthPlaces().isEmpty() ? null : placeLabel.apply(e.birthPlaces().get(0)),
                 located.basis(),
                 genres,
-                List.of()));
+                List.of(),
+                ensemble ? null : gender(e)));
     }
 
     private record Located(WikiPlace place, LocationBasis basis) {
@@ -133,20 +141,28 @@ public final class WikiArtistAssembler {
         return isOfRussia(award) && honours.isStateHonour(award, wholes);
     }
 
-    /** Ensembles are bands; people get the kinds of their occupations, else the kind of the query that found them. */
-    private static List<WikiCategory> categories(WikiEntity e, boolean ensemble, CandidateGroup group,
-                                                   OccupationCategories kinds) {
+    /**
+     * Ensembles make music; people get the disciplines of their occupations in the order of the occupations (the
+     * main one first, D-137), else the discipline of the query that found them.
+     */
+    private static List<Discipline> disciplines(WikiEntity e, boolean ensemble, CandidateGroup group,
+                                                OccupationCategories kinds) {
         if (ensemble) {
-            return List.of(WikiCategory.BAND);
+            return List.of(Discipline.MUSIC);
         }
-        List<WikiCategory> categories = kinds.categoriesOf(e.occupations());
-        if (!categories.isEmpty() || group == null) {
-            return categories;
+        List<Discipline> disciplines = kinds.disciplinesOf(e.occupations());
+        if (!disciplines.isEmpty() || group == null) {
+            return disciplines;
         }
-        return List.of(switch (group) {
-            case MUSIC -> WikiCategory.MUSICIAN;
-            case ENSEMBLE -> WikiCategory.BAND;
-        });
+        return List.of(group.discipline());
+    }
+
+    /** The first P21 value that names a gender the profile can say; null otherwise. */
+    static Gender gender(WikiEntity e) {
+        if (e.genders() == null) {
+            return null;
+        }
+        return e.genders().stream().map(GENDERS::get).filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
     /** Labels of genres, then movements: Ukrainian, else English; each once, at most {@value #MAX_GENRES}. */

@@ -62,17 +62,33 @@ class MusicianImportServiceTest {
         final Set<String> wikiTitles = new HashSet<>();
         final Set<String> manualNames = new HashSet<>();
         final Set<String> slugs = new HashSet<>();
+        /** Disciplines of known artists by Wikidata id, as the database has them. */
+        final Map<String, List<Discipline>> disciplines = new java.util.HashMap<>();
+        final List<String> replaced = new ArrayList<>();
         String failOnName;
 
         @Override
         public KnownArtists loadKnown() {
             Set<String> ids = new HashSet<>(wikidataIds);
             Set<String> titles = new HashSet<>(wikiTitles);
+            Map<String, List<Discipline>> known = new java.util.HashMap<>(disciplines);
             saved.forEach(a -> {
                 ids.add(a.getWikidataId());
                 titles.add(a.getWikiTitle());
+                known.put(a.getWikidataId(), a.getDisciplines());
             });
-            return new KnownArtists(ids, titles, Set.copyOf(manualNames));
+            ids.addAll(disciplines.keySet());
+            return new KnownArtists(ids, titles, Set.copyOf(manualNames), known);
+        }
+
+        @Override
+        public boolean replaceDisciplines(String wikidataId, List<Discipline> expected, List<Discipline> wanted) {
+            if (!expected.equals(disciplines.get(wikidataId))) {
+                return false;
+            }
+            disciplines.put(wikidataId, wanted);
+            replaced.add(wikidataId);
+            return true;
         }
 
         @Override
@@ -101,6 +117,7 @@ class MusicianImportServiceTest {
         final List<WikiCandidate> candidates = new ArrayList<>();
         final List<WikiArtistData> artists = new ArrayList<>();
         final List<WikiCandidate> askedFor = new ArrayList<>();
+        final List<Set<Discipline>> listed = new ArrayList<>();
         RuntimeException failure;
         int failedChunks;
         int russiaLinked;
@@ -108,7 +125,8 @@ class MusicianImportServiceTest {
         CountDownLatch release;
 
         @Override
-        public List<WikiCandidate> listCandidates() {
+        public List<WikiCandidate> listCandidates(Set<Discipline> disciplines) {
+            listed.add(Set.copyOf(disciplines));
             if (started != null) {
                 started.countDown();
                 try {
@@ -120,7 +138,7 @@ class MusicianImportServiceTest {
             if (failure != null) {
                 throw failure;
             }
-            return candidates;
+            return candidates.stream().filter(c -> c.disciplines().stream().anyMatch(disciplines::contains)).toList();
         }
 
         @Override
@@ -142,6 +160,18 @@ class MusicianImportServiceTest {
 
         void add(String qid, String name, WikiPlace place) {
             add(qid, name, place, CandidateGroup.MUSIC);
+        }
+
+        /** A painter found by the painting query. */
+        void addPainter(String qid, String name, WikiPlace place) {
+            candidates.add(new WikiCandidate(qid, name + " (стаття)", CandidateGroup.PAINTING));
+            artists.add(TestArtists.musician(qid, name)
+                    .wikiTitle(name + " (стаття)")
+                    .biography(name + " (нар. 1950) — художниця.")
+                    .disciplines(List.of(Discipline.PAINTING))
+                    .gender(com.nashi.artist.Gender.FEMALE)
+                    .place(place, place == null ? null : LocationBasis.BIRTH)
+                    .build());
         }
 
         void add(String qid, String name, WikiPlace place, CandidateGroup group) {
@@ -188,6 +218,54 @@ class MusicianImportServiceTest {
                                           int limitPerGroup, boolean onStartup) {
         return new MusicianImportService(sources, store, places, new CommonsThumbnails(url -> files.getFile(url), storage),
                 messages::add, runLog, executor, Clock.fixed(NOW, ZoneOffset.UTC), limitPerGroup, onStartup);
+    }
+
+    @Test
+    void importsTheDisciplinesItIsAskedForAndReportsThem() {
+        source.add("Q1", "Музикант", LVIV);
+        source.addPainter("Q2", "Художниця", LVIV);
+
+        ImportReport report = service().runNow(Set.of(Discipline.PAINTING));
+
+        assertThat(source.listed).containsExactly(Set.of(Discipline.PAINTING));
+        assertThat(store.saved).extracting(Artist::getWikidataId).containsExactly("Q2");
+        assertThat(store.saved.get(0).getDisciplines()).containsExactly(Discipline.PAINTING);
+        assertThat(store.saved.get(0).getGender()).isEqualTo(com.nashi.artist.Gender.FEMALE);
+        assertThat(report.disciplines()).containsExactly(Discipline.PAINTING);
+        assertThat(report.toTelegramText()).startsWith("Імпорт з Вікіпедії (Живопис і графіка): знайдено 1");
+        assertThat(report.toMap()).containsEntry("disciplines", List.of("PAINTING"))
+                .containsEntry("summary", report.toTelegramText());
+    }
+
+    @Test
+    void aKnownArtistFoundByAnotherDisciplineGetsItAddedAfterItsOwnNotACopy() {
+        // D-137: a musician who also paints, found by the painting query
+        store.disciplines.put("Q7", List.of(Discipline.MUSIC));
+        store.disciplines.put("Q8", List.of(Discipline.MUSIC, Discipline.PAINTING));
+        source.addPainter("Q7", "Співак і художник", LVIV);
+        source.addPainter("Q8", "Уже художник", LVIV);
+
+        ImportReport report = service().runNow(Set.of(Discipline.PAINTING));
+
+        assertThat(store.saved).isEmpty();
+        assertThat(source.askedFor).isEmpty();
+        assertThat(store.disciplines.get("Q7")).containsExactly(Discipline.MUSIC, Discipline.PAINTING);
+        assertThat(store.replaced).containsExactly("Q7");
+        assertThat(report.alreadyKnown()).isEqualTo(2);
+        assertThat(report.disciplineAdded()).isEqualTo(1);
+        assertThat(report.added()).isZero();
+        assertThat(report.toTelegramText()).contains("дописано дисципліну 1");
+    }
+
+    @Test
+    void aMusicRunKeepsItsOldReportWording() {
+        source.add("Q1", "Перший", LVIV);
+
+        ImportReport report = service().runNow();
+
+        assertThat(source.listed).containsExactly(Set.of(Discipline.MUSIC));
+        assertThat(report.toTelegramText()).isEqualTo(
+                "Імпорт з Вікіпедії: знайдено 1, уже були 0, додано 1 (без місця на карті 0), помилок 0.");
     }
 
     @Test
@@ -432,8 +510,11 @@ class MusicianImportServiceTest {
 
         service().runNow();
 
-        assertThat(reports).containsExactly(Map.of("candidates", 1, "alreadyKnown", 0, "added", 1, "withoutPlace", 0,
-                "errors", 0, "failedCandidateChunks", 3, "russiaLinked", 7));
+        assertThat(reports).hasSize(1);
+        assertThat(reports.get(0)).containsAllEntriesOf(Map.of("candidates", 1, "alreadyKnown", 0, "added", 1,
+                "withoutPlace", 0, "errors", 0, "failedCandidateChunks", 3, "russiaLinked", 7, "disciplineAdded", 0,
+                "disciplines", List.of("MUSIC")));
+        assertThat(reports.get(0).get("summary")).isEqualTo(messages.get(0));
         assertThat(messages.get(0)).isEqualTo("Імпорт з Вікіпедії: знайдено 1, уже були 0, додано 1 "
                 + "(без місця на карті 0), помилок 0, відсіяно через зв'язок з РФ: 7, не вдалося отримати частину "
                 + "кандидатів: 3 запитів.");
@@ -566,19 +647,41 @@ class MusicianImportServiceTest {
     }
 
     @Test
-    void importsOnlyMusicGroups() {
+    void aMusicRunListsOnlyMusiciansAndBandsButKnowsEveryTree() {
         FakeWikimedia wikimedia = new FakeWikimedia(List.of("Q172425", "Лисенко Микола Віталійович"),
                 List.of("Q1008489", "Океан Ельзи"));
 
         ImportReport report = service(() -> new WikiCollector(wikimedia), Runnable::run, 0, false).runNow();
 
-        assertThat(CandidateGroup.values()).containsExactly(CandidateGroup.MUSIC, CandidateGroup.ENSEMBLE);
-        assertThat(wikimedia.treeRoots()).as("only the musician trees; no painters or writers")
-                .containsExactlyElementsOf(OccupationCategories.MUSICIAN_ROOTS);
+        // every discipline's tree, so a new artist gets the disciplines of all its occupations (D-137) ...
+        assertThat(wikimedia.treeRoots()).containsExactlyElementsOf(OccupationCategories.TREES.stream()
+                .flatMap(t -> t.roots().stream()).toList());
+        // ... but people are asked for by the music tree only, and ensembles
+        assertThat(wikimedia.sparqlQueries.stream().filter(q -> q.contains("VALUES ?occ")))
+                .isNotEmpty()
+                .allMatch(q -> OccupationCategories.MUSICIAN_ROOTS.stream().anyMatch(q::contains)
+                        && !q.contains("wd:Q1028181 "));
         assertThat(report.added()).isEqualTo(2);
         assertThat(store.saved).extracting(Artist::getWikidataId).containsExactly("Q172425", "Q1008489");
         assertThat(store.saved).allSatisfy(a -> assertThat(a.getDisciplines()).containsExactly(Discipline.MUSIC));
         assertThat(store.saved.get(1).getWorks()).hasSize(12);
+    }
+
+    @Test
+    void aPaintingRunAsksForPeopleByThePaintingTree() {
+        FakeWikimedia wikimedia = new FakeWikimedia(List.of("Q172425", "Лисенко Микола Віталійович"),
+                List.of("Q1008489", "Океан Ельзи"));
+
+        ImportReport report = service(() -> new WikiCollector(wikimedia), Runnable::run, 0, false)
+                .runNow(Set.of(Discipline.PAINTING));
+
+        List<String> people = wikimedia.sparqlQueries.stream().filter(q -> q.contains("VALUES ?occ")).toList();
+        assertThat(people).isNotEmpty().allMatch(q -> q.contains("wd:Q1028181 ") && !q.contains("wd:Q639669 "));
+        assertThat(wikimedia.sparqlQueries).noneMatch(q -> q.contains("wd:Q2088357"));
+        assertThat(report.disciplines()).containsExactly(Discipline.PAINTING);
+        // the recorded item has no occupation in a tree: it gets the discipline of the query that found it
+        assertThat(store.saved).extracting(Artist::getWikidataId).containsExactly("Q172425");
+        assertThat(store.saved.get(0).getDisciplines()).containsExactly(Discipline.PAINTING);
     }
 
     @Test

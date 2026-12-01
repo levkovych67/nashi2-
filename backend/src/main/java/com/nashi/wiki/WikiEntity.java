@@ -22,6 +22,7 @@ import java.util.Set;
  * @param countries P17 (best statements); for an award, the state that gives it
  * @param wholes    P361 (part of); for the degree of an order, the order
  * @param conferredBy P1027 (best statements); for an award, who gives it
+ * @param genders   P21 sex or gender (best statements)
  */
 public record WikiEntity(
         String qid,
@@ -55,5 +56,6 @@ public record WikiEntity(
         List<String> awards,
         List<String> countries,
         List<String> wholes,
-        List<String> conferredBy) {
+        List<String> conferredBy,
+        List<String> genders) {
 }

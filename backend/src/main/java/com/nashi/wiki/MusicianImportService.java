@@ -2,6 +2,7 @@ package com.nashi.wiki;
 
 import com.nashi.admin.JobTrigger;
 import com.nashi.artist.Artist;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.ImageAsset;
 import com.nashi.artist.Names;
 import com.nashi.artist.SlugAllocator;
@@ -21,21 +22,25 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Imports musicians and bands from Wikipedia that are not in the database yet, published at once. One run at a time,
- * on {@code jobsExecutor}; each run is logged in {@code jobs_runs} ({@link JobKind#WIKI_IMPORT}) and its report goes
- * to the moderation group. A run that fails is recorded and announced by {@link JobRunLog} alone; artists saved
- * before the failure stay. Started by {@code /wiki_import} (this is the {@code wikiImport} {@link JobTrigger}),
- * {@link WikiImportScheduler}, {@link WikiImportRequested}, or once at startup with
- * {@code nashi.wiki-import.on-startup=true} while no artist from Wikipedia exists (for seeding a local database).
+ * Imports artists of the given disciplines (D-136; musicians and bands for {@code MUSIC}) from Wikipedia that are not
+ * in the database yet, published at once. An artist already there by its Wikidata id gets the run's disciplines it
+ * lacks added after its own (D-137), not a second copy. One run at a time, on {@code jobsExecutor}; each run is logged
+ * in {@code jobs_runs} ({@link JobKind#WIKI_IMPORT}) and its report goes to the moderation group. A run that fails is
+ * recorded and announced by {@link JobRunLog} alone; artists saved before the failure stay. Started by
+ * {@code /wiki_import [дисципліна]} (this is the {@code wikiImport} {@link JobTrigger}, music by default), the admin
+ * API ({@link WikiImportAdminController}), {@link WikiImportScheduler}, {@link WikiImportRequested}, or once at startup
+ * with {@code nashi.wiki-import.on-startup=true} while no artist from Wikipedia exists (for seeding a local database).
  */
 @Service
 @Qualifier("wikiImport")
@@ -96,12 +101,29 @@ public class MusicianImportService implements JobTrigger {
 
     @EventListener
     public void onRequested(WikiImportRequested event) {
-        startInBackground();
+        startInBackground(event.disciplines());
     }
 
-    /** Queues a run on {@code jobsExecutor}; false when one is queued or running, or the queue is full. */
+    /** Queues a run of music, the import before D-136; see {@link #startInBackground(Set)}. */
     @Override
     public boolean startInBackground() {
+        return startInBackground(EnumSet.of(Discipline.MUSIC));
+    }
+
+    /** Whether a run is queued or running. */
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
+     * Queues a run of these disciplines on {@code jobsExecutor}; false when one is queued or running, or the queue is
+     * full.
+     */
+    public boolean startInBackground(Set<Discipline> disciplines) {
+        if (disciplines.isEmpty()) {
+            throw new IllegalArgumentException("No discipline to import");
+        }
+        Set<Discipline> wanted = EnumSet.copyOf(disciplines);
         if (!running.compareAndSet(false, true)) {
             log.info("[WIKI] an import is already running");
             return false;
@@ -116,7 +138,7 @@ public class MusicianImportService implements JobTrigger {
         try {
             executor.execute(() -> {
                 try {
-                    runNow();
+                    runNow(wanted);
                 } catch (RuntimeException e) {
                     // JobRunLog has recorded, logged and announced the failure
                 } finally {
@@ -131,15 +153,20 @@ public class MusicianImportService implements JobTrigger {
         }
     }
 
+    /** One full run of music in this thread; see {@link #runNow(Set)}. */
+    public ImportReport runNow() {
+        return runNow(EnumSet.of(Discipline.MUSIC));
+    }
+
     /**
-     * One full run in this thread; its report goes to {@code jobs_runs} and the group.
+     * One full run of these disciplines in this thread; its report goes to {@code jobs_runs} and the group.
      *
      * @throws RuntimeException when the run stops (Wikidata down, the database gone); already recorded as FAILED
      */
-    public ImportReport runNow() {
+    public ImportReport runNow(Set<Discipline> disciplines) {
         AtomicReference<ImportReport> result = new AtomicReference<>();
         runLog.run(JobKind.WIKI_IMPORT, () -> {
-            result.set(importNew());
+            result.set(importNew(EnumSet.copyOf(disciplines)));
             return result.get().toMap();
         });
         ImportReport report = result.get();
@@ -153,15 +180,18 @@ public class MusicianImportService implements JobTrigger {
         return report;
     }
 
-    private ImportReport importNew() {
+    private ImportReport importNew(Set<Discipline> disciplines) {
         ArtistCandidateSource source = sources.create();
         KnownArtists known = store.loadKnown();
-        List<WikiCandidate> all = source.listCandidates();
+        log.info("[WIKI] importing {}", disciplines);
+        List<WikiCandidate> all = source.listCandidates(disciplines);
         List<WikiCandidate> fresh = all.stream()
                 .filter(c -> !known.wikidataIds().contains(c.qid()) && !known.wikiTitles().contains(c.ukTitle()))
                 .toList();
         int alreadyKnown = all.size() - fresh.size();
-        log.info("[WIKI] {} candidates, {} already known", all.size(), alreadyKnown);
+        int disciplineAdded = addDisciplines(all, known);
+        log.info("[WIKI] {} candidates, {} already known, a discipline added to {}", all.size(), alreadyKnown,
+                disciplineAdded);
         if (limitPerGroup > 0) {
             fresh = WikiCandidate.limitPerGroup(fresh, limitPerGroup);
             log.info("[WIKI] {} new candidates kept, at most {} per group", fresh.size(), limitPerGroup);
@@ -195,8 +225,40 @@ public class MusicianImportService implements JobTrigger {
             log.warn("[WIKI] the import stopped after adding {} artists", added);
             throw e;
         }
-        return new ImportReport(all.size(), alreadyKnown, added, withoutPlace, errors,
-                source.failedCandidateChunks(), source.russiaLinkedExcluded());
+        return new ImportReport(List.copyOf(disciplines), all.size(), alreadyKnown, disciplineAdded, added,
+                withoutPlace, errors, source.failedCandidateChunks(), source.russiaLinkedExcluded());
+    }
+
+    /**
+     * D-137: a candidate already in the database by its Wikidata id gets the disciplines it was found by that it
+     * lacks, after its own (so the main one stays first). Returns how many artists changed; one that cannot be
+     * changed is logged and left as it is.
+     */
+    private int addDisciplines(List<WikiCandidate> candidates, KnownArtists known) {
+        int changed = 0;
+        for (WikiCandidate c : candidates) {
+            if (!known.wikidataIds().contains(c.qid()) || !known.disciplines().containsKey(c.qid())) {
+                continue;
+            }
+            List<Discipline> current = known.disciplinesOf(c.qid());
+            List<Discipline> wanted = new ArrayList<>(current);
+            c.disciplines().stream().filter(d -> !wanted.contains(d)).forEach(wanted::add);
+            if (wanted.size() == current.size()) {
+                continue;
+            }
+            try {
+                if (store.replaceDisciplines(c.qid(), current, List.copyOf(wanted))) {
+                    changed++;
+                } else {
+                    log.info("[WIKI] {} changed meanwhile; {} not added", c.qid(), wanted.subList(current.size(),
+                            wanted.size()));
+                }
+            } catch (RuntimeException e) {
+                log.warn("[WIKI] could not add {} to {}: {}", wanted.subList(current.size(), wanted.size()), c.qid(),
+                        e.getMessage());
+            }
+        }
+        return changed;
     }
 
     /** Maps, copies the thumbnail and saves one artist; a thumbnail stored for an artist that fails to save is removed. */

@@ -1,12 +1,15 @@
 package com.nashi.wiki;
 
+import com.nashi.artist.Discipline;
+
 import java.util.List;
+import java.util.Set;
 
 /** Where the import gets its artists from. */
 public interface ArtistCandidateSource {
 
-    /** Every item that may be imported, each once. */
-    List<WikiCandidate> listCandidates();
+    /** Every item of these disciplines that may be imported, each once (D-136). */
+    List<WikiCandidate> listCandidates(Set<Discipline> disciplines);
 
     /** Candidate queries that failed for good in the last {@link #listCandidates()}; their items are missing. */
     default int failedCandidateChunks() {

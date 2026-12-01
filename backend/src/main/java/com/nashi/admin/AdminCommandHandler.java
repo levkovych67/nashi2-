@@ -1,11 +1,13 @@
 package com.nashi.admin;
 
 import com.nashi.artist.ArtistVisibilityService;
+import com.nashi.artist.Discipline;
 import com.nashi.migration.V1MigrationJob;
 import com.nashi.telegram.ChatAdmins;
 import com.nashi.telegram.Html;
 import com.nashi.telegram.CommandHandler;
 import com.nashi.telegram.TelegramGateway;
+import com.nashi.wiki.MusicianImportService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -15,6 +17,8 @@ import org.telegram.telegrambots.meta.api.objects.User;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Runs the administrators' commands from the moderation group; anyone else is ignored silently. */
 @Component
@@ -23,7 +27,7 @@ public class AdminCommandHandler implements CommandHandler {
     private static final Logger log = LoggerFactory.getLogger(AdminCommandHandler.class);
 
     static final String HELP = "Команди: /hide &lt;slug або Q-id&gt;, /show &lt;slug або Q-id&gt;, /stats, "
-            + "/wiki_import, /audio_resolve, /migrate_v1 dry|run, /ping";
+            + "/wiki_import [дисципліна…|all], /audio_resolve, /migrate_v1 dry|run, /ping";
 
     private final ChatAdmins admins;
     private final TelegramGateway gateway;
@@ -76,11 +80,33 @@ public class AdminCommandHandler implements CommandHandler {
             case HIDE -> command.argument().isEmpty() ? usage(command) : visibility.hide(command.argument());
             case SHOW -> command.argument().isEmpty() ? usage(command) : visibility.show(command.argument());
             case STATS -> stats.summary();
-            case WIKI_IMPORT -> start(wikiImport, "Імпорт уже йде", "Запущено імпорт з Вікіпедії…");
+            case WIKI_IMPORT -> wikiImport(command);
             case AUDIO_RESOLVE -> start(audioResolve, "Пошук аудіо вже йде", "Запущено пошук аудіо…");
             case MIGRATE_V1 -> migrate(command);
             case PING -> "alive";
         };
+    }
+
+    /**
+     * {@code /wiki_import} alone imports music, as before; with disciplines (D-136, D-150) it imports those. The
+     * report comes to the group when the run ends.
+     */
+    private String wikiImport(AdminCommand command) {
+        if (command.argument().isEmpty()) {
+            return start(wikiImport, "Імпорт уже йде", "Запущено імпорт з Вікіпедії…");
+        }
+        Optional<Set<Discipline>> disciplines = command.disciplines();
+        if (disciplines.isEmpty()) {
+            return usage(command);
+        }
+        if (!(wikiImport.getIfAvailable() instanceof MusicianImportService service)) {
+            return "Ще не налаштовано";
+        }
+        if (!service.startInBackground(disciplines.get())) {
+            return "Імпорт уже йде";
+        }
+        return "Запущено імпорт з Вікіпедії: " + Html.escape(disciplines.get().stream().map(Discipline::uaName)
+                .collect(Collectors.joining(", "))) + "… Звіт прийде сюди, коли імпорт завершиться.";
     }
 
     private String migrate(AdminCommand command) {

@@ -36,14 +36,18 @@ class WikiDryRunTest {
 
         assertThat(lines).contains(
                 "checked per group: {MUSIC=3, ENSEMBLE=1}",
-                "assembled: 3",
-                "per category: {MUSICIAN=2, BAND=1}",
+                "assembled: 3 (ensembles 1)",
+                "per main discipline: {MUSIC=3}",
+                "per discipline (an artist of several counts in each): {MUSIC=3}",
+                "on the map per discipline: {MUSIC=2}",
+                "with a gender: 0",
                 "with a place in Ukraine: 3 (100%), by basis: {BIRTH=1, FORMATION=1, RESIDENCE=1, WORK=0}",
                 "on the map (birth place of a person, formation place of a band): 2 (67%)",
                 "per region on the map: {LVIV=2}",
                 "with a tagline: 1",
                 "with a birth date: 2",
-                "with albums: 1",
+                "with works: 1, with a picture of a work: 0",
+                "works per type: {ALBUM=1}",
                 "with a photo: 1, with a biography: 1",
                 "with a YouTube channel: 1",
                 "excluded as linked to Russia: 1");
@@ -64,5 +68,39 @@ class WikiDryRunTest {
     void limitArgument() {
         assertThat(WikiDryRun.limit(new String[]{"--limit", "50"})).isEqualTo(50);
         assertThat(WikiDryRun.limit(new String[]{})).isZero();
+    }
+
+    @Test
+    void countsPerDisciplineOfARunOfOthers() {
+        List<WikiCandidate> checked = List.of(new WikiCandidate("Q1", "Поет і художник", CandidateGroup.LITERATURE),
+                new WikiCandidate("Q2", "Художниця", CandidateGroup.PAINTING));
+        List<WikiArtistData> artists = List.of(
+                TestArtists.musician("Q1", "Поет і художник").place(LVIV, LocationBasis.BIRTH)
+                        .disciplines(List.of(com.nashi.artist.Discipline.LITERATURE, com.nashi.artist.Discipline.PAINTING))
+                        .gender(com.nashi.artist.Gender.MALE)
+                        .works(List.of(new WikiWork("Q10", "Збірка", 1931, null, null, null, null,
+                                com.nashi.artist.WorkType.POETRY))).build(),
+                TestArtists.musician("Q2", "Художниця").disciplines(List.of(com.nashi.artist.Discipline.PAINTING))
+                        .works(List.of(new WikiWork("Q11", "Картина", 1962, "https://upload.wikimedia.org/a.jpg",
+                                null, null, null, com.nashi.artist.WorkType.PAINTING))).build());
+
+        assertThat(WikiDryRun.stats(checked, artists, 0)).contains(
+                "checked per group: {PAINTING=1, LITERATURE=1}",
+                "per main discipline: {PAINTING=1, LITERATURE=1}",
+                "per discipline (an artist of several counts in each): {PAINTING=2, LITERATURE=1}",
+                "on the map per discipline: {PAINTING=1, LITERATURE=1}",
+                "with a gender: 1",
+                "with works: 2, with a picture of a work: 1",
+                "works per type: {PAINTING=1, POETRY=1}");
+    }
+
+    @Test
+    void readsTheDisciplinesAndTheLimit() {
+        assertThat(WikiDryRun.disciplines(new String[0])).containsExactly(com.nashi.artist.Discipline.MUSIC);
+        assertThat(WikiDryRun.disciplines(new String[] {"--limit", "5", "--disciplines", "painting, LITERATURE"}))
+                .containsExactly(com.nashi.artist.Discipline.PAINTING, com.nashi.artist.Discipline.LITERATURE);
+        assertThat(WikiDryRun.disciplines(new String[] {"--disciplines", "all"}))
+                .hasSize(com.nashi.artist.Discipline.values().length);
+        assertThat(WikiDryRun.limit(new String[] {"--disciplines", "MUSIC", "--limit", "7"})).isEqualTo(7);
     }
 }

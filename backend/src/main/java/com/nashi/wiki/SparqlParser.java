@@ -8,8 +8,11 @@ import com.google.gson.JsonParser;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Reads SPARQL JSON results. Malformed or cut-off JSON throws, so a caller can tell it from an empty answer. */
 public final class SparqlParser {
@@ -52,11 +55,18 @@ public final class SparqlParser {
         return ids;
     }
 
+    /** Rows of the albums query; see {@link #parseWorks(String, WorkRelation)}. */
+    public static List<WorkRow> parseWorks(String json) {
+        return parseWorks(json, WorkRelation.ALBUM);
+    }
+
     /**
      * Rows of a works query (one row per creator and work). The label service answers with the
-     * work's QID when it has no label in uk or en; that counts as no title.
+     * work's QID when it has no label in uk or en; that counts as no title. {@code notable} is true for the rows of
+     * {@link WorkRelation#NOTABLE} and for any row that says so ({@code ?notable}); {@code ?classes} is read as
+     * space-separated QIDs.
      */
-    public static List<WorkRow> parseWorks(String json) {
+    public static List<WorkRow> parseWorks(String json, WorkRelation relation) {
         List<WorkRow> rows = new ArrayList<>();
         for (JsonElement element : bindings(json)) {
             JsonObject binding = element.getAsJsonObject();
@@ -69,9 +79,13 @@ public final class SparqlParser {
             if (title != null && (title.isBlank() || title.equals(work))) {
                 title = null;
             }
+            String classes = value(binding, "classes");
             rows.add(new WorkRow(creator, work, title, integer(value(binding, "year")),
                     commonsFile(value(binding, "image")), value(binding, "ukTitle"),
-                    "true".equals(value(binding, "notable"))));
+                    relation == WorkRelation.NOTABLE || "true".equals(value(binding, "notable")), relation,
+                    classes == null || classes.isBlank() ? Set.of()
+                            : Arrays.stream(classes.trim().split("\\s+")).filter(c -> QID.matcher(c).matches())
+                                    .collect(Collectors.toSet())));
         }
         return rows;
     }
