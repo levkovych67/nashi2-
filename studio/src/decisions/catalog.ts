@@ -87,7 +87,7 @@ export const DECISIONS = [
     'Як на піні з аватаркою видно, музикант це, художник чи письменник?',
     'LINE_SURFACE',
     'LINE_ACCENT',
-    'BOLD_INK',
+    'BOLD_HALO',
   ),
   decision(
     'map.origin-notice',

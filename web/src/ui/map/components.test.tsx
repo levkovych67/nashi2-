@@ -54,9 +54,9 @@ describe('PinMarker', () => {
     expect(button.getAttribute('aria-label')).toBe('Тарас Гайовий, література, Львів')
     expect(button.dataset.discipline).toBe('LITERATURE')
     cleanup()
-    const bold = renderPin({ pin: pin(), disciplineBadge: 'BOLD_INK' }).button.querySelector('[data-testid="pin-badge"]')!
+    const bold = renderPin({ pin: pin(), disciplineBadge: 'BOLD_HALO' }).button.querySelector('[data-testid="pin-badge"]')!
     expect(bold.getAttribute('data-badge')).toBe('note')
-    expect(bold.classList.contains('n-badge--bold-ink')).toBe(true)
+    expect(bold.classList.contains('n-badge--bold-halo')).toBe(true)
     cleanup()
     expect(renderPin({ disciplineBadge: null }).button.querySelector('[data-testid="pin-badge"]')).toBeNull()
   })

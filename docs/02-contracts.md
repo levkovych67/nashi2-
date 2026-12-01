@@ -517,7 +517,7 @@ lon = lon0 + (r · sin θ) / (111320 · cos(lat0 · π / 180))
 | `map.pin` | Вигляд піна музиканта | `AVATAR_RING`, `DROP_ICON`, `DOT_LABEL` |
 | `map.cluster` | Вигляд бульбашки з числом | `BUBBLE_COUNT`, `BUBBLE_COUNT_LABEL` (число + назва пункту/області) |
 | `map.pin-morph` | Як цяточка перетікає в пін (`DOTS_PIN`) | `BUBBLE` (набухає й розкривається бульбашкою), `DROP` (крапля: витягується й розпліскується), `IRIS` (кільце розходиться, аватарка відкривається з центру) |
-| `map.pin-badge` | Позначка дисципліни на піні з аватаркою (D-146, D-148) | `LINE_SURFACE` (лінійні значки чорнилом на кружку поверхні, D-135), `LINE_ACCENT` (лінійні значки на кружку акценту), `BOLD_INK` (жирні значки кольором поверхні на кружку чорнила) |
+| `map.pin-badge` | Позначка дисципліни на піні з аватаркою (D-146, D-148) | `LINE_SURFACE` (лінійні значки чорнилом на кружку поверхні, D-135), `LINE_ACCENT` (лінійні значки на кружку акценту), `BOLD_HALO` (жирний значок чорнилом без кружка, з ореолом кольору поверхні) |
 | `map.origin-notice` | Пояснення геомітки | `PERSISTENT_CHIP`, `LEGEND_BAR`, `PIN_CARD_LABEL` (можна поєднувати; хоча б один постійний — D-14) |
 | `audio.mobile-trigger` | Запуск фрагмента на телефоні | `TAP_PREVIEW_AND_PLAY`, `TAP_PREVIEW_PLAY_BUTTON`, `LONG_PRESS_PLAY` |
 | `audio.desktop-hover` | Відгук на наведення | `RING_PROGRESS`, `EQUALIZER_BADGE` |

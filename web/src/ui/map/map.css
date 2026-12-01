@@ -631,11 +631,10 @@
   box-shadow: 0 0 0 1.5px var(--n-color-surface), var(--n-shadow-sm);
 }
 
-/* BOLD_INK: a bold glyph in the surface colour on an ink disc */
-.n-badge--bold-ink {
-  background: var(--n-color-text);
-  color: var(--n-color-surface);
-  box-shadow: 0 0 0 1.5px var(--n-color-surface), var(--n-shadow-sm);
+/* BOLD_HALO: no disc, a bold glyph in ink with a halo of the surface colour (drawn under it in the SVG) */
+.n-badge--bold-halo {
+  --n-badge-halo: var(--n-color-surface);
+  color: var(--n-color-text);
 }
 
 /* map.origin-notice = LEGEND_BAR: a translucent strip under the map, like the top bar */

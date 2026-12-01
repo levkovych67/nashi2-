@@ -26,10 +26,10 @@ export const pinBadge = (disciplines: readonly Discipline[] | undefined): BadgeI
 
 /**
  * map.pin-badge (D-148): the icon set and colours of the badges. LINE_SURFACE — line glyphs in ink on a disc of the
- * surface (D-135); LINE_ACCENT — line glyphs on a disc of the accent; BOLD_INK — bold glyphs in the surface colour on an
- * ink disc. Styles in ui/map/map.css under `.n-badge--<style>`.
+ * surface (D-135); LINE_ACCENT — line glyphs on a disc of the accent; BOLD_HALO — a bold glyph in ink without a disc,
+ * with a halo of the surface colour. Styles in ui/map/map.css under `.n-badge--<style>`.
  */
-export const PIN_BADGE_STYLES = ['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_INK'] as const
+export const PIN_BADGE_STYLES = ['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_HALO'] as const
 export type PinBadgeStyle = (typeof PIN_BADGE_STYLES)[number]
 
 export const isPinBadgeStyle = (value: string): value is PinBadgeStyle => (PIN_BADGE_STYLES as readonly string[]).includes(value)

@@ -31,7 +31,7 @@ export const SUPPORTED_VARIANTS: Partial<Record<DecisionId, readonly string[]>> 
   'map.pin': ['AVATAR_RING', 'DROP_ICON', 'DOT_LABEL'],
   'map.cluster': ['BUBBLE_COUNT', 'BUBBLE_COUNT_LABEL'],
   'map.pin-morph': ['BUBBLE', 'DROP', 'IRIS'],
-  'map.pin-badge': ['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_INK'],
+  'map.pin-badge': ['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_HALO'],
   'map.origin-notice': ['PERSISTENT_CHIP', 'LEGEND_BAR', 'PIN_CARD_LABEL'],
   'audio.mobile-trigger': ['TAP_PREVIEW_AND_PLAY', 'TAP_PREVIEW_PLAY_BUTTON', 'LONG_PRESS_PLAY'],
   'audio.desktop-hover': ['RING_PROGRESS', 'EQUALIZER_BADGE'],

@@ -16,7 +16,7 @@ describe('pinBadge (D-146, generalising D-135)', () => {
   })
 
   it('knows the three styles of map.pin-badge (D-148)', () => {
-    expect(PIN_BADGE_STYLES).toEqual(['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_INK'])
+    expect(PIN_BADGE_STYLES).toEqual(['LINE_SURFACE', 'LINE_ACCENT', 'BOLD_HALO'])
     expect(isPinBadgeStyle('LINE_ACCENT')).toBe(true)
     expect(isPinBadgeStyle('EMOJI')).toBe(false)
   })

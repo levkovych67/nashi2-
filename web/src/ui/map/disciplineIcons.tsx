@@ -2,7 +2,7 @@ import type { BadgeIcon } from '../../core/map/pinBadge'
 
 // The glyphs of the discipline badges on the pins (D-146) and of «Тип митця» in the filters (D-145): 24 px line
 // drawings in currentColor, decorative (the discipline is in the name of the control around them). `bold` draws the
-// same strokes heavier, for a badge of a few pixels on a dark disc (map.pin-badge = BOLD_INK, D-148).
+// same strokes heavier over a halo of --n-badge-halo, for a badge without a disc (map.pin-badge = BOLD_HALO, D-148).
 
 const PATHS: Record<BadgeIcon, readonly string[]> = {
   // ♪: a note head, its stem and flag
@@ -32,13 +32,20 @@ export function DisciplineGlyph({ icon, bold = false, size = 24 }: { icon: Badge
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={bold ? 3.2 : 2.2}
+      strokeWidth={bold ? 3 : 2.2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
       data-icon={icon}
     >
+      {bold && (
+        <g style={{ stroke: 'var(--n-badge-halo)' }} strokeWidth={7}>
+          {PATHS[icon].map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </g>
+      )}
       {PATHS[icon].map((d) => (
         <path key={d} d={d} />
       ))}

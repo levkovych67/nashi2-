@@ -12,7 +12,7 @@ export function DisciplineBadge({ disciplines, variant }: { disciplines: readonl
   const icon = pinBadge(disciplines)
   return (
     <i className={`n-badge n-badge--${variant.toLowerCase().replace('_', '-')}`} data-testid="pin-badge" data-badge={icon} aria-hidden="true">
-      <DisciplineGlyph icon={icon} bold={variant === 'BOLD_INK'} size={12} />
+      <DisciplineGlyph icon={icon} bold={variant === 'BOLD_HALO'} size={variant === 'BOLD_HALO' ? 16 : 12} />
     </i>
   )
 }
