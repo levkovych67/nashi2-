@@ -12,11 +12,57 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Усі опубліковані музиканти з пінами
-         * @description Компактно, бо завантажується на телефоні одразу (≈3,7 тис. записів ≈ 90 КБ gzip).
-         *     Музиканти без піна (місце не в Україні) сюди не входять. Підтримує `ETag` / `If-None-Match`.
+         * Усі опубліковані митці з пінами
+         * @description Повна читабельна форма пінів (історична назва «музиканти» лишається в шляхах API). Сайт її не завантажує:
+         *     при 15–20 тис. пінів це ≈ 1 МБ gzip, тож карта бере `/map/dots` при старті і `/map/details` слідом (D-147).
+         *     Митці без піна (місце не в Україні) сюди не входять. Підтримує `ETag` / `If-None-Match`.
          */
         get: operations["getMapPins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/dots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Цяточки всіх пінів — стовпчиками, для старту карти
+         * @description Те, що потрібно для цяточок і фільтрів одразу при старті (D-147): піни згруповано за населеним пунктом,
+         *     поля — паралельні масиви за індексом піна. Ті самі піни в тому самому порядку, що й у `/map/details` тієї ж
+         *     `version`; `/map/pins` — читабельна форма. Бюджет: ≤ 300 КБ gzip разом з `/map/places`, `/map/regions` і
+         *     `/filters` при 20 тис. пінів. Підтримує `ETag` / `If-None-Match`.
+         */
+        get: operations["getMapDots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Імена, адреси й аватарки пінів — стовпчиками, слідом за цяточками
+         * @description Деталі тих самих пінів, що в `/map/dots` тієї ж `version`, у тому самому порядку (індекс i тут — пін i
+         *     там). Карта завантажує їх після цяточок: аватарки, підказки, випадкова музика (D-147). Підтримує
+         *     `ETag` / `If-None-Match`.
+         */
+        get: operations["getMapDetails"];
         put?: never;
         post?: never;
         delete?: never;
@@ -71,7 +117,8 @@ export interface paths {
         };
         /**
          * Опис фільтрів (розширювана структура критеріїв)
-         * @description У фазі 1 — лише `region`. Нові критерії додаються як нові елементи масиву; UI рендерить їх за `type`.
+         * @description `region` (27 областей) і `discipline` (вісім дисциплін `Discipline`, D-145; митець з кількома
+         *     дисциплінами рахується в кожній). Нові критерії додаються як нові елементи масиву; UI рендерить їх за `type`.
          *     Значення фільтра в URL продукту: `?<key>=<v1>,<v2>`.
          */
         get: operations["getFilters"];
@@ -90,7 +137,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Список музикантів */
+        /**
+         * Список митців
+         * @description Історична назва шляху — `/musicians`; у списку всі митці, не лише музиканти (D-139).
+         */
         get: operations["listMusicians"];
         put?: never;
         post?: never;
@@ -108,8 +158,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Сторінка музиканта
-         * @description 404 (`NOT_FOUND`), якщо музикант не опублікований.
+         * Сторінка митця
+         * @description 404 (`NOT_FOUND`), якщо митець не опублікований. Історична назва шляху — `/musicians`.
          */
         get: operations["getMusician"];
         put?: never;
@@ -288,6 +338,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/wiki-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Стан імпорту з Вікіпедії і звіт останнього запуску */
+        get: operations["getWikiImport"];
+        put?: never;
+        /**
+         * Запустити імпорт з Вікіпедії для дисциплін
+         * @description Ставить у фон імпорт нових митців з Вікіпедії для вказаних дисциплін (D-136…D-138, D-150), той самий, що
+         *     `/wiki_import <дисципліна>` у групі модерації. Митець, який уже є (за `wikidataId`), отримує дисципліну
+         *     дописаною, а не дублем (D-137). Звіт після завершення — у `GET /admin/wiki-import` і в групі модерації.
+         *     `started: false`, якщо імпорт уже йде (тоді нічого не запускається).
+         */
+        post: operations["startWikiImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -318,8 +392,28 @@ export interface components {
          * @enum {string}
          */
         PlaceType: "CITY" | "TOWN" | "VILLAGE" | "OTHER";
-        /** @enum {string} */
-        WorkType: "ALBUM" | "SINGLE" | "SONG" | "COMPOSITION" | "OTHER";
+        /**
+         * @description Музика — ALBUM, SINGLE, SONG, COMPOSITION; решта дисциплін (D-140) — PAINTING (картина, графіка), SCULPTURE,
+         *     BUILDING (споруда, проєкт), BOOK (книжка, роман, збірка прози), POETRY (поезія, збірка віршів), PLAY (п'єса),
+         *     FILM (фільм чи вистава як режисерська робота), ROLE (роль у фільмі чи виставі), EXHIBITION, MEDIA_WORK
+         *     (цифровий, медіа-, відеотвір, анімація); OTHER — інше.
+         * @enum {string}
+         */
+        WorkType: "ALBUM" | "SINGLE" | "SONG" | "COMPOSITION" | "OTHER" | "PAINTING" | "SCULPTURE" | "BUILDING" | "BOOK" | "POETRY" | "PLAY" | "FILM" | "ROLE" | "EXHIBITION" | "MEDIA_WORK";
+        /**
+         * @description Вид мистецтва митця (D-136): MUSIC — музика; PAINTING — живопис і графіка (художники, графіки, ілюстратори,
+         *     іконописці); SCULPTURE — скульптура; ARCHITECTURE_DESIGN — архітектура й дизайн; ACTING — акторство (кіно,
+         *     театр, ТБ, озвучення); DIRECTING — режисура (кіно, театр, ТБ); LITERATURE — література (письменники, поети,
+         *     драматурги, сценаристи); DIGITAL_MEDIA — цифрові й медіамистецтва (цифрові, медіа-, відеомитці, аніматори).
+         *     У `MapDots.disciplines` дисципліна — її індекс у цьому переліку (0 — MUSIC).
+         * @enum {string}
+         */
+        Discipline: "MUSIC" | "PAINTING" | "SCULPTURE" | "ARCHITECTURE_DESIGN" | "ACTING" | "DIRECTING" | "LITERATURE" | "DIGITAL_MEDIA";
+        /**
+         * @description Стать за Вікіданими (P21), щоб назвати вид митця правильно («художниця», «поет»).
+         * @enum {string}
+         */
+        Gender: "FEMALE" | "MALE";
         /** @enum {string} */
         FilterType: "MULTI_SELECT" | "SINGLE_SELECT" | "RANGE" | "BOOLEAN";
         /**
@@ -349,11 +443,58 @@ export interface components {
              */
             thumbUrl?: string;
             hasAudio: boolean;
+            /**
+             * @description У `materials.music` профілю (`GET /musicians/{slug}`) є валідний `DEEZER` `TRACK` — випадкова музика карти
+             *     може його програти (D-98).
+             */
+            hasTrack: boolean;
+            /** @description Дисципліни митця, перша — основна (D-137); за нею позначка на піні (D-146) і фільтр (D-145). */
+            disciplines: components["schemas"]["Discipline"][];
         };
         MapPinsResponse: {
             /** @description `ETag` без лапок. */
             version: string;
             pins: components["schemas"]["MapPin"][];
+        };
+        /**
+         * @description Піни стовпчиками (D-147): масиви `lat`, `lon`, `disciplines`, `flags` мають по одному елементу на пін; піни
+         *     йдуть групами за населеним пунктом — група g має `counts[g]` пінів з `placeId` = `places[g]` і областю
+         *     `regions[g]`. Координати — цілі градуси × 10⁴, кожна — різниця з попереднім піном (першого — з 0).
+         */
+        MapDots: {
+            /** @description `ETag` без лапок; та сама, що в `/map/details`, з якими ці цяточки збігаються за індексом. */
+            version: string;
+            /** @description `placeId` кожної групи. */
+            places: string[];
+            /** @description Область кожної групи. */
+            regions: components["schemas"]["Region"][];
+            /** @description Скільки пінів у кожній групі. */
+            counts: number[];
+            /** @description Широта × 10⁴, різниця з попереднім піном. */
+            lat: number[];
+            /** @description Довгота × 10⁴, різниця з попереднім піном. */
+            lon: number[];
+            /** @description Дисципліни піна — по символу на дисципліну, індекс у `Discipline` (0 — MUSIC), основна перша. */
+            disciplines: string[];
+            /** @description Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`. */
+            flags: number[];
+        };
+        /**
+         * @description Деталі пінів `/map/dots` тієї ж `version`, за тим самим індексом (D-147). Аватарка: `thumbs[i]` порожній —
+         *     фото немає; що починається з `https://`, `http://` або `/` — адреса як є; інакше — шлях від `thumbBase`, у
+         *     якому `{id}` означає `ids[i]`.
+         */
+        MapDetails: {
+            version: string;
+            /**
+             * Format: uri
+             * @description Початок адрес наших збережених аватарок (зі скісною рискою в кінці).
+             */
+            thumbBase: string;
+            ids: string[];
+            slugs: string[];
+            names: string[];
+            thumbs: string[];
         };
         RegionStat: {
             code: components["schemas"]["Region"];
@@ -404,6 +545,13 @@ export interface components {
             /** Format: int64 */
             likesCount: number;
             hasAudio: boolean;
+            /**
+             * Format: date-time
+             * @description Коли митець з'явився на карті. Може бути відсутнім. `sort=RECENT` впорядковує за цим значенням.
+             */
+            publishedAt?: string;
+            /** @description Дисципліни митця, перша — основна (D-137). */
+            disciplines: components["schemas"]["Discipline"][];
         };
         MusicianPage: {
             items: components["schemas"]["MusicianListItem"][];
@@ -477,6 +625,16 @@ export interface components {
             type: components["schemas"]["WorkType"];
             /** Format: uri */
             url?: string | null;
+            /** @description Зображення твору з Wikimedia Commons (картина, скульптура, споруда) з авторством; може бути відсутнім. */
+            image?: components["schemas"]["WorkImage"] | null;
+        };
+        /** @description Зображення твору за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією. */
+        WorkImage: {
+            /** Format: uri */
+            url: string;
+            /** Format: uri */
+            thumbUrl: string | null;
+            credit: components["schemas"]["ImageCredit"];
         };
         Video: {
             youtubeId: string;
@@ -554,6 +712,10 @@ export interface components {
             slug: string;
             name: string;
             kind: components["schemas"]["MusicianKind"];
+            /** @description Дисципліни митця, перша — основна (D-137); профіль за ними називає вид митця (D-139). */
+            disciplines: components["schemas"]["Discipline"][];
+            /** @description `null`, якщо невідомо (гурт або немає P21 у Вікіданих). */
+            gender: components["schemas"]["Gender"] | null;
             tagline?: string | null;
             /** @description `null`, якщо стаття без вступу (або вступу немає в джерелі). */
             summary: string | null;
@@ -690,6 +852,8 @@ export interface components {
             slug: string;
             name: string;
             kind: components["schemas"]["MusicianKind"];
+            /** @description Дисципліни митця, перша — основна; за ними скрейпер обирає джерела й промпт (D-141). */
+            disciplines: components["schemas"]["Discipline"][];
             status: components["schemas"]["ArtistStatus"];
             source: components["schemas"]["ArtistSource"];
             wikidataId: string | null;
@@ -773,6 +937,37 @@ export interface components {
             url: string;
             /** @enum {string} */
             reason: "NOT_FREE_LICENSE" | "HOST_NOT_ALLOWED" | "TOO_LARGE" | "NOT_AN_IMAGE" | "DOWNLOAD_FAILED";
+        };
+        WikiImportRequest: {
+            disciplines: components["schemas"]["Discipline"][];
+        };
+        WikiImportStarted: {
+            /** @description `false` — імпорт уже йде, новий не запущено. */
+            started: boolean;
+            disciplines: components["schemas"]["Discipline"][];
+        };
+        WikiImportStatus: {
+            running: boolean;
+            /** @description `null`, якщо імпорт ще не запускався. */
+            lastRun: components["schemas"]["WikiImportRun"] | null;
+        };
+        WikiImportRun: {
+            /** @enum {string} */
+            status: "RUNNING" | "OK" | "FAILED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Звіт одним рядком, як у групі модерації; `null`, поки йде або якщо впав. */
+            summary: string | null;
+            /**
+             * @description Звіт із `jobs_runs`: `disciplines`, `candidates`, `alreadyKnown`, `added`, `disciplineAdded` (наявним
+             *     митцям дописано дисципліну, D-137), `withoutPlace`, `errors`, `failedCandidateChunks`, `russiaLinked`;
+             *     для `FAILED` — `error`.
+             */
+            report: {
+                [key: string]: unknown;
+            } | null;
         };
         FieldError: {
             /** @description Назва поля; для файлів — `images[2]`. */
@@ -1006,12 +1201,133 @@ export interface operations {
                      *           "region": "LVIV",
                      *           "placeId": "Q36036",
                      *           "thumbUrl": "https://cdn.nashi.example/artists/6650f0c2a1b2c3d4e5f60718/thumb.jpg",
-                     *           "hasAudio": true
+                     *           "hasAudio": true,
+                     *           "hasTrack": true,
+                     *           "disciplines": [
+                     *             "MUSIC"
+                     *           ]
                      *         }
                      *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["MapPinsResponse"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMapDots: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Значення `ETag` з попередньої відповіді; збіг дає `304`. */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Цяточки */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": "7f3a9c1e",
+                     *       "places": [
+                     *         "Q36036",
+                     *         "Q1899"
+                     *       ],
+                     *       "regions": [
+                     *         "LVIV",
+                     *         "KYIV_CITY"
+                     *       ],
+                     *       "counts": [
+                     *         1,
+                     *         2
+                     *       ],
+                     *       "lat": [
+                     *         498412,
+                     *         6089,
+                     *         -12
+                     *       ],
+                     *       "lon": [
+                     *         240297,
+                     *         64937,
+                     *         37
+                     *       ],
+                     *       "disciplines": [
+                     *         "0",
+                     *         "1",
+                     *         "6"
+                     *       ],
+                     *       "flags": [
+                     *         7,
+                     *         0,
+                     *         0
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MapDots"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMapDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Значення `ETag` з попередньої відповіді; збіг дає `304`. */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Деталі пінів */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": "7f3a9c1e",
+                     *       "thumbBase": "https://cdn.nashi.example/",
+                     *       "ids": [
+                     *         "6650f0c2a1b2c3d4e5f60718",
+                     *         "6650f0c2a1b2c3d4e5f60720",
+                     *         "6650f0c2a1b2c3d4e5f60721"
+                     *       ],
+                     *       "slugs": [
+                     *         "okean-elzy",
+                     *         "oleksandr-murashko",
+                     *         "leonid-kyselov"
+                     *       ],
+                     *       "names": [
+                     *         "Океан Ельзи",
+                     *         "Олександр Мурашко",
+                     *         "Леонід Кисельов"
+                     *       ],
+                     *       "thumbs": [
+                     *         "artists/{id}/0-thumb_a96.jpg",
+                     *         "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Murashko.jpg/96px-Murashko.jpg",
+                     *         ""
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MapDetails"];
                 };
             };
             304: components["responses"]["NotModified"];
@@ -1527,6 +1843,23 @@ export interface operations {
                      *             "count": 487
                      *           }
                      *         ]
+                     *       },
+                     *       {
+                     *         "key": "discipline",
+                     *         "label": "Тип митця",
+                     *         "type": "MULTI_SELECT",
+                     *         "options": [
+                     *           {
+                     *             "value": "MUSIC",
+                     *             "label": "Музика",
+                     *             "count": 1814
+                     *           },
+                     *           {
+                     *             "value": "PAINTING",
+                     *             "label": "Живопис і графіка",
+                     *             "count": 0
+                     *           }
+                     *         ]
                      *       }
                      *     ]
                      */
@@ -1542,6 +1875,11 @@ export interface operations {
             query?: {
                 /** @description Повторюваний параметр, напр. `region=LVIV&region=KYIV_CITY`. */
                 region?: components["schemas"]["Region"][];
+                /**
+                 * @description Повторюваний параметр, напр. `discipline=PAINTING&discipline=SCULPTURE`: митці, у яких є хоча б одна з
+                 *     цих дисциплін (D-145).
+                 */
+                discipline?: components["schemas"]["Discipline"][];
                 /** @description Пошук за ім'ям, без урахування регістру, апострофів і наголосів. */
                 q?: string;
                 sort?: "NAME" | "LIKES" | "RECENT";
@@ -1573,7 +1911,11 @@ export interface operations {
                      *           "placeName": "Львів",
                      *           "region": "LVIV",
                      *           "likesCount": 1234,
-                     *           "hasAudio": true
+                     *           "hasAudio": true,
+                     *           "publishedAt": "2026-11-20T09:30:00Z",
+                     *           "disciplines": [
+                     *             "MUSIC"
+                     *           ]
                      *         }
                      *       ],
                      *       "page": 0,
@@ -1612,6 +1954,10 @@ export interface operations {
                      *       "slug": "solomiia-krushelnytska",
                      *       "name": "Соломія Крушельницька",
                      *       "kind": "PERSON",
+                     *       "disciplines": [
+                     *         "MUSIC"
+                     *       ],
+                     *       "gender": "FEMALE",
                      *       "tagline": "українська оперна співачка",
                      *       "summary": "Соломія Амвросіївна Крушельницька — українська оперна співачка (сопрано), педагогиня.",
                      *       "description": "Соломія Амвросіївна Крушельницька — українська оперна співачка (сопрано), педагогиня.",
@@ -1979,6 +2325,9 @@ export interface operations {
                      *           "slug": "solomiia-krushelnytska",
                      *           "name": "Соломія Крушельницька",
                      *           "kind": "PERSON",
+                     *           "disciplines": [
+                     *             "MUSIC"
+                     *           ],
                      *           "status": "PUBLISHED",
                      *           "source": "WIKIPEDIA",
                      *           "wikidataId": "Q235213",
@@ -2127,6 +2476,96 @@ export interface operations {
             404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    getWikiImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "running": false,
+                     *       "lastRun": {
+                     *         "status": "OK",
+                     *         "startedAt": "2026-12-02T09:00:00Z",
+                     *         "finishedAt": "2026-12-02T09:41:12Z",
+                     *         "summary": "Імпорт з Вікіпедії (Живопис і графіка): знайдено 4210, уже були 37, додано 4102 (без місця на карті 960), дописано дисципліну 61, помилок 0.",
+                     *         "report": {
+                     *           "disciplines": [
+                     *             "PAINTING"
+                     *           ],
+                     *           "candidates": 4210,
+                     *           "alreadyKnown": 37,
+                     *           "added": 4102,
+                     *           "disciplineAdded": 61,
+                     *           "withoutPlace": 960,
+                     *           "errors": 0,
+                     *           "failedCandidateChunks": 0,
+                     *           "russiaLinked": 10
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WikiImportStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startWikiImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "disciplines": [
+                 *         "PAINTING"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["WikiImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Імпорт поставлено у фон (або він уже йде) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "started": true,
+                     *       "disciplines": [
+                     *         "PAINTING"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WikiImportStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
         };
     };
 }

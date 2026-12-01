@@ -2,26 +2,23 @@ import type { components } from "./types.gen.ts";
 
 type Schemas = components["schemas"];
 
-/*
- * D-136 / D-140 — local until the backend contract is merged.
- *
- * The backend is adding `Discipline` (artists' `disciplines`, ordered, the first one primary) and new `WorkType`s to
- * contracts/openapi.yaml in parallel. Until that contract is merged and `types.gen.ts` is regenerated
- * (`npm run gen:api -w scraper`), the scraper declares them here, as optional fields on top of the generated types.
- * TODO(contract D-136/D-140): after the merge, replace DISCIPLINES/Discipline/WORK_TYPES/WorkType with
- * `Schemas["Discipline"]`/`Schemas["WorkType"]` and drop the widening of Work, EnrichmentTarget and EnrichmentInput.
- * Today's backend sends no `disciplines`: such an artist is a musician (`MUSIC`), see `disciplinesOf`.
- */
-export const DISCIPLINES = ["MUSIC", "PAINTING", "SCULPTURE", "ARCHITECTURE_DESIGN", "ACTING", "DIRECTING", "LITERATURE", "DIGITAL_MEDIA"] as const;
-export type Discipline = (typeof DISCIPLINES)[number];
+/** Disciplines (D-136) and work types (D-140) of the contract, as runtime lists; the checks below keep them complete. */
+export const DISCIPLINES = ["MUSIC", "PAINTING", "SCULPTURE", "ARCHITECTURE_DESIGN", "ACTING", "DIRECTING", "LITERATURE", "DIGITAL_MEDIA"] as const satisfies readonly Schemas["Discipline"][];
+export type Discipline = Schemas["Discipline"];
 
-/** The musicians' work types plus the new ones of D-140. */
-export const WORK_TYPES = ["ALBUM", "SINGLE", "SONG", "COMPOSITION", "OTHER", "PAINTING", "SCULPTURE", "BUILDING", "BOOK", "POETRY", "PLAY", "FILM", "ROLE", "EXHIBITION", "MEDIA_WORK"] as const;
-export type WorkType = (typeof WORK_TYPES)[number];
+export const WORK_TYPES = ["ALBUM", "SINGLE", "SONG", "COMPOSITION", "OTHER", "PAINTING", "SCULPTURE", "BUILDING", "BOOK", "POETRY", "PLAY", "FILM", "ROLE", "EXHIBITION", "MEDIA_WORK"] as const satisfies readonly Schemas["WorkType"][];
+export type WorkType = Schemas["WorkType"];
 
-export type Work = Omit<Schemas["Work"], "type"> & { type: WorkType };
-export type EnrichmentTarget = Schemas["EnrichmentTarget"] & { disciplines?: Discipline[] | null };
-export type EnrichmentInput = Omit<Schemas["EnrichmentInput"], "works"> & { works: Work[] };
+type Missing<All, Listed> = Exclude<All, Listed>;
+const allDisciplinesListed: Missing<Discipline, (typeof DISCIPLINES)[number]> extends never ? true : never = true;
+const allWorkTypesListed: Missing<WorkType, (typeof WORK_TYPES)[number]> extends never ? true : never = true;
+void allDisciplinesListed;
+void allWorkTypesListed;
+
+export type Work = Schemas["Work"];
+/** `disciplines` is required by the contract; a target cached before D-136 has none, see `disciplinesOf`. */
+export type EnrichmentTarget = Omit<Schemas["EnrichmentTarget"], "disciplines"> & { disciplines?: Discipline[] | null };
+export type EnrichmentInput = Schemas["EnrichmentInput"];
 
 export type EnrichmentTargetsPage = Omit<Schemas["EnrichmentTargetsPage"], "items"> & { items: EnrichmentTarget[] };
 export type EnrichmentStamp = Schemas["EnrichmentStamp"];
