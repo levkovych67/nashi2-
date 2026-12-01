@@ -1,4 +1,5 @@
 import type { components } from '../../api/types.gen'
+import { mainDiscipline } from '../../core/musician/kind'
 import { hasWorks } from '../../core/musician/view'
 import { BiographySection } from './BiographySection'
 import { ImageGallery } from './ImageGallery'
@@ -26,7 +27,7 @@ export interface MusicianProfileProps {
 }
 
 /**
- * The whole profile of a musician, shared by the page /m/:slug and the profile window on the map. The name and the
+ * The whole profile of an artist of any discipline (D-139), shared by the page /m/:slug and the profile window on the map. The name and the
  * biography open it, the portrait stands beside them (below the name on a phone). Every block after them is a
  * document card: two columns of cards on a desktop, one on a phone. Without anything to listen to or watch, the
  * «Роботи не знайдено» notice takes the place of the music and materials cards.
@@ -62,7 +63,7 @@ export function MusicianProfile({ musician, headingId, onShowOnMap }: MusicianPr
             <MaterialsSection musician={musician} />
           </>
         ) : (
-          <NoWorksNotice />
+          <NoWorksNotice music={mainDiscipline(musician.disciplines) === 'MUSIC'} />
         )}
         <ProjectsSection projects={musician.projects} />
         <ProductsSection products={musician.products} />

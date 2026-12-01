@@ -18,7 +18,7 @@ export interface RecentRow {
   /** Curated rows: where the row leads. */
   href?: string
   /** Musician rows: what opens the profile window and makes the subtitle. */
-  musician?: Pick<MusicianListItem, 'slug' | 'kind' | 'placeName'>
+  musician?: Pick<MusicianListItem, 'slug' | 'kind' | 'placeName'> & { disciplines?: MusicianListItem['disciplines'] }
 }
 
 /** Curated entries older than this many days leave the panel (D-80). */
@@ -63,7 +63,7 @@ export function mergeRecent(
     kind: 'MUSICIAN',
     time: isoTime(m.publishedAt),
     title: m.name,
-    musician: { slug: m.slug, kind: m.kind, placeName: m.placeName },
+    musician: { slug: m.slug, kind: m.kind, placeName: m.placeName, disciplines: m.disciplines },
   }))
   const dated = [...curated, ...fresh.filter((row) => row.time !== null)]
   // Array.prototype.sort is stable: ties keep curated-before-musicians and the order within each source

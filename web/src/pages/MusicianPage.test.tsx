@@ -13,6 +13,8 @@ import { CopyContext, createCopy } from '../core/i18n/copy'
 import { LikesRoot } from '../core/likes/LikesRoot'
 import okean from '../../../contracts/fixtures/musicians/okean-elzy.json'
 import noImages from '../../../contracts/fixtures/musicians/999.json'
+import painter from '../../../contracts/fixtures/musicians/oksana-verbytska.json'
+import bare from '../../../contracts/fixtures/musicians/halyna-tkachuk.json'
 import MusicianPage from './MusicianPage'
 import NotFoundPage from './NotFoundPage'
 
@@ -199,10 +201,33 @@ describe('MusicianPage', () => {
     expect(block.textContent).toContain('2013')
   })
 
-  it('shows the kind of a work next to it', async () => {
+  it('shows the works in blocks by type (D-140)', async () => {
     serve(FULL)
     renderPage(FULL.slug)
-    expect((await screen.findByTestId('musician-materials')).textContent).toContain(t('musician.work.type.ALBUM'))
+    expect((await screen.findByTestId('musician-materials')).textContent).toContain(t('musician.works.ALBUM'))
+  })
+
+  it('a painter: «Художниця», «Твори й матеріали» with her paintings as pictures in their block (D-139, D-140)', async () => {
+    const m = painter as Musician
+    serve(m)
+    renderPage(m.slug)
+    expect((await screen.findByTestId('musician-kind')).textContent).toBe('Художниця · 1931–2004')
+    const block = await screen.findByTestId('musician-materials')
+    expect(within(block).getByRole('heading', { level: 2 }).textContent).toBe(t('musician.materialsOther'))
+    const paintings = within(block).getByTestId('works-PAINTING')
+    expect(within(paintings).getByRole('heading').textContent).toBe(t('musician.works.PAINTING'))
+    expect(within(paintings).getAllByRole('img')).toHaveLength(4)
+    expect(within(paintings).getByRole('img', { name: t('musician.workImage', { title: 'Яблуневий сад' }) })).toBeTruthy()
+    expect(within(block).getByTestId('works-EXHIBITION').textContent).toContain('Персональна виставка у Львові · 1989')
+  })
+
+  it('an artist of another discipline without works reads of works and pictures, not songs', async () => {
+    const m = bare as Musician
+    serve(m)
+    renderPage(m.slug)
+    const notice = await screen.findByTestId('musician-no-works')
+    expect(notice.textContent).toContain(t('musician.noWorks.textOther'))
+    expect((await screen.findByTestId('musician-kind')).textContent).toBe('Художниця · 1911–1983')
   })
 
   it('shows four videos and the rest after "show more"', async () => {

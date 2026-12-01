@@ -1,7 +1,10 @@
 import { forwardRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCopy } from '../../core/i18n/copy'
+import { pinBadge } from '../../core/map/pinBadge'
+import { artistKind, mainDiscipline } from '../../core/musician/kind'
 import { formatDay, type RecentKind, type RecentRow } from '../../core/recent/recent'
+import { DisciplineGlyph } from '../map/disciplineIcons'
 import { CloseButton } from './CloseButton'
 import { MusicianIcon, NewsIcon, SectionIcon, ThemeIcon, UpdateIcon } from './navIcons'
 
@@ -41,9 +44,11 @@ export const RecentPanel = forwardRef<HTMLDivElement, RecentPanelProps>(function
 ) {
   const t = useCopy()
   const row = (r: RecentRow) => {
-    const Icon = KIND_ICON[r.kind]
+    // an artist of another discipline than music shows its badge glyph (D-146) and its kind (D-139)
+    const other = r.musician && mainDiscipline(r.musician.disciplines) !== 'MUSIC' ? r.musician : null
+    const Icon = other ? () => <DisciplineGlyph icon={pinBadge(other.disciplines)} /> : KIND_ICON[r.kind]
     const subtitle = r.musician
-      ? [t(`musician.kind.${r.musician.kind}`), r.musician.placeName].filter(Boolean).join(' · ')
+      ? [artistKind(r.musician, t), r.musician.placeName].filter(Boolean).join(' · ')
       : r.text
     const content = (
       <>
