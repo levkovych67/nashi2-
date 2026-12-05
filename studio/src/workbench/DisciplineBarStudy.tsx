@@ -117,7 +117,7 @@ export function DisciplineBarStudy({ variant }: { variant: string }) {
     <div
       className={'ms-disciplines ms-disciplines--' + variant.toLowerCase()}
       data-testid="discipline-bar"
-      data-variant={variant}
+      data-bar-variant={variant}
     >
       <div
         className="ms-disciplines__track"

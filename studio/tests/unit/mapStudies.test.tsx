@@ -220,7 +220,7 @@ describe('карта України', () => {
     for (const variant of ['ICON_ROW', 'CHIPS', 'DOCK']) {
       study('map.discipline-bar', variant)
       const bar = screen.getByTestId('discipline-bar')
-      expect(bar.getAttribute('data-variant')).toBe(variant)
+      expect(bar.getAttribute('data-bar-variant')).toBe(variant)
       const group = screen.getByRole('group', { name: 'Типи митців' })
       const buttons = Array.from(group.querySelectorAll('button'))
       expect(buttons).toHaveLength(8)
