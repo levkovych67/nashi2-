@@ -52,6 +52,11 @@ export interface MapHandlers extends MarkerHandlers {
    * moves to the chosen ones, or back to all of Ukraine; a change of disciplines alone leaves it where it is.
    */
   applyRegions(codes: string[], disciplines?: string[]): void
+  /**
+   * A button of the artist types at the bottom of the map (map.discipline-bar, D-153): turns its discipline on or off in
+   * ?discipline=, the selection «Тип митця» writes too. The regions and the camera stay as they are.
+   */
+  toggleDiscipline(discipline: string): void
   toggleSound(): void
   /**
    * A tap on the dots (DOTS_PIN) eases toward it at any zoom (D-93, D-106): two zooms closer, at least half a zoom past
@@ -295,6 +300,11 @@ export function useMapController() {
         const selected = all?.filter((r) => codes.includes(r.code)) ?? []
         if (selected.length > 0) openRegions(selected, true)
         else camera(ukraineCamera(NO_INSETS, prefersReducedMotion()))
+      },
+      toggleDiscipline(discipline) {
+        const { filters: current, setFilters: write } = now()
+        const on = current.discipline ?? []
+        write({ ...current, discipline: on.includes(discipline) ? on.filter((d) => d !== discipline) : [...on, discipline] })
       },
       toggleSound() {
         const { muted: wasMuted, blocked, stop: stopAudio } = now()

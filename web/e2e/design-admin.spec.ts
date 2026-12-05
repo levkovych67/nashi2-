@@ -49,7 +49,7 @@ test('map.pin-badge (D-148): three styles over a pin of every discipline; «Об
   await expect(page.getByTestId('choose-badge-line_surface')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('map.discipline-bar (D-153): three looks of the 8 artist types; a press shows only; «Обрати» DOCK applies on the map', async ({ page }) => {
+test('map.discipline-bar (D-153): three looks of the 8 artist types; «Обрати» DOCK applies on the map, where a press filters', async ({ page }) => {
   await page.goto('/design-admin')
   for (const variant of ['icon_row', 'chips', 'dock']) {
     const stage = page.getByTestId(`discipline-bar-stage-${variant}`)
@@ -69,12 +69,16 @@ test('map.discipline-bar (D-153): three looks of the 8 artist types; a press sho
   const bar = page.getByTestId('discipline-bar')
   await expect(bar).toHaveAttribute('data-variant', 'DOCK')
   const dots = await page.locator('.n-map-stage').getAttribute('data-dots')
-  await bar.getByRole('button', { name: 'Література' }).click()
-  await expect(bar.getByRole('button', { name: 'Література' })).toHaveAttribute('aria-pressed', 'true')
-  // nothing else: no filter in the address, the same dots, the same level
-  expect(new URL(page.url()).search).toBe('')
+  const books = bar.getByRole('button', { name: 'Література' })
+  await books.click()
+  // the discipline filter of «Тип митця»: in the address, on the dots, lit on the button
+  await expect(books).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => new URL(page.url()).searchParams.get('discipline')).toBe('LITERATURE')
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', '2')
+  await books.click()
+  await expect(books).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(() => new URL(page.url()).search).toBe('')
   await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', dots ?? '')
-  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
   await page.goto('/design-admin')
   await page.getByTestId('design-admin-reset').click()
   await expect(page.getByTestId('choose-discipline-bar-icon_row')).toHaveAttribute('aria-pressed', 'true')

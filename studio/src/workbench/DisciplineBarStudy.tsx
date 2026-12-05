@@ -2,8 +2,8 @@ import { useState } from 'react'
 
 // map.discipline-bar (D-153): the buttons of the artist types at the bottom of the map, in the three looks the owner
 // compares. The glyphs are those of the site's pin badges (web/src/ui/map/disciplineIcons.tsx, D-146); the names are
-// the site's (discipline.* and discipline.short.* in web/src/core/i18n/defaults.uk.ts). A press only shows the pressed
-// look: like on the site, the buttons filter nothing yet.
+// the site's (discipline.* and discipline.short.* in web/src/core/i18n/defaults.uk.ts). On the site a press toggles the
+// discipline in the map's filter («Тип митця», ?discipline=); this prototype has no disciplines, so it shows the look.
 
 const DISCIPLINES = [
   {

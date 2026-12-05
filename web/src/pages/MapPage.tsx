@@ -34,7 +34,7 @@ export default function MapPage() {
   const morph = map.dots ? (isPinMorph(variant) ? variant : 'BUBBLE') : null
   // map.origin-notice (D-152): INFO_BUTTON — the «i» beside the sound; any other value keeps the bar under the map
   const originInfo = design.variant('map.origin-notice') === 'INFO_BUTTON'
-  // map.discipline-bar (D-153): the look of the artist types' buttons at the bottom; for now they filter nothing
+  // map.discipline-bar (D-153): the look of the artist types' buttons at the bottom; they toggle the discipline filter
   const barVariant = design.variant('map.discipline-bar')
   const disciplineBar = isDisciplineBar(barVariant) ? barVariant : 'ICON_ROW'
   const filterProps = {
@@ -79,7 +79,7 @@ export default function MapPage() {
             />
           </MapView>
           {/* before the controls: the filter sheet (inside them) opens over it, as the previews do */}
-          <DisciplineBar variant={disciplineBar} />
+          <DisciplineBar variant={disciplineBar} selected={map.selectedDisciplines} onToggle={handlers.toggleDiscipline} />
           {map.radio.status !== 'closed' && (
             <RadioPlayer
               radio={map.radio}

@@ -112,3 +112,24 @@ test('?discipline=LITERATURE,ACTING draws the writers and the actors, a pin of t
   const expected = pins.filter((p) => p.disciplines.some((d) => d === 'LITERATURE' || d === 'ACTING')).length
   await expect.poll(() => dotsCount(page)).toBe(expected)
 })
+
+test('the artist types at the bottom (D-153) are «Тип митця»: the sheet lights them, a press filters and shows in the sheet', async ({ page, isMobile }) => {
+  await page.goto('/?region=LVIV&discipline=PAINTING')
+  const bar = page.getByTestId('discipline-bar')
+  await expect(bar.getByRole('button', { name: text('discipline.PAINTING') })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bar.getByRole('button', { name: text('discipline.MUSIC') })).toHaveAttribute('aria-pressed', 'false')
+
+  await bar.getByRole('button', { name: text('discipline.MUSIC') }).click()
+  await expect(bar.getByRole('button', { name: text('discipline.MUSIC') })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => new URL(page.url()).searchParams.get('discipline')).toBe('PAINTING,MUSIC')
+  // the region chosen in the sheet stays
+  expect(new URL(page.url()).searchParams.get('region')).toBe('LVIV')
+  const expected = pins.filter((p) => p.region === 'LVIV' && p.disciplines.some((d) => d === 'PAINTING' || d === 'MUSIC')).length
+  await expect.poll(() => dotsCount(page)).toBe(expected)
+  if (isMobile) await expect(page.getByTestId('filters-open')).toHaveAccessibleName(activeName(3))
+
+  await openFilters(page, isMobile)
+  const kinds = page.getByRole('group', { name: text('filters.discipline') })
+  await expect(kinds.getByRole('checkbox', { name: new RegExp(text('discipline.MUSIC')) })).toBeChecked()
+  await expect(kinds.getByRole('checkbox', { name: new RegExp(text('discipline.PAINTING')) })).toBeChecked()
+})

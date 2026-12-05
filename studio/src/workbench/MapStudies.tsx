@@ -157,7 +157,7 @@ export function MapStudies({
   const legend = choice('map.origin-notice') === 'LEGEND_BAR'
   // D-152: the «i» beside the sound on the site; here at the top right
   const infoButton = choice('map.origin-notice') === 'INFO_BUTTON'
-  // D-153: the artist types' buttons at the bottom of the map (they filter nothing yet)
+  // D-153: the artist types' buttons at the bottom of the map (on the site they toggle the discipline filter)
   const disciplineBar = choice('map.discipline-bar')
   const allBounds = useMemo(() => boundsOf(data.regions), [data.regions])
   const minZoom = Math.min(5, fit(allBounds, size).zoom)

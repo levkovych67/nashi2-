@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { components } from '../../api/types.gen'
 import { useCopy, type CopyKey } from '../../core/i18n/copy'
 import type { DisciplineBarStyle } from '../../core/map/disciplineBar'
@@ -16,19 +15,17 @@ const ITEM: Record<DisciplineBarStyle, string> = {
 
 /**
  * The buttons of the artist types at the bottom of the map (D-153), one per discipline with the glyph of its pin badge,
- * in the look of map.discipline-bar. For now a button only looks pressed (aria-pressed, here and nowhere else): it
- * filters nothing and moves nothing, so the owner can judge the look first. Each is named by the discipline's full name;
- * CHIPS and DOCK show a short word of it.
+ * in the look of map.discipline-bar. A button toggles its discipline in the map's selection of types — the same one as
+ * «Тип митця» in the filters (?discipline=), so several can be on at once (any of them matches) and none means all.
+ * `aria-pressed` is that selection. Each is named by the discipline's full name; CHIPS and DOCK show a short word of it.
  */
-export function DisciplineBar({ variant }: { variant: DisciplineBarStyle }) {
+export function DisciplineBar({ variant, selected, onToggle }: {
+  variant: DisciplineBarStyle
+  /** The chosen disciplines (the filter's values). */
+  selected: readonly string[]
+  onToggle(discipline: Discipline): void
+}) {
   const t = useCopy()
-  const [pressed, setPressed] = useState<ReadonlySet<Discipline>>(() => new Set())
-  const toggle = (d: Discipline) =>
-    setPressed((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(d)) next.add(d)
-      return next
-    })
   return (
     <div className={`n-discipline-bar n-discipline-bar--${variant.toLowerCase().replace('_', '-')}`} data-testid="discipline-bar" data-variant={variant}>
       <div className="n-discipline-bar__track" role="group" aria-label={t('map.disciplineBar')}>
@@ -40,10 +37,10 @@ export function DisciplineBar({ variant }: { variant: DisciplineBarStyle }) {
               type="button"
               className={ITEM[variant]}
               data-discipline={d}
-              aria-pressed={pressed.has(d)}
+              aria-pressed={selected.includes(d)}
               aria-label={label}
               title={variant === 'ICON_ROW' ? label : undefined}
-              onClick={() => toggle(d)}
+              onClick={() => onToggle(d)}
             >
               <DisciplineGlyph icon={PIN_BADGE[d]} size={variant === 'CHIPS' ? 18 : variant === 'DOCK' ? 22 : 24} />
               {variant !== 'ICON_ROW' && <span className="n-discipline-bar__label">{t(`discipline.short.${d}` as CopyKey)}</span>}

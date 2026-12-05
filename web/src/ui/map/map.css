@@ -1203,7 +1203,7 @@
 /* The buttons of the artist types at the bottom of the map (map.discipline-bar, D-153): where the origin bar was, over
    the map, clear of the home indicator. One row that scrolls sideways when it does not fit (a phone), centred when it
    does; the layer lets the map have its taps around the buttons. Before the map controls in the DOM, so the filter
-   sheet and the previews (z-index 3) open over it. For now the buttons only show pressed: they filter nothing. */
+   sheet and the previews (z-index 3) open over it. A pressed button is a discipline of the filter (?discipline=). */
 .n-map-stage {
   --n-discipline-bar-bottom: max(var(--n-space-3), env(safe-area-inset-bottom));
   /* the row's own height: a 44 px button and the 4 px room for its shadow above and below */

@@ -18,7 +18,7 @@ vi.mock('../ui/map/PinDots', () => ({ DOTS_LAYER_ID: 'dots', PinDots: () => null
 
 const handlers: Record<string, Mock> = {}
 const recording = new Proxy(handlers, { get: (calls, name: string) => (calls[name] ??= vi.fn()) })
-const controller = {
+const controller: Record<string, unknown> & { selectedDisciplines: string[] } = {
   mapRef: { current: null },
   initialCamera: null,
   level: 'REGION',
@@ -87,15 +87,16 @@ describe('MapPage', () => {
     expect(screen.queryByTestId('origin-info')).toBeNull()
   })
 
-  it('shows the 8 artist types at the bottom, ICON_ROW while proposed (D-153)', () => {
+  it('shows the 8 artist types at the bottom, ICON_ROW as approved (D-153)', () => {
     renderPage()
     const bar = screen.getByTestId('discipline-bar')
     expect(bar.getAttribute('data-variant')).toBe('ICON_ROW')
     expect(within(bar).getAllByRole('button')).toHaveLength(8)
   })
 
-  it('in every variant a tap on the artist types only presses the button: no filter, no camera, nothing else', () => {
+  it('in every variant the buttons show the map\'s discipline filter and a tap toggles it there, nothing else', () => {
     for (const variant of DISCIPLINE_BARS) {
+      controller.selectedDisciplines = ['LITERATURE', 'PAINTING']
       renderPage({ 'map.discipline-bar': { variant, status: 'APPROVED' } })
       const bar = screen.getByTestId('discipline-bar')
       expect(bar.getAttribute('data-variant')).toBe(variant)
@@ -103,12 +104,17 @@ describe('MapPage', () => {
       expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
         'Музика', 'Живопис і графіка', 'Скульптура', 'Архітектура й дизайн', 'Акторство', 'Режисура', 'Література', 'Цифрові медіа',
       ])
-      for (const button of buttons) fireEvent.click(button)
-      expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true)
+      // chosen in the filter sheet (or by an earlier tap): lit here
+      expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.discipline)).toEqual(['PAINTING', 'LITERATURE'])
+      fireEvent.click(within(bar).getByRole('button', { name: 'Музика' }))
+      fireEvent.click(within(bar).getByRole('button', { name: 'Література' }))
+      expect(handlers.toggleDiscipline.mock.calls).toEqual([['MUSIC'], ['LITERATURE']])
+      // the camera, the regions and the rest are not asked for anything
       const asked = Object.entries(handlers).filter(([, fn]) => fn.mock.calls.length > 0).map(([name]) => name)
-      expect(asked).toEqual([])
-      expect(controller.selectedDisciplines).toEqual([])
+      expect(asked).toEqual(['toggleDiscipline'])
       cleanup()
+      for (const name of Object.keys(handlers)) delete handlers[name]
     }
+    controller.selectedDisciplines = []
   })
 })

@@ -268,7 +268,7 @@ describe('DisciplineBar (map.discipline-bar, D-153)', () => {
 
   it('has a button for each of the 8 disciplines, named by it, with its badge glyph, in each variant', () => {
     for (const variant of DISCIPLINE_BARS) {
-      render(<DisciplineBar variant={variant} />)
+      render(<DisciplineBar variant={variant} selected={[]} onToggle={() => {}} />)
       const bar = screen.getByTestId('discipline-bar')
       expect(bar.classList.contains(`n-discipline-bar--${variant.toLowerCase().replace('_', '-')}`)).toBe(true)
       const group = screen.getByRole('group', { name: DEFAULT_COPY['map.disciplineBar'] })
@@ -283,14 +283,14 @@ describe('DisciplineBar (map.discipline-bar, D-153)', () => {
   })
 
   it('ICON_ROW shows the glyph only (the name in title), CHIPS and DOCK a short word of the name', () => {
-    render(<DisciplineBar variant="ICON_ROW" />)
+    render(<DisciplineBar variant="ICON_ROW" selected={[]} onToggle={() => {}} />)
     const painting = screen.getByRole('button', { name: 'Живопис і графіка' })
     expect(painting.textContent).toBe('')
     expect(painting.getAttribute('title')).toBe('Живопис і графіка')
     expect(painting.className).toContain('n-map-button')
     cleanup()
     for (const variant of ['CHIPS', 'DOCK'] as const) {
-      render(<DisciplineBar variant={variant} />)
+      render(<DisciplineBar variant={variant} selected={[]} onToggle={() => {}} />)
       for (const d of DISCIPLINES) {
         const button = screen.getByRole('button', { name: DEFAULT_COPY[`discipline.${d}`] })
         const word = DEFAULT_COPY[`discipline.short.${d}`]
@@ -302,16 +302,19 @@ describe('DisciplineBar (map.discipline-bar, D-153)', () => {
     }
   })
 
-  it('a tap only toggles the pressed look of that button', () => {
-    render(<DisciplineBar variant="DOCK" />)
+  it('aria-pressed is the selection it is given; a tap asks to toggle that discipline, nothing more', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<DisciplineBar variant="DOCK" selected={['LITERATURE']} onToggle={onToggle} />)
     const music = screen.getByRole('button', { name: 'Музика' })
     const books = screen.getByRole('button', { name: 'Література' })
-    fireEvent.click(music)
-    fireEvent.click(books)
-    expect(music.getAttribute('aria-pressed')).toBe('true')
+    expect(music.getAttribute('aria-pressed')).toBe('false')
     expect(books.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(music)
+    expect(onToggle).toHaveBeenCalledWith('MUSIC')
+    // it shows what the filter holds, not its own idea of it
     expect(music.getAttribute('aria-pressed')).toBe('false')
+    rerender(<DisciplineBar variant="DOCK" selected={['LITERATURE', 'MUSIC']} onToggle={onToggle} />)
+    expect(music.getAttribute('aria-pressed')).toBe('true')
     expect(books.getAttribute('aria-pressed')).toBe('true')
   })
 })

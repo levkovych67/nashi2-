@@ -451,6 +451,51 @@ describe('useMapController', () => {
       expect(result.current.dotPins.every((p) => p.region === 'LVIV')).toBe(true)
     })
 
+    it('the artist types at the bottom (D-153) toggle ?discipline=, any of them matches, the regions stay', async () => {
+      const { result } = setup(dots)
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
+      act(() => result.current.handlers.applyRegions(['LVIV']))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(LVIV_COUNT))
+      const has = (...ds: string[]) => (p: { region: string; disciplines?: readonly string[] }) =>
+        p.region === 'LVIV' && (p.disciplines ?? []).some((d) => ds.includes(d))
+      const music = FIXTURE_PINS.filter(has('MUSIC')).length
+      const either = FIXTURE_PINS.filter(has('MUSIC', 'PAINTING')).length
+      expect(music).toBeGreaterThan(0)
+      expect(music).toBeLessThan(LVIV_COUNT)
+
+      act(() => result.current.handlers.toggleDiscipline('MUSIC'))
+      await waitFor(() => expect(search).toBe('?region=LVIV&discipline=MUSIC'))
+      expect(result.current.selectedDisciplines).toEqual(['MUSIC'])
+      expect(result.current.selectedRegions).toEqual(['LVIV'])
+      expect(result.current.activeFilterCount).toBe(2)
+      expect(result.current.dotPins).toHaveLength(music)
+
+      act(() => result.current.handlers.toggleDiscipline('PAINTING'))
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC', 'PAINTING']))
+      expect(result.current.dotPins).toHaveLength(either)
+      expect(result.current.activeFilterCount).toBe(3)
+
+      act(() => result.current.handlers.toggleDiscipline('MUSIC'))
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['PAINTING']))
+      expect(result.current.dotPins.every(has('PAINTING'))).toBe(true)
+      act(() => result.current.handlers.toggleDiscipline('PAINTING'))
+      // none on: every artist of the chosen regions again
+      await waitFor(() => expect(search).toBe('?region=LVIV'))
+      expect(result.current.selectedDisciplines).toEqual([])
+      expect(result.current.dotPins).toHaveLength(LVIV_COUNT)
+    })
+
+    it('the sheet and the bar share one selection: «Тип митця» applied is what the bar shows, and the bar adds to it', async () => {
+      const { result } = setup(dots)
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
+      act(() => result.current.handlers.applyRegions([], ['LITERATURE']))
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['LITERATURE']))
+      act(() => result.current.handlers.toggleDiscipline('ACTING'))
+      await waitFor(() => expect(search).toBe('?discipline=LITERATURE%2CACTING'))
+      const either = FIXTURE_PINS.filter((p) => (p.disciplines ?? []).some((d) => d === 'LITERATURE' || d === 'ACTING')).length
+      expect(result.current.dotPins).toHaveLength(either)
+    })
+
     it('from the place threshold on: single pins only, those with room; never a cluster or a number (D-105, D-106)', async () => {
       const { result } = setup(dots)
       await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
