@@ -230,6 +230,8 @@ export const DEFAULT_COPY = {
   "map.loading": "Завантажуємо карту…",
   "map.soundMute": "Вимкнути звук",
   "map.soundUnmute": "Увімкнути звук",
+  // the «i» by the sound that shows map.originNotice (map.origin-notice = INFO_BUTTON, D-152)
+  "map.originInfo": "Що означає позначка",
   "filters.activeAria": "Фільтри, застосовано: {count}",
   "radio.play": "Грати випадкову музику",
   "radio.next": "Наступний випадковий",
@@ -250,6 +252,17 @@ export const DEFAULT_COPY = {
   "discipline.DIRECTING": "Режисура",
   "discipline.LITERATURE": "Література",
   "discipline.DIGITAL_MEDIA": "Цифрові медіа",
+  // The buttons of the artist types at the bottom of the map (map.discipline-bar, D-153): the group's name and the short
+  // captions of CHIPS and DOCK, each a word of its full name above (the name of the button), so what shows is what is said
+  "map.disciplineBar": "Типи митців",
+  "discipline.short.MUSIC": "Музика",
+  "discipline.short.PAINTING": "Живопис",
+  "discipline.short.SCULPTURE": "Скульптура",
+  "discipline.short.ARCHITECTURE_DESIGN": "Архітектура",
+  "discipline.short.ACTING": "Акторство",
+  "discipline.short.DIRECTING": "Режисура",
+  "discipline.short.LITERATURE": "Література",
+  "discipline.short.DIGITAL_MEDIA": "Медіа",
   "musician.discipline.MUSIC": "Виконавець",
   "musician.discipline.MUSIC.FEMALE": "Виконавиця",
   "musician.discipline.PAINTING": "Художник",

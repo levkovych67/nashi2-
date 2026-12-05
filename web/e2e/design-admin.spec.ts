@@ -49,6 +49,37 @@ test('map.pin-badge (D-148): three styles over a pin of every discipline; «Об
   await expect(page.getByTestId('choose-badge-line_surface')).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('map.discipline-bar (D-153): three looks of the 8 artist types; a press shows only; «Обрати» DOCK applies on the map', async ({ page }) => {
+  await page.goto('/design-admin')
+  for (const variant of ['icon_row', 'chips', 'dock']) {
+    const stage = page.getByTestId(`discipline-bar-stage-${variant}`)
+    await expect(stage.getByRole('button')).toHaveCount(8)
+    await expect(stage.getByRole('button', { name: 'Живопис і графіка' })).toBeVisible()
+  }
+  await expect(page.getByTestId('discipline-bar-icon_row')).toContainText('Рекомендую')
+  await expect(page.getByTestId('choose-discipline-bar-icon_row')).toHaveAttribute('aria-pressed', 'true')
+  const music = page.getByTestId('discipline-bar-stage-chips').getByRole('button', { name: 'Музика' })
+  await music.click()
+  await expect(music).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByTestId('choose-discipline-bar-dock').click()
+  await expect(page.getByTestId('decision-map.discipline-bar')).toHaveAttribute('data-overridden', 'true')
+  await page.getByRole('link', { name: 'Відкрити карту' }).first().click()
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  const bar = page.getByTestId('discipline-bar')
+  await expect(bar).toHaveAttribute('data-variant', 'DOCK')
+  const dots = await page.locator('.n-map-stage').getAttribute('data-dots')
+  await bar.getByRole('button', { name: 'Література' }).click()
+  await expect(bar.getByRole('button', { name: 'Література' })).toHaveAttribute('aria-pressed', 'true')
+  // nothing else: no filter in the address, the same dots, the same level
+  expect(new URL(page.url()).search).toBe('')
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', dots ?? '')
+  await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
+  await page.goto('/design-admin')
+  await page.getByTestId('design-admin-reset').click()
+  await expect(page.getByTestId('choose-discipline-bar-icon_row')).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('«Програти» plays the dots into pins and back: the pins flow back into their dots and go', async ({ page }) => {
   await page.goto('/design-admin')
   const stage = page.getByTestId('morph-stage-drop')

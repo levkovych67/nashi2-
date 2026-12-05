@@ -637,7 +637,9 @@
   color: var(--n-color-text);
 }
 
-/* map.origin-notice = LEGEND_BAR: a translucent strip under the map, like the top bar */
+/* The text of what a pin marks (D-14): the bar under the map for map.origin-notice = LEGEND_BAR (with INFO_BUTTON the
+   «i» beside the sound shows it instead, D-152), and the note in the musician's card and profile: a translucent strip,
+   like the top bar */
 .n-origin-notice {
   flex: none;
   border-top: 1px solid var(--n-color-border);
@@ -714,6 +716,11 @@
 .n-map-ui__sound .n-sound__hint {
   order: 1;
   flex-basis: 100%;
+}
+
+/* map.origin-notice = INFO_BUTTON (D-152): a third round button in the group, so the left row keeps clear of three */
+.n-map-ui:has(.n-map-ui__sound > .n-origin-info) .n-map-ui__row {
+  max-width: calc(100% - 3 * var(--n-size-touch-min) - 2 * var(--n-space-3) - 2 * var(--n-space-2));
 }
 
 /* The random music's player (D-99): a document card over the top of the map, 8 px in from its edges. It does not
@@ -1193,3 +1200,141 @@
   background: var(--n-color-surface-raised);
 }
 
+/* The buttons of the artist types at the bottom of the map (map.discipline-bar, D-153): where the origin bar was, over
+   the map, clear of the home indicator. One row that scrolls sideways when it does not fit (a phone), centred when it
+   does; the layer lets the map have its taps around the buttons. Before the map controls in the DOM, so the filter
+   sheet and the previews (z-index 3) open over it. For now the buttons only show pressed: they filter nothing. */
+.n-map-stage {
+  --n-discipline-bar-bottom: max(var(--n-space-3), env(safe-area-inset-bottom));
+  /* the row's own height: a 44 px button and the 4 px room for its shadow above and below */
+  --n-discipline-bar-h: calc(var(--n-size-touch-min) + 2 * var(--n-space-1));
+}
+
+.n-map-stage:has(> .n-discipline-bar--dock) {
+  --n-discipline-bar-h: 60px;
+}
+
+/* the map credits stand just above it for their five seconds (D-102) */
+.n-map-stage:has(> .n-discipline-bar) .n-map-credits {
+  bottom: calc(var(--n-discipline-bar-bottom) + var(--n-discipline-bar-h) + var(--n-space-1));
+}
+
+.n-discipline-bar {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: var(--n-discipline-bar-bottom, var(--n-space-3));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding-inline: max(var(--n-space-3), env(safe-area-inset-left)) max(var(--n-space-3), env(safe-area-inset-right));
+  pointer-events: none;
+}
+
+.n-discipline-bar__track {
+  display: flex;
+  gap: var(--n-space-2);
+  box-sizing: border-box;
+  max-width: 100%;
+  /* room for the buttons' shadows and focus rings inside the scroller */
+  padding: var(--n-space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.n-discipline-bar__track::-webkit-scrollbar {
+  display: none;
+}
+
+.n-discipline-bar__item {
+  flex: none;
+}
+
+.n-discipline-bar__item > svg {
+  flex: none;
+}
+
+/* ICON_ROW: the round white map buttons (D-120), glyph only; pressed — filled with their ink, the hairline kept (white
+   at night, so a pressed one still stands out on the dark map) */
+.n-discipline-bar--icon-row .n-discipline-bar__item[aria-pressed='true'],
+.n-discipline-bar--icon-row .n-discipline-bar__item[aria-pressed='true']:hover {
+  background: var(--n-color-map-control-ink);
+  color: var(--n-color-map-control);
+}
+
+/* CHIPS: pills of the theme's surface (like the filter's «Тип митця») with the glyph and a short name; pressed — the
+   accent fill */
+.n-discipline-bar__chip {
+  gap: var(--n-space-1);
+  padding-inline: var(--n-space-3) var(--n-space-4);
+  border-color: var(--n-color-card-edge);
+  box-shadow: var(--n-shadow-md);
+  white-space: nowrap;
+}
+
+.n-discipline-bar__chip[aria-pressed='true'],
+.n-discipline-bar__chip[aria-pressed='true']:hover {
+  border-color: var(--n-color-accent);
+  background: var(--n-color-accent);
+  color: var(--n-color-on-accent);
+}
+
+/* DOCK: one white floating dock (the map buttons' colours in both themes), the glyph over a tiny caption in each cell;
+   pressed — the cell filled with ink */
+.n-discipline-bar--dock .n-discipline-bar__track {
+  gap: 2px;
+  border: 1px solid var(--n-color-map-control-edge);
+  border-radius: var(--n-radius-lg);
+  background: var(--n-color-map-control);
+  box-shadow: var(--n-shadow-map-control);
+}
+
+.n-discipline-bar__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 56px;
+  min-height: 50px;
+  margin: 0;
+  padding: var(--n-space-1) var(--n-space-2);
+  border: 0;
+  border-radius: calc(var(--n-radius-lg) - var(--n-space-1));
+  background: transparent;
+  color: var(--n-color-map-control-ink);
+  font: var(--n-font-weight-medium) 11px / 1.1 var(--n-font-family-body);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--n-motion-duration-fast) ease-in-out,
+    color var(--n-motion-duration-fast) ease-in-out;
+}
+
+@media (hover: hover) {
+  .n-discipline-bar__cell:hover {
+    background: var(--n-color-map-control-hover);
+  }
+}
+
+.n-discipline-bar__cell:focus-visible {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: -3px;
+}
+
+.n-discipline-bar__cell[aria-pressed='true'],
+.n-discipline-bar__cell[aria-pressed='true']:hover {
+  background: var(--n-color-map-control-ink);
+  color: var(--n-color-map-control);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-discipline-bar__cell {
+    transition: none;
+  }
+}

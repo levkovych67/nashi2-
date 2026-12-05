@@ -132,7 +132,7 @@ export const FINDINGS: AuditFinding[] = [
     'На телефоні фільтри відкриваються зі смуги внизу',
     'Нижче 1024 px кнопки «Фільтри» і «Список» відкривають окремі шторки. Після вибору області на кнопці з’являється кількість умов.',
     'Зберегти доступ до переліку областей, пошуку й скидання в межах одного сценарію.',
-    ['filters.region', 'nav.structure'],
+    ['filters.region', 'nav.structure', 'map.discipline-bar'],
     'src/features/map/components/MapFilterSheet.tsx',
     'filter-sheet',
     'lviv',

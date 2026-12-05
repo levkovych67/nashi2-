@@ -1,10 +1,15 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { components } from '../../api/types.gen'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
 import { DEFAULT_COPY } from '../../core/i18n/defaults.uk'
+import { DISCIPLINE_BARS } from '../../core/map/disciplineBar'
+import { DISCIPLINES } from '../../core/map/mapData'
+import { PIN_BADGE } from '../../core/map/pinBadge'
 import { BottomSheet } from '../layout/BottomSheet'
+import { DisciplineBar } from './DisciplineBar'
+import { OriginInfo } from './OriginInfo'
 import { OriginNotice } from './OriginNotice'
 import { PinMarker } from './PinMarker'
 import { morphDelayMs, popDelayMs } from './markers'
@@ -197,17 +202,117 @@ describe('PinStackList', () => {
 })
 
 describe('OriginNotice', () => {
-  it('renders the copy through the approved variant', () => {
-    const design = loadDesignConfig({
-      schemaVersion: 1,
-      decisions: { 'map.origin-notice': { variant: 'LEGEND_BAR', status: 'APPROVED' } },
-    })
+  it('shows the copy as text whatever the map uses, INFO_BUTTON included (the card and profile, D-152)', () => {
+    for (const variant of ['LEGEND_BAR', 'INFO_BUTTON']) {
+      const design = loadDesignConfig({
+        schemaVersion: 1,
+        decisions: { 'map.origin-notice': { variant, status: 'APPROVED' } },
+      })
+      render(
+        <DesignContext.Provider value={design}>
+          <OriginNotice />
+        </DesignContext.Provider>,
+      )
+      expect(screen.getByTestId('origin-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+      expect(screen.queryByRole('button')).toBeNull()
+      cleanup()
+    }
+  })
+})
+
+describe('OriginInfo (map.origin-notice = INFO_BUTTON, D-152)', () => {
+  const info = () => screen.getByRole('button', { name: DEFAULT_COPY['map.originInfo'] })
+
+  it('is a round 44 px map button like the sound, the hint hidden until it is tapped', () => {
+    render(<OriginInfo />)
+    expect(info().className).toContain('n-button--icon')
+    expect(info().className).toContain('n-map-button')
+    expect(info().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('origin-hint')).toBeNull()
+  })
+
+  it('a tap shows what a pin marks under the buttons, a second tap hides it', () => {
+    render(<OriginInfo />)
+    fireEvent.click(info())
+    const hint = screen.getByTestId('origin-hint')
+    expect(hint.textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    expect(hint.classList.contains('n-sound__hint')).toBe(true)
+    expect(info().getAttribute('aria-expanded')).toBe('true')
+    expect(info().getAttribute('aria-controls')).toBe(hint.id)
+    fireEvent.pointerDown(info())
+    fireEvent.click(info())
+    expect(screen.queryByTestId('origin-hint')).toBeNull()
+    expect(info().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('Escape or a tap anywhere else (the map) hides it; a tap on the hint keeps it', () => {
     render(
-      <DesignContext.Provider value={design}>
-        <OriginNotice />
-      </DesignContext.Provider>,
+      <>
+        <div data-testid="map" />
+        <OriginInfo />
+      </>,
     )
-    expect(screen.getByTestId('origin-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    fireEvent.click(info())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('origin-hint')).toBeNull()
+    fireEvent.click(info())
+    fireEvent.pointerDown(screen.getByTestId('origin-hint'))
+    expect(screen.getByTestId('origin-hint')).toBeTruthy()
+    fireEvent.pointerDown(screen.getByTestId('map'))
+    expect(screen.queryByTestId('origin-hint')).toBeNull()
+  })
+})
+
+describe('DisciplineBar (map.discipline-bar, D-153)', () => {
+  const names = DISCIPLINES.map((d) => DEFAULT_COPY[`discipline.${d}`])
+
+  it('has a button for each of the 8 disciplines, named by it, with its badge glyph, in each variant', () => {
+    for (const variant of DISCIPLINE_BARS) {
+      render(<DisciplineBar variant={variant} />)
+      const bar = screen.getByTestId('discipline-bar')
+      expect(bar.classList.contains(`n-discipline-bar--${variant.toLowerCase().replace('_', '-')}`)).toBe(true)
+      const group = screen.getByRole('group', { name: DEFAULT_COPY['map.disciplineBar'] })
+      const buttons = within(group).getAllByRole('button')
+      expect(buttons).toHaveLength(8)
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(names)
+      for (const name of names) expect(screen.getByRole('button', { name })).toBeTruthy()
+      expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual(DISCIPLINES.map((d) => PIN_BADGE[d]))
+      expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
+      cleanup()
+    }
+  })
+
+  it('ICON_ROW shows the glyph only (the name in title), CHIPS and DOCK a short word of the name', () => {
+    render(<DisciplineBar variant="ICON_ROW" />)
+    const painting = screen.getByRole('button', { name: 'Живопис і графіка' })
+    expect(painting.textContent).toBe('')
+    expect(painting.getAttribute('title')).toBe('Живопис і графіка')
+    expect(painting.className).toContain('n-map-button')
+    cleanup()
+    for (const variant of ['CHIPS', 'DOCK'] as const) {
+      render(<DisciplineBar variant={variant} />)
+      for (const d of DISCIPLINES) {
+        const button = screen.getByRole('button', { name: DEFAULT_COPY[`discipline.${d}`] })
+        const word = DEFAULT_COPY[`discipline.short.${d}`]
+        expect(button.textContent).toBe(word)
+        // what shows is in the name (WCAG 2.5.3)
+        expect(DEFAULT_COPY[`discipline.${d}`].toLocaleLowerCase('uk')).toContain(word.toLocaleLowerCase('uk'))
+      }
+      cleanup()
+    }
+  })
+
+  it('a tap only toggles the pressed look of that button', () => {
+    render(<DisciplineBar variant="DOCK" />)
+    const music = screen.getByRole('button', { name: 'Музика' })
+    const books = screen.getByRole('button', { name: 'Література' })
+    fireEvent.click(music)
+    fireEvent.click(books)
+    expect(music.getAttribute('aria-pressed')).toBe('true')
+    expect(books.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(music)
+    expect(music.getAttribute('aria-pressed')).toBe('false')
+    expect(books.getAttribute('aria-pressed')).toBe('true')
   })
 })
 

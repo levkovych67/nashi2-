@@ -97,6 +97,16 @@ export const DECISIONS = [
     'PERSISTENT_CHIP',
     'LEGEND_BAR',
     'PIN_CARD_LABEL',
+    'INFO_BUTTON',
+  ),
+  decision(
+    'map.discipline-bar',
+    'Карта',
+    'Кнопки типів митців',
+    'Як виглядають кнопки музики, живопису, літератури та інших типів унизу карти?',
+    'ICON_ROW',
+    'CHIPS',
+    'DOCK',
   ),
   decision(
     'audio.mobile-trigger',

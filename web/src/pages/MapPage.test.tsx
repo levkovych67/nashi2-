@@ -1,0 +1,114 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { DesignContext, loadDesignConfig, withDecisionOverrides } from '../core/design/config'
+import type { DecisionsFile } from '../core/design/types'
+import { DEFAULT_COPY } from '../core/i18n/defaults.uk'
+import { DISCIPLINE_BARS } from '../core/map/disciplineBar'
+import decisions from '../design/decisions.json'
+import MapPage from './MapPage'
+
+// The map page without the map: no WebGL in jsdom, and the controller is a still picture with recording handlers, so a
+// test sees every action the page asks for (D-152, D-153).
+vi.mock('../ui/map/MapView', () => ({ MapView: ({ children }: { children: ReactNode }) => <div data-testid="map">{children}</div> }))
+vi.mock('../ui/map/MapOverlays', () => ({ MapOverlays: () => null }))
+vi.mock('../ui/map/MapMarkers', () => ({ MapMarkers: () => null }))
+vi.mock('../ui/map/PinDots', () => ({ DOTS_LAYER_ID: 'dots', PinDots: () => null }))
+
+const handlers: Record<string, Mock> = {}
+const recording = new Proxy(handlers, { get: (calls, name: string) => (calls[name] ??= vi.fn()) })
+const controller = {
+  mapRef: { current: null },
+  initialCamera: null,
+  level: 'REGION',
+  items: [],
+  names: new Map(),
+  placeName: new Map(),
+  numeralRegions: false,
+  dots: false,
+  dotScale: null,
+  dotPins: [],
+  fillOpacity: {},
+  muted: false,
+  blocked: false,
+  toast: null,
+  loading: false,
+  loadError: null,
+  activeFilterCount: 0,
+  selectedRegions: [],
+  regionOptions: undefined,
+  disciplineOptions: undefined,
+  selectedDisciplines: [],
+  showBack: false,
+  previewPin: undefined,
+  preview: undefined,
+  previewId: null,
+  playingId: null,
+  radio: { status: 'closed' },
+  pinsLoaded: true,
+  stack: null,
+  handlers: recording,
+}
+vi.mock('../ui/map/useMapController', () => ({ useMapController: () => controller }))
+
+afterEach(() => {
+  cleanup()
+  for (const name of Object.keys(handlers)) delete handlers[name]
+})
+
+function renderPage(override?: DecisionsFile['decisions']) {
+  const design = loadDesignConfig(withDecisionOverrides(decisions as DecisionsFile, override))
+  return render(
+    <MemoryRouter>
+      <DesignContext.Provider value={design}>
+        <MapPage />
+      </DesignContext.Provider>
+    </MemoryRouter>,
+  )
+}
+
+describe('MapPage', () => {
+  it('has no origin bar under the map: the «i» beside the sound shows the text (INFO_BUTTON approved, D-152)', () => {
+    renderPage()
+    expect(screen.queryByTestId('origin-notice')).toBeNull()
+    expect(document.querySelector('.n-origin-notice, .n-legend-bar')).toBeNull()
+    const sound = screen.getByTestId('sound-toggle').parentElement!
+    const info = within(sound).getByRole('button', { name: DEFAULT_COPY['map.originInfo'] })
+    fireEvent.click(info)
+    expect(within(sound).getByTestId('origin-hint').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    fireEvent.pointerDown(screen.getByTestId('map'))
+    expect(screen.queryByTestId('origin-hint')).toBeNull()
+  })
+
+  it('another map.origin-notice (the design admin) brings the bar back and has no «i»', () => {
+    renderPage({ 'map.origin-notice': { variant: 'LEGEND_BAR', status: 'APPROVED' } })
+    expect(screen.getByTestId('origin-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    expect(screen.queryByTestId('origin-info')).toBeNull()
+  })
+
+  it('shows the 8 artist types at the bottom, ICON_ROW while proposed (D-153)', () => {
+    renderPage()
+    const bar = screen.getByTestId('discipline-bar')
+    expect(bar.getAttribute('data-variant')).toBe('ICON_ROW')
+    expect(within(bar).getAllByRole('button')).toHaveLength(8)
+  })
+
+  it('in every variant a tap on the artist types only presses the button: no filter, no camera, nothing else', () => {
+    for (const variant of DISCIPLINE_BARS) {
+      renderPage({ 'map.discipline-bar': { variant, status: 'APPROVED' } })
+      const bar = screen.getByTestId('discipline-bar')
+      expect(bar.getAttribute('data-variant')).toBe(variant)
+      const buttons = within(bar).getAllByRole('button')
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Музика', 'Живопис і графіка', 'Скульптура', 'Архітектура й дизайн', 'Акторство', 'Режисура', 'Література', 'Цифрові медіа',
+      ])
+      for (const button of buttons) fireEvent.click(button)
+      expect(buttons.every((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true)
+      const asked = Object.entries(handlers).filter(([, fn]) => fn.mock.calls.length > 0).map(([name]) => name)
+      expect(asked).toEqual([])
+      expect(controller.selectedDisciplines).toEqual([])
+      cleanup()
+    }
+  })
+})

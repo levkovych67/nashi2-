@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useDesignAdmin } from '../core/design/AdminDesignRoot'
 import { loadDesignConfig, useDesign } from '../core/design/config'
 import { DEFAULT_VARIANTS, SUPPORTED_VARIANTS } from '../core/design/defaults'
 import type { DecisionId } from '../core/design/types'
-import { PIN_BADGE_STYLES, type PinBadgeStyle } from '../core/map/pinBadge'
+import { DISCIPLINE_BARS } from '../core/map/disciplineBar'
+import { PIN_BADGE_STYLES } from '../core/map/pinBadge'
 import { MORPH_ENTER_MS, MORPH_LEAVE_MS, PIN_MORPHS, type PinMorph } from '../core/map/pinMorph'
 import { BadgePreview } from '../ui/designAdmin/BadgePreview'
 import { BADGE_INFO } from '../ui/designAdmin/badges'
+import { DisciplineBarPreview } from '../ui/designAdmin/DisciplineBarPreview'
+import { DISCIPLINE_BAR_INFO } from '../ui/designAdmin/disciplineBars'
 import { MorphPreview } from '../ui/designAdmin/MorphPreview'
 import { MORPH_INFO } from '../ui/designAdmin/morphs'
 import { prefersReducedMotion } from '../ui/map/viewport'
@@ -83,12 +86,23 @@ function MorphCard({ morph, chosen, reduced, onChoose }: { morph: PinMorph; chos
   )
 }
 
-function BadgeCard({ variant, chosen, onChoose }: { variant: PinBadgeStyle; chosen: boolean; onChoose(): void }) {
-  const info = BADGE_INFO[variant]
-  const titleId = `badge-${variant.toLowerCase()}-title`
+type VariantInfo = { name: string; description: string; plus: string; minus: string; recommended?: boolean }
+
+/** A card of one variant of a decision: its live preview, what it is, a plus and a minus, «Обрати». */
+function VariantCard({ prefix, variant, info, preview, chosen, onChoose }: {
+  /** test ids `<prefix>-<variant>` and `choose-<prefix>-<variant>` */
+  prefix: string
+  variant: string
+  info: VariantInfo
+  preview: ReactNode
+  chosen: boolean
+  onChoose(): void
+}) {
+  const key = `${prefix}-${variant.toLowerCase()}`
+  const titleId = `${key}-title`
   return (
-    <article className="n-card n-design-admin__morph" aria-labelledby={titleId} data-testid={`badge-${variant.toLowerCase()}`} data-chosen={chosen || undefined}>
-      <BadgePreview variant={variant} />
+    <article className="n-card n-design-admin__morph" aria-labelledby={titleId} data-testid={key} data-chosen={chosen || undefined}>
+      {preview}
       <h3 id={titleId} className="n-design-admin__name">
         {info.name} <code>{variant}</code>
         {info.recommended && <span className="n-design-admin__tag n-design-admin__tag--accent">Рекомендую</span>}
@@ -107,7 +121,7 @@ function BadgeCard({ variant, chosen, onChoose }: { variant: PinBadgeStyle; chos
         type="button"
         className={chosen ? 'n-button' : 'n-button n-button--primary'}
         aria-pressed={chosen}
-        data-testid={`choose-badge-${variant.toLowerCase()}`}
+        data-testid={`choose-${key}`}
         onClick={onChoose}
       >
         {chosen ? 'Обрано' : 'Обрати'}
@@ -117,7 +131,7 @@ function BadgeCard({ variant, chosen, onChoose }: { variant: PinBadgeStyle; chos
 }
 
 /**
- * /design-admin (D-110…D-117, D-148), on in development only (D-111): previews of the three ways a dot flows into its pin,
+ * /design-admin (D-110…D-117, D-148, D-153), on in development only (D-111): previews of the three ways a dot flows into its pin,
  * with a choice that applies to the whole app in this browser at once, and an override for every other decision of
  * the registry. A local experiment, not an approval: the studio approves (studio/handoff/decisions.json).
  */
@@ -131,6 +145,7 @@ export default function DesignAdminPage() {
   if (!admin || !base) return null
   const current = design.variant('map.pin-morph')
   const badge = design.variant('map.pin-badge')
+  const disciplineBar = design.variant('map.discipline-bar')
   const overridden = Object.keys(admin.overrides).length
   return (
     <div className="n-design-admin" data-testid="design-admin">
@@ -179,7 +194,39 @@ export default function DesignAdminPage() {
           </div>
           <div className="n-design-admin__morphs">
             {PIN_BADGE_STYLES.map((variant) => (
-              <BadgeCard key={variant} variant={variant} chosen={badge === variant} onChoose={() => admin.set('map.pin-badge', variant)} />
+              <VariantCard
+                key={variant}
+                prefix="badge"
+                variant={variant}
+                info={BADGE_INFO[variant]}
+                preview={<BadgePreview variant={variant} />}
+                chosen={badge === variant}
+                onChoose={() => admin.set('map.pin-badge', variant)}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section className="n-design-admin__section" aria-labelledby="design-admin-disciplines">
+          <div className="n-design-admin__lead">
+            <h2 id="design-admin-disciplines">Кнопки типів митців</h2>
+            <p>
+              Унизу карти, де була смуга пояснення: кнопка для кожного типу митця з тим самим значком, що на піні. Поки
+              кнопки лише показують натиснутий вигляд — нічого не фільтрують і карту не змінюють. Натисніть кілька в
+              превʼю, щоб побачити обраний стан.
+            </p>
+          </div>
+          <div className="n-design-admin__morphs">
+            {DISCIPLINE_BARS.map((variant) => (
+              <VariantCard
+                key={variant}
+                prefix="discipline-bar"
+                variant={variant}
+                info={DISCIPLINE_BAR_INFO[variant]}
+                preview={<DisciplineBarPreview variant={variant} />}
+                chosen={disciplineBar === variant}
+                onChoose={() => admin.set('map.discipline-bar', variant)}
+              />
             ))}
           </div>
         </section>

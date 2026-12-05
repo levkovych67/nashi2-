@@ -160,6 +160,96 @@
   border-radius: 4px;
   font-size: 13px;
 }
+.ms-info-notice {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  justify-items: end;
+  max-width: min(72%, 290px);
+  z-index: 5;
+}
+.map-study .ms-info-notice button {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0002;
+  font:
+    700 20px/1 Georgia,
+    serif;
+}
+.ms-info-notice p {
+  margin: 5px 0 0;
+  padding: 8px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+}
+/* map.discipline-bar (D-153): the artist types under the map, in the three looks */
+.ms-disciplines {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--water);
+}
+.ms-disciplines__track {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.map-study .ms-disciplines button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.map-study .ms-disciplines--icon_row button {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0002;
+}
+.map-study .ms-disciplines--chips button {
+  border-radius: 22px;
+  box-shadow: 0 1px 4px #0002;
+  font-size: 14px;
+}
+.map-study .ms-disciplines--icon_row button[aria-pressed='true'],
+.map-study .ms-disciplines--dock button[aria-pressed='true'] {
+  background: var(--map-text);
+  border-color: var(--map-text);
+  color: var(--white);
+}
+.map-study .ms-disciplines--chips button[aria-pressed='true'] {
+  background: var(--mark);
+  border-color: var(--mark);
+  color: var(--on-mark);
+}
+.ms-disciplines--dock .ms-disciplines__track {
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 2px 10px #0003;
+}
+.map-study .ms-disciplines--dock button {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 56px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.1;
+}
 .ms-legend {
   padding: 8px 16px;
   margin: 0;

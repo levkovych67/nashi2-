@@ -15,6 +15,7 @@ import {
   num,
   originNotice,
 } from './data'
+import { DisciplineBarStudy } from './DisciplineBarStudy'
 import { MusicianProfile } from './MusicianProfile'
 import { SampleButton } from './SampleButton'
 import {
@@ -154,6 +155,10 @@ export function MapStudies({
         : 'light-minimal')
   const heat = mode === 'CHOROPLETH_PLACE_PIN' && level === 'region'
   const legend = choice('map.origin-notice') === 'LEGEND_BAR'
+  // D-152: the «i» beside the sound on the site; here at the top right
+  const infoButton = choice('map.origin-notice') === 'INFO_BUTTON'
+  // D-153: the artist types' buttons at the bottom of the map (they filter nothing yet)
+  const disciplineBar = choice('map.discipline-bar')
   const allBounds = useMemo(() => boundsOf(data.regions), [data.regions])
   const minZoom = Math.min(5, fit(allBounds, size).zoom)
   const byPlace = useMemo(
@@ -434,6 +439,19 @@ export function MapStudies({
       {expanded && <p>{originNotice}.</p>}
     </div>
   )
+  const info = (
+    <div className="ms-info-notice" data-testid="origin-notice">
+      <button
+        aria-expanded={expanded}
+        aria-label="Що означає позначка"
+        title="Що означає позначка"
+        onClick={() => setExpanded(!expanded)}
+      >
+        i
+      </button>
+      {expanded && <p>{originNotice}.</p>}
+    </div>
+  )
   if (profile && pin)
     return data.profiles.has(pin.slug) ? (
       <MusicianProfile
@@ -604,7 +622,7 @@ export function MapStudies({
               )
             })}
           </div>
-          {!legend && chip}
+          {!legend && (infoButton ? info : chip)}
           <div className="ms-zoom" aria-label="Масштаб карти">
             <button
               aria-label="Збільшити масштаб"
@@ -635,6 +653,7 @@ export function MapStudies({
             {originNotice}.
           </p>
         )}
+        {disciplineBar && <DisciplineBarStudy variant={disciplineBar} />}
         {sheet && (
           <FilterPanel
             value={filters}

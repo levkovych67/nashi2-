@@ -4,12 +4,13 @@ import { activatePin, bubble, dotsCount, drillInto, LVIV, mapEl, openLvivPins, t
 
 const lviv = pinsFile.pins.filter((p) => p.region === 'LVIV').length
 
-test('opens on all of Ukraine as dots, with the origin notice and the map credits (D-91, D-102)', async ({ page }) => {
+test('opens on all of Ukraine as dots, with the «i» of the origin, the artist types and the map credits (D-91, D-102, D-152, D-153)', async ({ page }) => {
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
   await expect.poll(() => dotsCount(page)).toBe(pinsFile.pins.length)
   await expect(page.locator('.maplibregl-marker')).toHaveCount(0)
-  await expect(page.getByTestId('origin-notice')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Що означає позначка' })).toBeVisible()
+  await expect(page.getByTestId('discipline-bar').getByRole('button')).toHaveCount(8)
   // the credits show with links, then fade out completely after five seconds: no (i) is left
   const credits = page.getByTestId('map-credits')
   await expect(credits).toBeVisible()
@@ -24,9 +25,10 @@ test('the credits go at the first touch of the map, before their five seconds (D
   const credits = page.getByTestId('map-credits')
   await expect(credits).toBeVisible()
   const box = (await mapEl(page).boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40)
+  // over the middle of the map: the bottom edge has the artist types' buttons (D-153)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height - 60, { steps: 4 })
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 - 20, { steps: 4 })
   await page.mouse.up()
   await expect(credits).toBeHidden({ timeout: 2_000 })
 })

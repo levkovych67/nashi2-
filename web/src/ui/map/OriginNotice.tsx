@@ -1,14 +1,15 @@
-import { useDesign } from '../../core/design/config'
 import { useCopy } from '../../core/i18n/copy'
-import { resolveVariant } from '../variants'
+import { LegendBar } from './variants/LegendBar'
 
-/** The always-visible explanation of what a pin marks (D-14); the variant decides how it looks. */
+/**
+ * The standing explanation of what a pin marks (D-14), as text: always in the musician's card and profile, and the bar
+ * under the map unless map.origin-notice is INFO_BUTTON (D-152: there the «i» beside the sound shows it, OriginInfo).
+ */
 export function OriginNotice() {
   const t = useCopy()
-  const Skin = resolveVariant<{ text: string }>('map.origin-notice', useDesign())
   return (
     <div className="n-origin-notice" data-testid="origin-notice">
-      {Skin && <Skin text={t('map.originNotice')} />}
+      <LegendBar text={t('map.originNotice')} />
     </div>
   )
 }

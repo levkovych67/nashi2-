@@ -8,6 +8,7 @@ export type DecisionId =
   | 'map.pin-morph'
   | 'map.pin-badge'
   | 'map.origin-notice'
+  | 'map.discipline-bar'
   | 'audio.mobile-trigger'
   | 'audio.desktop-hover'
   | 'audio.player'

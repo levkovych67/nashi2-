@@ -1,17 +1,20 @@
 import { Suspense, type CSSProperties } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useDesign } from '../core/design/config'
+import { isDisciplineBar } from '../core/map/disciplineBar'
 import { isPinMorph } from '../core/map/pinMorph'
 import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
 import { resolveVariant } from '../ui/variants'
 import { BackToUkraine } from '../ui/map/BackToUkraine'
+import { DisciplineBar } from '../ui/map/DisciplineBar'
 import type { FilterSheet } from '../ui/map/FilterSheet'
 import { MapControls } from '../ui/map/MapControls'
 import { MapMarkers } from '../ui/map/MapMarkers'
 import { MapStatus } from '../ui/map/MapStatus'
 import { MapOverlays } from '../ui/map/MapOverlays'
 import { MapView } from '../ui/map/MapView'
+import { OriginInfo } from '../ui/map/OriginInfo'
 import { OriginNotice } from '../ui/map/OriginNotice'
 import { DOTS_LAYER_ID, PinDots } from '../ui/map/PinDots'
 import { PinStackList } from '../ui/map/PinStackList'
@@ -29,6 +32,11 @@ export default function MapPage() {
   // map.pin-morph (D-113): how the pins flow out of their dots; a value the core does not know falls back to BUBBLE
   const variant = design.variant('map.pin-morph')
   const morph = map.dots ? (isPinMorph(variant) ? variant : 'BUBBLE') : null
+  // map.origin-notice (D-152): INFO_BUTTON — the «i» beside the sound; any other value keeps the bar under the map
+  const originInfo = design.variant('map.origin-notice') === 'INFO_BUTTON'
+  // map.discipline-bar (D-153): the look of the artist types' buttons at the bottom; for now they filter nothing
+  const barVariant = design.variant('map.discipline-bar')
+  const disciplineBar = isDisciplineBar(barVariant) ? barVariant : 'ICON_ROW'
   const filterProps = {
     options: map.regionOptions ?? [],
     selected: map.selectedRegions,
@@ -70,6 +78,8 @@ export default function MapPage() {
               handlers={handlers}
             />
           </MapView>
+          {/* before the controls: the filter sheet (inside them) opens over it, as the previews do */}
+          <DisciplineBar variant={disciplineBar} />
           {map.radio.status !== 'closed' && (
             <RadioPlayer
               radio={map.radio}
@@ -84,6 +94,7 @@ export default function MapPage() {
               <>
                 <SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />
                 <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
+                {originInfo && <OriginInfo />}
               </>
             }
             status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
@@ -108,7 +119,7 @@ export default function MapPage() {
           )}
         </div>
       </div>
-      <OriginNotice />
+      {!originInfo && <OriginNotice />}
       {/* /suggest: the suggestion window over this map (D-122); its chunk on its way leaves the map as it is */}
       <Suspense fallback={null}>
         <Outlet />

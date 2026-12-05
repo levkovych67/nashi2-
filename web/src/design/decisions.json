@@ -51,9 +51,15 @@
     },
     "map.origin-notice": {
       "status": "APPROVED",
-      "variant": "LEGEND_BAR",
+      "variant": "INFO_BUTTON",
       "approvedBy": "Bohdan Levkovych",
-      "approvedAt": "2026-11-25"
+      "approvedAt": "2026-12-05",
+      "note": "D-152: смугу під картою прибрано; кнопка «i» поруч зі звуком показує пояснення в підказці. У картці й профілі текст постійний."
+    },
+    "map.discipline-bar": {
+      "status": "PROPOSED",
+      "variant": "ICON_ROW",
+      "note": "Пропозиція: ICON_ROW (D-153). Кнопки поки нічого не фільтрують. Варіанти можна порівняти на /design-admin у режимі розробки."
     },
     "audio.mobile-trigger": {
       "status": "APPROVED",

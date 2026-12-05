@@ -7,8 +7,8 @@ import {
 } from '../../src/selection/selection'
 
 describe('студія вибору', () => {
-  it('містить 19 окремих рішень', () => {
-    expect(new Set(DECISIONS.map((d) => d.id)).size).toBe(19)
+  it('містить 20 окремих рішень', () => {
+    expect(new Set(DECISIONS.map((d) => d.id)).size).toBe(20)
   })
   it('зберігає вибір без перетворення його на погодження', () => {
     const draft = {

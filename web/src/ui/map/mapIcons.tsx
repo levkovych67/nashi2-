@@ -61,3 +61,12 @@ export const MapPinIcon = () => (
     <path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z" />
   </Line>
 )
+
+/** What a pin marks (D-152): an «i» in a circle (tabler info-circle). */
+export const InfoIcon = () => (
+  <Line>
+    <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+    <path d="M12 9h.01" />
+    <path d="M11 12h1v4h1" />
+  </Line>
+)

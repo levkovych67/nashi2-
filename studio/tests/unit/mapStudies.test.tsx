@@ -206,6 +206,31 @@ describe('карта України', () => {
     expect(location.search).toContain('kind=BAND')
     expect(location.search).toContain('hasAudio=true')
   })
+  it('INFO_BUTTON показує пояснення за кнопкою «i» (D-152)', () => {
+    study('map.origin-notice', 'INFO_BUTTON')
+    const info = screen.getByRole('button', { name: 'Що означає позначка' })
+    expect(screen.queryByText(/Позначка — місце походження/)).toBeNull()
+    fireEvent.click(info)
+    expect(info.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(/Позначка — місце походження/)).toBeTruthy()
+    fireEvent.click(info)
+    expect(screen.queryByText(/Позначка — місце походження/)).toBeNull()
+  })
+  it('кнопки типів митців: вісім у кожному варіанті, натискання лише позначає (D-153)', () => {
+    for (const variant of ['ICON_ROW', 'CHIPS', 'DOCK']) {
+      study('map.discipline-bar', variant)
+      const bar = screen.getByTestId('discipline-bar')
+      expect(bar.getAttribute('data-variant')).toBe(variant)
+      const group = screen.getByRole('group', { name: 'Типи митців' })
+      const buttons = Array.from(group.querySelectorAll('button'))
+      expect(buttons).toHaveLength(8)
+      expect(buttons[1].getAttribute('aria-label')).toBe('Живопис і графіка')
+      fireEvent.click(buttons[1])
+      expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
+      expect(location.search).not.toContain('discipline')
+      cleanup()
+    }
+  })
   it('залишає постійне пояснення для доповнення в картці', () => {
     study('map.origin-notice', 'PIN_CARD_LABEL')
     expect(screen.getByTestId('origin-notice')).toBeTruthy()
