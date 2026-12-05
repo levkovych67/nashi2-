@@ -45,8 +45,11 @@
   margin: 0;
 }
 
-/* The lead: name, portrait, like and the text. Phone: one column in that order; desktop: the portrait on the right. */
-.n-musician__lead {
+/* The lead (D-170): the identity column (kind, name and tagline; the portrait; «Показати на карті» with the round heart;
+   the social icons; the platform icons), then the text. Phone: one column in that order; desktop: the text beside the
+   identity column. */
+.n-musician__lead,
+.n-musician__identity {
   display: flex;
   flex-direction: column;
   gap: var(--n-space-4);
@@ -100,10 +103,6 @@
   font: var(--n-font-weight-heading) var(--n-font-size-2xl) / 1.1 var(--n-font-family-display);
   letter-spacing: var(--n-letter-spacing-tight);
   overflow-wrap: anywhere;
-}
-
-.n-musician__header .n-button {
-  margin-top: var(--n-space-2);
 }
 
 .n-musician__summary {
@@ -426,13 +425,37 @@
   font-weight: var(--n-font-weight-light);
 }
 
-/* like.button = HEART_BURST */
-/* the count wraps under the button only when the row is too narrow (a 320 px phone, the map preview) */
-.n-like {
+/* «Показати на карті» and the round heart in one row; the button takes the room the heart leaves */
+.n-musician__actions {
+  --n-like-size: calc(var(--n-space-12) + var(--n-space-1));
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--n-space-2) var(--n-space-3);
+  gap: var(--n-space-3);
+  min-width: 0;
+}
+
+.n-musician__actions > .n-musician__show-on-map {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--n-like-size);
+}
+
+/* like.button = HEART_BURST (D-170): a round button (52 px) with the heart and, under it, the count. A count too long
+   for the circle (10 000 and more) stretches it into a pill. */
+.n-like {
+  flex: none;
+  display: flex;
+}
+
+.n-musician .n-like__button {
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: var(--n-like-size, var(--n-space-12));
+  height: var(--n-like-size, var(--n-space-12));
+  min-height: var(--n-like-size, var(--n-space-12));
+  padding: 0 var(--n-space-1);
+  border-radius: var(--n-radius-pill);
 }
 
 .n-like__button:active .n-like__heart {
@@ -443,7 +466,7 @@
   position: relative;
   display: inline-flex;
   color: var(--n-color-like);
-  font-size: var(--n-font-size-lg);
+  font-size: var(--n-font-size-md);
   line-height: 1;
   transition: transform var(--n-motion-duration-fast) var(--n-motion-easing-emphasized);
 }
@@ -451,7 +474,7 @@
 .n-like__heart i {
   position: absolute;
   left: 55%;
-  top: calc(-1 * var(--n-space-1));
+  top: calc(-1 * var(--n-space-2));
   color: var(--n-color-like);
   font: var(--n-font-weight-medium) var(--n-font-size-sm) / 1 var(--n-font-family-body);
   font-style: normal;
@@ -461,9 +484,23 @@
 
 .n-like__count {
   white-space: nowrap;
-  font: var(--n-font-weight-heading) var(--n-font-size-lg) / 1 var(--n-font-family-display);
-  letter-spacing: var(--n-letter-spacing-tight);
+  font: var(--n-font-weight-bold) var(--n-font-size-xs) / 1 var(--n-font-family-body);
   font-variant-numeric: tabular-nums;
+}
+
+/* The rows of round icon links: the social networks, then the platforms of the works (D-170) */
+.n-musician__icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--n-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.n-musician__icon-link > svg {
+  width: 20px;
+  height: 20px;
 }
 
 @keyframes n-like-burst {
@@ -516,51 +553,6 @@
   line-height: 1.6;
 }
 
-/* Music (D-72): one row per release, the player loads on demand */
-.n-musician__music {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.n-musician__music-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--n-space-3);
-  padding: var(--n-space-4) 0;
-}
-
-.n-musician__music-item:first-child {
-  padding-top: 0;
-}
-
-.n-musician__music-item:last-child {
-  padding-bottom: 0;
-}
-
-.n-musician__music-item + .n-musician__music-item {
-  border-top: 1px solid var(--n-color-border);
-}
-
-.n-musician__music-title {
-  margin: 0;
-  font-weight: var(--n-font-weight-medium);
-}
-
-.n-musician__music-item iframe {
-  width: 100%;
-  border: 0;
-  border-radius: var(--n-radius-field);
-}
-
-.n-musician__music-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--n-space-2);
-}
-
 @media (min-width: 1024px) {
   .n-musician__page {
     gap: var(--n-space-6);
@@ -571,36 +563,11 @@
     font-size: var(--n-font-size-3xl);
   }
 
-  .n-musician .n-like__count {
-    font-size: var(--n-font-size-xl);
-  }
-
   .n-musician__lead {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      'header gallery'
-      'like gallery'
-      'text gallery';
-    gap: var(--n-space-5) var(--n-space-10);
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    gap: var(--n-space-10);
     align-items: start;
-  }
-
-  .n-musician__lead > .n-musician__header {
-    grid-area: header;
-  }
-
-  .n-musician__lead > .n-musician__gallery {
-    grid-area: gallery;
-  }
-
-  .n-musician__lead > .n-like {
-    grid-area: like;
-  }
-
-  .n-musician__lead > .n-musician__text {
-    grid-area: text;
   }
 
   /* the cards flow in two columns, each card whole */
@@ -612,17 +579,6 @@
   .n-musician__columns > * {
     break-inside: avoid;
     margin-bottom: var(--n-space-6);
-  }
-
-  .n-musician__columns--links {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: var(--n-space-6);
-    align-items: start;
-  }
-
-  .n-musician__columns--links > * {
-    margin: 0;
   }
 }
 
@@ -812,14 +768,10 @@
     font-size: var(--n-font-size-2xl);
   }
 
-  /* like a Diia document: the portrait on the left, the name and the text beside it */
+  /* the identity column narrower in the window, the text beside it */
   .n-dialog .n-musician__lead {
     grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-    grid-template-areas:
-      'gallery header'
-      'gallery like'
-      'gallery text';
-    gap: var(--n-space-4) var(--n-space-8);
+    gap: var(--n-space-8);
   }
 }
 

@@ -2,8 +2,6 @@ import { useState } from 'react'
 import type { components } from '../../api/types.gen'
 import { useCopy } from '../../core/i18n/copy'
 import { mainDiscipline } from '../../core/musician/kind'
-import { groupLinks, isSafeHttpUrl } from '../../core/musician/view'
-import { ExternalLink, hostOf } from './ExternalLink'
 import { MusicianAudio } from './MusicianAudio'
 import { WorksList } from './WorksList'
 import { YouTubeEmbed } from './YouTubeEmbed'
@@ -14,18 +12,16 @@ type Musician = components['schemas']['MusicianDetails']
 const VIDEOS_SHOWN = 4
 
 /**
- * Fragment player, clips, works by type (D-140), and the video block (embeds load on click; the YouTube channel and other
- * video links). «Музичні матеріали» for an artist whose main discipline is music, «Твори й матеріали» for the others.
+ * Fragment player, clips, works by type (D-140), and the videos (each loads on click, in the page). «Музичні
+ * матеріали» for an artist whose main discipline is music, «Твори й матеріали» for the others. The YouTube channel and
+ * the other platform pages are icons of the profile's platform row (D-170), not links here.
  */
 export function MaterialsSection({ musician }: { musician: Musician }) {
   const t = useCopy()
   const [allVideos, setAllVideos] = useState(false)
   const { clips, works, videos } = musician.materials
   const music = mainDiscipline(musician.disciplines) === 'MUSIC'
-  const channel = isSafeHttpUrl(musician.youtubeChannelUrl) ? musician.youtubeChannelUrl : null
-  const videoLinks = groupLinks(musician.links).VIDEO.filter((l) => l.url !== channel)
   const shownVideos = allVideos ? videos : videos.slice(0, VIDEOS_SHOWN)
-  const hasVideoBlock = videos.length > 0 || channel !== null || videoLinks.some((l) => isSafeHttpUrl(l.url))
   return (
     <section className="n-card n-musician__section" data-testid="musician-materials" aria-labelledby="musician-materials-title">
       <h2 id="musician-materials-title">{t(music ? 'musician.materials' : 'musician.materialsOther')}</h2>
@@ -41,7 +37,7 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
         </ul>
       )}
       {works.length > 0 && <WorksList works={works} />}
-      {hasVideoBlock && (
+      {videos.length > 0 && (
         <div data-testid="musician-youtube">
           <h3>{t('musician.videos')}</h3>
           {shownVideos.map((v) => (
@@ -52,18 +48,6 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
               {t('musician.videos.showMore', { count: videos.length - shownVideos.length })}
             </button>
           )}
-          <ul className="n-musician__links">
-            {channel && (
-              <li>
-                <ExternalLink href={channel}>{t('musician.youtubeChannel')}</ExternalLink>
-              </li>
-            )}
-            {videoLinks.map((l) => (
-              <li key={l.url}>
-                <ExternalLink href={l.url}>{l.platform === 'OTHER' ? hostOf(l.url) : t(`musician.platform.${l.platform}`)}</ExternalLink>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
     </section>

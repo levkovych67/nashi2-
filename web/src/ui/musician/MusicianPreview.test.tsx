@@ -132,7 +132,7 @@ describe('MusicianPreview (FLOATING_CARD: the profile window)', () => {
     expect(app.contains(dialog)).toBe(false) // portalled out of the app, which goes inert
     expect(screen.getByRole('dialog', { name: 'Океан Ельзи' })).toBe(dialog)
     await within(dialog).findByTestId('musician-biography')
-    for (const id of ['musician-name', 'musician-image', 'musician-origin', 'musician-music', 'musician-materials', 'musician-projects', 'musician-products', 'musician-music-links', 'like-button', 'audio-player']) {
+    for (const id of ['musician-name', 'musician-image', 'musician-actions', 'musician-social-links', 'musician-platform-links', 'musician-origin', 'musician-materials', 'musician-projects', 'musician-products', 'like-button', 'audio-player']) {
       expect(within(dialog).getByTestId(id), id).toBeTruthy()
     }
     expect(screen.getByRole('dialog', { name: 'Океан Ельзи' })).toBe(dialog) // now labelled by the profile's heading

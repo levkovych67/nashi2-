@@ -52,7 +52,7 @@ export function groupLinks(links: Link[]): Record<LinkGroup, Link[]> {
 /**
  * Something of the musician's own to listen to or watch: a fragment, clips, works, videos, music players, a YouTube
  * channel, or a video or music platform link (unsafe addresses do not count). Without any, the profile shows the
- * «Роботи не знайдено» notice in place of the music and materials blocks (D-84).
+ * «Роботи не знайдено» notice in place of the materials block (D-84).
  */
 export function hasWorks(m: Pick<Musician, 'hasAudio' | 'materials' | 'youtubeChannelUrl' | 'links'>): boolean {
   const { clips, works, videos, music } = m.materials

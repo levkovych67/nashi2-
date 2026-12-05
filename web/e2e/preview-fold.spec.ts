@@ -38,7 +38,7 @@ test('the profile scrolls inside the window down to its last card; the page stay
   expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
   expect(await body.evaluate((el) => getComputedStyle(el).overscrollBehaviorY)).toBe('contain')
   await body.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-  await expect(card.getByTestId('musician-music-links')).toBeInViewport()
+  await expect(card.getByTestId('musician-products')).toBeInViewport()
   await expectWindowFits(page)
   expect(await page.evaluate(() => [window.scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0])
 })

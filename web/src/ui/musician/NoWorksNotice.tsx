@@ -3,7 +3,7 @@ import { useCopy } from '../../core/i18n/copy'
 import './musician.css'
 
 /**
- * «Роботи не знайдено» (D-84): stands in place of the music and materials blocks when nothing of the artist's own
+ * «Роботи не знайдено» (D-84): stands in place of the materials block when nothing of the artist's own
  * could be found online (core/musician/view.ts hasWorks), and asks the reader to add what they know. The text speaks of
  * songs and records for an artist of music, of works and pictures for the others (D-139).
  */

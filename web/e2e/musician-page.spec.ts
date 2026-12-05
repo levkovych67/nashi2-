@@ -45,6 +45,23 @@ test('page shows all blocks and «Показати на карті» goes to the
   // the fixture carries a biography: its licence stands under it, in place of the plain text's source note
   await expect(page.getByTestId('musician-biography')).toContainText('CC BY-SA')
   await expect(page.getByTestId('text-source')).toHaveCount(0)
+  // the top (D-170): kind, name, portrait, then «Показати на карті» beside the round heart, the social and platform icons
+  await expect(page.getByTestId('musician-kind')).toHaveText('Гурт · з 1994')
+  const like = page.getByRole('button', { name: /^Подобається, \d/ })
+  await expect(like).toBeVisible()
+  await expect(like.getByTestId('likes-count')).toHaveText(/\d/)
+  await expect(page.getByText(text('musician.likeLabel'), { exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('musician-social-links').getByRole('link', { name: 'Instagram' })).toBeVisible()
+  await expect(page.getByTestId('musician-platform-links').getByRole('link', { name: 'Spotify' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Увімкнути плеєр/ })).toHaveCount(0)
+  const [show, heart, image, name] = await Promise.all(
+    [page.getByRole('link', { name: text('musician.showOnMap') }), like, page.getByTestId('musician-image'), page.getByTestId('musician-name')].map((l) => l.boundingBox()),
+  )
+  expect(name!.y + name!.height).toBeLessThanOrEqual(image!.y)
+  expect(image!.y + image!.height).toBeLessThanOrEqual(show!.y)
+  expect(Math.abs(show!.y + show!.height / 2 - (heart!.y + heart!.height / 2))).toBeLessThan(2) // one row
+  expect(heart!.x).toBeGreaterThan(show!.x)
+  expect(Math.round(heart!.width)).toBe(Math.round(heart!.height)) // round
   await page.getByRole('link', { name: text('musician.showOnMap') }).click()
   await expect(page).toHaveURL(/\/\?musician=okean-elzy$/)
 })
@@ -61,7 +78,7 @@ test('a pin opens the same profile in a window; «Показати на карт
   const preview = page.getByTestId('musician-preview')
   await expect(preview.getByRole('heading', { name: 'Океан Ельзи', level: 1 })).toBeVisible()
   // the whole profile, as on /m/okean-elzy
-  for (const id of ['musician-biography', 'musician-origin', 'musician-music', 'musician-materials', 'musician-projects', 'like-button']) {
+  for (const id of ['musician-biography', 'musician-origin', 'musician-social-links', 'musician-platform-links', 'musician-materials', 'musician-projects', 'like-button']) {
     await expect(preview.getByTestId(id), id).toBeAttached()
   }
   await preview.getByRole('button', { name: text('musician.showOnMap') }).click()

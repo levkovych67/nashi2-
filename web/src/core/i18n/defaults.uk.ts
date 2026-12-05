@@ -54,6 +54,7 @@ export const DEFAULT_COPY = {
   "musician.music.provider.BANDCAMP": "Bandcamp",
   "musician.likesCount": "{count, plural, one {# лайк} few {# лайки} many {# лайків} other {# лайка}}",
   "musician.listenOn": "Слухати на платформах",
+  "musician.platformsOther": "Твори на платформах",
   "musician.youtubeChannel": "YouTube-канал",
   "musician.textSource": "Текст із Вікіпедії",
   "musician.photoCredit": "Авторство фото",

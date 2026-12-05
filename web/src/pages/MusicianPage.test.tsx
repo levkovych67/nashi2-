@@ -104,7 +104,7 @@ describe('MusicianPage', () => {
     serve(FULL)
     renderPage(FULL.slug)
     expect((await screen.findByTestId('musician-name')).textContent).toContain('Океан Ельзи')
-    for (const id of ['musician-tagline', 'musician-summary', 'musician-image', 'musician-materials', 'musician-music-links', 'musician-youtube', 'musician-origin', 'like-button', 'likes-count']) {
+    for (const id of ['musician-tagline', 'musician-summary', 'musician-image', 'musician-materials', 'musician-social-links', 'musician-platform-links', 'musician-youtube', 'musician-origin', 'like-button', 'likes-count']) {
       expect(screen.getByTestId(id), id).toBeTruthy()
     }
     expect(within(screen.getByTestId('musician-origin')).getByTestId('origin-notice').textContent).toContain(t('map.originNotice'))
@@ -283,6 +283,7 @@ describe('MusicianPage', () => {
   it('opens external links in a new tab and drops unsafe urls', async () => {
     serve({
       ...FULL,
+      youtubeChannelUrl: null,
       links: [
         { platform: 'SPOTIFY', group: 'MUSIC', url: 'https://open.spotify.com/artist/1' },
         { platform: 'OTHER', group: 'MUSIC', url: 'javascript:alert(1)' },
@@ -290,9 +291,10 @@ describe('MusicianPage', () => {
       ],
     })
     renderPage(FULL.slug)
-    const block = await screen.findByTestId('musician-music-links')
+    const block = await screen.findByTestId('musician-platform-links')
     const links = within(block).getAllByRole('link')
     expect(links).toHaveLength(1)
+    expect(screen.queryByTestId('musician-social-links')).toBeNull()
     expect(links[0].getAttribute('target')).toBe('_blank')
     expect(links[0].getAttribute('rel')).toBe('noopener noreferrer')
     expect(document.querySelector('a[href^="javascript"], a[href^="data"]')).toBeNull()
@@ -307,27 +309,67 @@ describe('MusicianPage', () => {
     expect(block.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
   })
 
-  it('loads no music iframe before a click, then exactly the Spotify player', async () => {
-    serve(DEMO)
+  it('has no player or «open on platform» buttons for the releases: their platforms are icons of the platform row (D-170)', async () => {
+    serve(DEMO) // the fixture carries five music players (Spotify, Deezer, Apple Music, SoundCloud, Bandcamp)
     renderPage(DEMO.slug)
-    const section = await screen.findByRole('region', { name: t('musician.music.title') })
+    const row = await screen.findByTestId('musician-platform-links')
+    expect(screen.queryByTestId('musician-music')).toBeNull()
+    expect(screen.queryByRole('region', { name: t('musician.music.title') })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Увімкнути плеєр/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Відкрити в / })).toBeNull()
     expect(document.querySelector('iframe')).toBeNull()
-    fireEvent.click(within(section).getByRole('button', { name: t('musician.music.load', { provider: t('musician.music.provider.SPOTIFY') }) }))
-    const frames = section.querySelectorAll('iframe')
-    expect(frames).toHaveLength(1)
-    expect(frames[0].getAttribute('src')).toBe('https://open.spotify.com/embed/artist/6NTzEgUmN1PIBIYEHhf1kS')
-    expect(frames[0].getAttribute('title')).toBeTruthy()
-    expect(frames[0].getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin')
+    // the Bandcamp release has no artist link: its player's address stands for the platform
+    expect(within(row).getByRole('link', { name: 'Bandcamp' }).getAttribute('href')).toBe('https://okeanelzy.bandcamp.com/album/demo')
+    // Spotify has both an artist link and a player: one icon, the artist's page
+    expect(within(row).getAllByRole('link', { name: 'Spotify' })).toHaveLength(1)
+    expect(within(row).getByRole('link', { name: 'Spotify' }).getAttribute('href')).toBe('https://open.spotify.com/artist/6NTzEgUmN1PIBIYEHhf1kS')
   })
 
-  it('shows only the link for an embed with an invalid id', async () => {
-    const bad = { provider: 'SPOTIFY', kind: 'TRACK', externalId: 'javascript:alert(1)', title: 'Погане', url: 'https://open.spotify.com/track/x' } as const
-    serve({ ...DEMO, materials: { ...DEMO.materials, music: [bad] } })
-    renderPage(DEMO.slug)
-    const section = await screen.findByRole('region', { name: t('musician.music.title') })
-    expect(within(section).queryByRole('button')).toBeNull()
-    expect(section.querySelector('iframe')).toBeNull()
-    expect(within(section).getByRole('link', { name: t('musician.music.open', { provider: t('musician.music.provider.SPOTIFY') }) }).getAttribute('href')).toBe(bad.url)
+  it('the top of the profile reads kind, name, tagline, portrait, «Показати на карті» with the heart, social icons, platform icons, then the text (D-170)', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    await screen.findByTestId('musician-name')
+    expect(screen.getByTestId('musician-kind').textContent).toBe('Гурт · з 1994')
+    const order = ['musician-kind', 'musician-name', 'musician-tagline', 'musician-image', 'musician-actions', 'musician-social-links', 'musician-platform-links', 'musician-summary'].map((id) => screen.getByTestId(id))
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `${order[i - 1].dataset.testid} before ${order[i].dataset.testid}`).toBeTruthy()
+    }
+    const actions = within(screen.getByTestId('musician-actions'))
+    const [show, like] = [actions.getByRole('link', { name: t('musician.showOnMap') }), actions.getByTestId('like-button')]
+    expect(show.compareDocumentPosition(like) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Океан Ельзи')
+  })
+
+  it('the social row has an icon for each social link the artist has, named by its platform, and no other', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    const row = await screen.findByTestId('musician-social-links')
+    expect(row.getAttribute('aria-label')).toBe(t('musician.links.SOCIAL'))
+    const links = within(row).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Instagram', 'Facebook', 'X', 'Вебсайт', 'Вікіпедія', 'discogs.com', 'last.fm'])
+    expect(links.every((a) => a.textContent === '' && a.querySelector('svg[aria-hidden="true"]'))).toBe(true)
+    expect(links.every((a) => a.getAttribute('target') === '_blank' && a.getAttribute('rel') === 'noopener noreferrer')).toBe(true)
+    expect(within(row).getByRole('link', { name: 'Instagram' }).getAttribute('href')).toBe('https://www.instagram.com/okeanelzy_official/')
+    expect(within(row).queryByRole('link', { name: 'TikTok' })).toBeNull()
+    expect(within(row).queryByRole('link', { name: 'Telegram' })).toBeNull()
+  })
+
+  it('the platform row: one icon per platform the works are on, only those the artist has', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    const row = await screen.findByTestId('musician-platform-links')
+    expect(row.getAttribute('aria-label')).toBe(t('musician.listenOn'))
+    expect(within(row).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Spotify', 'Apple Music', 'Deezer', 'SoundCloud', 'YouTube'])
+    // the channel is the platform's icon now, not a link in the materials card
+    expect(within(screen.getByTestId('musician-materials')).queryByRole('link', { name: t('musician.youtubeChannel') })).toBeNull()
+  })
+
+  it('an artist with only an Instagram: one social icon and no platform row', async () => {
+    serve({ ...FULL, youtubeChannelUrl: null, links: [{ platform: 'INSTAGRAM', group: 'SOCIAL', url: 'https://www.instagram.com/someone/' }] })
+    renderPage(FULL.slug)
+    const row = await screen.findByTestId('musician-social-links')
+    expect(within(row).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Instagram'])
+    expect(screen.queryByTestId('musician-platform-links')).toBeNull()
   })
 
   it('links to the map with the musician slug', async () => {
@@ -343,6 +385,20 @@ describe('MusicianPage', () => {
     for (let i = 0; i < 3; i++) fireEvent.click(button)
     expect(screen.getByTestId('likes-count').textContent).toMatch(/5\s?316/)
     expect(button.querySelectorAll('[data-burst]').length).toBeGreaterThan(0)
+  })
+
+  it('the heart is a round button with the count inside, named «Подобається, <count>», without a «Подобається» text', async () => {
+    serve(FULL)
+    renderPage(FULL.slug)
+    const button = await screen.findByRole('button', { name: /^Подобається, 5\s313$/ })
+    expect(button).toBe(screen.getByTestId('like-button'))
+    expect(button.contains(screen.getByTestId('likes-count'))).toBe(true)
+    expect(button.textContent).toMatch(/^5\s313$/) // the heart is an icon, the "+1"s come with taps
+    expect(button.querySelector('.n-icon--heart')).toBeTruthy()
+    expect(screen.queryByText(t('musician.likeLabel'))).toBeNull()
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-label')).toMatch(/^Подобається, 5\s314$/)
+    expect(screen.getByTestId('likes-count').textContent).toMatch(/^5\s314$/)
   })
 
   it('shows not found with a link to the map for an unknown slug', async () => {
