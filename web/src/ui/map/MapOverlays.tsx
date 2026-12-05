@@ -23,6 +23,9 @@ export function useOverlayColors() {
       dotRing: token('--n-color-surface'),
       // the artists born in independent Ukraine (D-156): a light-blue dot
       independence: token('--n-color-pin-independence') || '#12a8e0',
+      // added by people (D-169): a yellow dot with a dark edge
+      submitted: token('--n-color-pin-submitted') || '#ffc107',
+      submittedRing: token('--n-color-pin-submitted-ring') || '#6b4e00',
     }),
     [theme],
   )

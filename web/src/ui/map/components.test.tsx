@@ -53,11 +53,21 @@ describe('PinMarker', () => {
   it('an artist born in independent Ukraine is light blue (D-156): its ring and the dot it flows from', () => {
     const { button } = renderPin({ pin: pin({ independenceBorn: true }), morph: 'BUBBLE' })
     expect(button.classList.contains('n-marker--independence')).toBe(true)
-    expect(button.dataset.independence).toBe('true')
+    expect(button.dataset.tone).toBe('independence')
     cleanup()
     const other = renderPin({ pin: pin() })
     expect(other.button.classList.contains('n-marker--independence')).toBe(false)
-    expect(other.button.dataset.independence).toBeUndefined()
+    expect(other.button.dataset.tone).toBe('default')
+  })
+
+  it('an artist added by people is yellow, over light blue, and its name says «запропоновано» (D-169)', () => {
+    const { button } = renderPin({ pin: pin({ submitted: true, independenceBorn: true }), morph: 'BUBBLE' })
+    expect(button.dataset.tone).toBe('submitted')
+    expect(button.classList.contains('n-marker--submitted')).toBe(true)
+    expect(button.classList.contains('n-marker--independence')).toBe(false)
+    expect(button.getAttribute('aria-label')).toBe('Океан Ельзи, музика, Львів, запропоновано')
+    cleanup()
+    expect(renderPin().button.getAttribute('aria-label')).toBe('Океан Ельзи, музика, Львів')
   })
 
   it('wears the badge of its main discipline in the style of map.pin-badge, named in its label (D-146, D-148)', () => {
@@ -262,9 +272,14 @@ describe('OriginInfo (map.origin-notice = INFO_BUTTON, D-152)', () => {
     expect(parts).toEqual([
       'Позначка — місце походження митця, а не те, де він зараз',
       'Вибрано: музиканти, художники',
+      'Жовті піни — митці, яких запропонували самі митці або відвідувачі; профілі перевірили модератори',
       'Блакитні піни — нова хвиля митців, народжених у незалежній Україні',
     ])
     expect(screen.getByTestId('origin-hint-legend').querySelector('.n-origin-info__dot')).not.toBeNull()
+    // the colour marks are decorative: the text says it (D-170)
+    const yellow = screen.getByTestId('origin-hint-submitted').querySelector('.n-origin-info__dot--submitted')!
+    expect(yellow.getAttribute('aria-hidden')).toBe('true')
+    expect(info().getAttribute('aria-label')).toBe('Що означають позначки')
     rerender(<OriginInfo selected={[]} />)
     expect(screen.getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
   })

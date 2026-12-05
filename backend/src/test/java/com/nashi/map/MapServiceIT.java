@@ -3,6 +3,7 @@ package com.nashi.map;
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistChangedEvent;
 import com.nashi.artist.ArtistRepository;
+import com.nashi.artist.ArtistSource;
 import com.nashi.artist.ArtistStatus;
 import com.nashi.artist.ImageAsset;
 import com.nashi.enrichment.ArtistEnrichment;
@@ -25,6 +26,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
 import java.util.List;
+import java.util.Set;
 
 import static com.nashi.map.MapFixtures.KYIV_ID;
 import static com.nashi.map.MapFixtures.LVIV_ID;
@@ -108,6 +110,26 @@ class MapServiceIT extends MongoIT {
 
     private static ArtistEnrichment withMusic(MusicEmbed... music) {
         return new ArtistEnrichment(null, null, null, null, null, null, List.of(music), null, null, null, null);
+    }
+
+    @Test
+    void pinOfAnArtistAddedByPeopleIsSubmitted() {
+        artists.save(artist("suggested", Region.LVIV, LVIV_ID, "Львів").source(ArtistSource.SUBMISSION).build());
+        artists.save(artist("from-v1", Region.LVIV, LVIV_ID, "Львів").source(ArtistSource.V1_MIGRATION).build());
+        artists.save(artist("scraped", Region.LVIV, LVIV_ID, "Львів").source(ArtistSource.WIKIPEDIA).build());
+        changed();
+
+        var bySlug = service.snapshot().pins().stream()
+                .collect(java.util.stream.Collectors.toMap(MapPin::slug, p -> Boolean.TRUE.equals(p.submitted())));
+        assertThat(bySlug).containsEntry("suggested", true).containsEntry("from-v1", true)
+                .containsEntry("scraped", false).containsEntry("lviv-a", false);
+        assertThat(service.snapshot().pins()).filteredOn(p -> p.slug().equals("scraped"))
+                .extracting(MapPin::submitted).containsOnlyNulls();
+        var columns = service.snapshot();
+        for (int i = 0; i < columns.details().slugs().size(); i++) {
+            boolean submitted = Set.of("suggested", "from-v1").contains(columns.details().slugs().get(i));
+            assertThat(columns.dots().flags().get(i) & MapDataEncoder.SUBMITTED).isEqualTo(submitted ? 16 : 0);
+        }
     }
 
     @Test

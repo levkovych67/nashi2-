@@ -5,9 +5,9 @@ import { InfoIcon } from './mapIcons'
 
 /**
  * map.origin-notice = INFO_BUTTON (D-152, the owner in place of the bar under the map): a round 44 × 44 «i» beside the
- * sound. A tap shows a hint under the buttons, like the blocked-sound hint, with three lines (D-157): what a pin marks
- * (map.originNotice), which artist types the map shows now, and the legend of the light-blue pins of the artists born in
- * independent Ukraine (D-156). A second tap, Escape or a tap anywhere else (the map included) hides it. The musician's
+ * sound, «Що означають позначки». A tap shows a hint under the buttons, like the blocked-sound hint (D-157, D-170): what a
+ * pin marks (map.originNotice), which artist types the map shows now, and the legend of the colours — yellow for the
+ * artists added by people (D-169), light blue for those born in independent Ukraine (D-156). A second tap, Escape or a tap anywhere else (the map included) hides it. The musician's
  * card and profile keep the text always in view (OriginNotice).
  */
 export function OriginInfo({ selected = [] }: { /** The chosen artist types (?discipline=); none: everyone. */ selected?: readonly string[] }) {
@@ -54,6 +54,10 @@ export function OriginInfo({ selected = [] }: { /** The chosen artist types (?di
           <p data-testid="origin-hint-notice">{t('map.originNotice')}</p>
           <p className="n-origin-info__selection" data-testid="origin-hint-selection">
             {disciplineSelectionSummary(selected, t)}
+          </p>
+          <p className="n-origin-info__legend" data-testid="origin-hint-submitted">
+            <i className="n-origin-info__dot n-origin-info__dot--submitted" aria-hidden="true" />
+            <span>{t('map.submittedLegend')}</span>
           </p>
           <p className="n-origin-info__legend" data-testid="origin-hint-legend">
             <i className="n-origin-info__dot" aria-hidden="true" />

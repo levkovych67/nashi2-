@@ -11,7 +11,7 @@ test('opens on all of Ukraine as dots, with the «i» of the origin, the artist 
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
   await expect.poll(() => dotsCount(page)).toBe(musicians.length)
   await expect(page.locator('.maplibregl-marker')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Що означає позначка' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Що означають позначки' })).toBeVisible()
   await expect(page.getByTestId('discipline-bar').getByRole('button')).toHaveCount(8)
   // the credits show with links, then fade out completely after five seconds: no (i) is left
   const credits = page.getByTestId('map-credits')

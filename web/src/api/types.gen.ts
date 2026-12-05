@@ -460,6 +460,12 @@ export interface components {
              *     рік — з 1992, лише місяць — з 1991-09. Пін і цяточка блакитні. Відсутнє — ні або дата невідома.
              */
             independenceBorn?: boolean;
+            /**
+             * @description Митця додали люди, а не скрейп (D-169): модерована пропозиція самого митця чи відвідувача — `source`
+             *     `SUBMISSION` або `V1_MIGRATION` (додані формою V1). Пін і цяточка жовті; жовтий важливіший за блакитний.
+             *     Відсутнє — ні.
+             */
+            submitted?: boolean;
         };
         MapPinsResponse: {
             /** @description `ETag` без лапок. */
@@ -486,7 +492,7 @@ export interface components {
             lon: number[];
             /** @description Дисципліни піна — по символу на дисципліну, індекс у `Discipline` (0 — MUSIC), основна перша. */
             disciplines: string[];
-            /** @description Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156). */
+            /** @description Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156), 16 — `submitted` (D-169). */
             flags: number[];
         };
         /**

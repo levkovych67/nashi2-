@@ -7,15 +7,16 @@ test('the «i» beside the sound explains the pin on every level; the card keeps
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
   await expect(page.getByTestId('origin-notice')).toHaveCount(0)
-  const info = page.getByRole('button', { name: 'Що означає позначка' })
+  const info = page.getByRole('button', { name: 'Що означають позначки' })
   const hint = page.getByTestId('origin-hint')
   await expect(info).toBeVisible()
   await expect(hint).toHaveCount(0)
 
   await info.click()
-  // three lines (D-157): what a pin marks, the types on now (the musicians a first visit opens on), the light-blue pins
+  // what a pin marks, the types on now (the musicians a first visit opens on), the yellow and the light-blue pins (D-157, D-170)
   await expect(page.getByTestId('origin-hint-notice')).toHaveText(originNoticeText)
   await expect(page.getByTestId('origin-hint-selection')).toHaveText('Вибрано: музиканти')
+  await expect(page.getByTestId('origin-hint-submitted')).toHaveText('Жовті піни — митці, яких запропонували самі митці або відвідувачі; профілі перевірили модератори')
   await expect(page.getByTestId('origin-hint-legend')).toHaveText('Блакитні піни — нова хвиля митців, народжених у незалежній Україні')
   await expect(info).toHaveAttribute('aria-expanded', 'true')
   await info.click()

@@ -51,12 +51,29 @@ describe('PinDots', () => {
     expect(layer.paint['circle-stroke-width']).toBe(1)
   })
 
-  it('the dot of an artist born in independent Ukraine is light blue (D-156)', () => {
-    render(<PinDots pins={[{ ...pin('a', 24, 49), independenceBorn: true }, pin('b', 30, 46)]} />)
+  it('a dot has the tone of its pin: yellow over light blue over the theme (D-156, D-169)', () => {
+    render(
+      <PinDots
+        pins={[
+          { ...pin('a', 24, 49), independenceBorn: true },
+          pin('b', 30, 46),
+          { ...pin('c', 25, 48), submitted: true },
+          { ...pin('d', 26, 47), submitted: true, independenceBorn: true },
+        ]}
+      />,
+    )
     const data = sources.at(-1)!.data as GeoJSON.FeatureCollection
-    expect(data.features.map((f) => f.properties)).toEqual([{ independence: true }, { independence: false }])
+    expect(data.features.map((f) => f.properties)).toEqual([
+      { tone: 'independence' },
+      { tone: 'default' },
+      { tone: 'submitted' },
+      { tone: 'submitted' },
+    ])
     const paint = (layers.at(-1)! as { paint: Record<string, unknown> }).paint
-    expect(paint['circle-color']).toEqual(['case', ['get', 'independence'], expect.any(String), expect.any(String)])
+    const any = expect.any(String)
+    expect(paint['circle-color']).toEqual(['match', ['get', 'tone'], 'submitted', any, 'independence', any, any])
+    // the yellow keeps a dark edge, the others the ring of the surface
+    expect(paint['circle-stroke-color']).toEqual(['match', ['get', 'tone'], 'submitted', any, any])
   })
 
   it('the source follows the filter: fewer pins, fewer dots', () => {

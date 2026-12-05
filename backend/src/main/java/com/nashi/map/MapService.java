@@ -64,10 +64,10 @@ public class MapService {
     /**
      * Bump when the JSON of {@code /map/*} changes shape, or what a pin shows changes without the artists changing
      * (v3: a pin without a Wikipedia photo shows the enrichment's; v4: {@code hasTrack}; v5: {@code disciplines}, and
-     * {@code /map/dots} with {@code /map/details}; v6: {@code independenceBorn}, D-156), so clients holding the old ETag
+     * {@code /map/dots} with {@code /map/details}; v6: {@code independenceBorn}, D-156; v7: {@code submitted}, D-169), so clients holding the old ETag
      * get the new body.
      */
-    static final String SHAPE = "map-v6";
+    static final String SHAPE = "map-v7";
 
     private final MongoTemplate mongo;
     private final RegionCatalog regions;
@@ -106,7 +106,7 @@ public class MapService {
         long start = System.nanoTime();
         Query query = Query.query(Criteria.where("status").is(ArtistStatus.PUBLISHED)
                 .and("pin").ne(null).and("origin.placeId").ne(null).and("origin.region").ne(null));
-        query.fields().include("slug", "name", "kind", "disciplines", "pin", "origin", "dates", "images", "enrichment.images",
+        query.fields().include("slug", "name", "kind", "disciplines", "pin", "origin", "dates", "source", "images", "enrichment.images",
                 "enrichment.music", "audio", "likesCount", "updatedAt");
         List<Artist> artists = new ArrayList<>(mongo.find(query, Artist.class));
         artists.sort(Comparator.comparing(Artist::getId));
@@ -126,7 +126,8 @@ public class MapService {
             pins.add(new MapPin(a.getId(), a.getSlug(), a.getName(), a.getKind(), round(a.getPin().getY()), round(a.getPin().getX()),
                     o.region(), o.placeId(), ImageUrls.portraitAvatar(a, storage), audioPolicy.hasAudio(a),
                     hasTrack(a.getEnrichment()), List.copyOf(disciplines),
-                    IndependenceGeneration.born(a.getDates()) ? Boolean.TRUE : null));
+                    IndependenceGeneration.born(a.getDates()) ? Boolean.TRUE : null,
+                    a.getSource() != null && a.getSource().submitted() ? Boolean.TRUE : null));
             regionCounts.merge(o.region(), 1L, Long::sum);
             disciplines.stream().distinct().forEach(d -> disciplineCounts.merge(d, 1L, Long::sum));
             placeCounts.computeIfAbsent(o.placeId(), id -> new PlaceAcc(o)).count++;

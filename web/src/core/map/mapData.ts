@@ -12,6 +12,8 @@ const AUDIO = 2
 const TRACK = 4
 /** Born in independent Ukraine (D-156): a light-blue pin and dot. */
 const INDEPENDENCE = 8
+/** Added by people (D-169): a yellow pin and dot. */
+const SUBMITTED = 16
 
 /**
  * A pin as /map/dots has it (D-147): enough for its dot, the filters and the counts, before /map/details names it.
@@ -29,6 +31,8 @@ export interface MapPoint {
   hasTrack: boolean
   /** Born in independent Ukraine (D-156). */
   independenceBorn: boolean
+  /** Added by people, a moderated suggestion (D-169). */
+  submitted: boolean
 }
 
 /** The pins of /map/dots: groups of a place, coordinates ×10⁴ as deltas, disciplines as indexes, flags as bits. */
@@ -54,6 +58,7 @@ export function decodeDots(dots: S['MapDots']): MapPoint[] {
         hasAudio: (flags & AUDIO) !== 0,
         hasTrack: (flags & TRACK) !== 0,
         independenceBorn: (flags & INDEPENDENCE) !== 0,
+        submitted: (flags & SUBMITTED) !== 0,
       })
     }
   })
@@ -88,6 +93,7 @@ export function joinDetails(points: readonly MapPoint[], details: S['MapDetails'
     }
     if (thumb) pin.thumbUrl = avatar(thumb, id, details.thumbBase)
     if (p.independenceBorn) pin.independenceBorn = true
+    if (p.submitted) pin.submitted = true
     return pin
   })
 }

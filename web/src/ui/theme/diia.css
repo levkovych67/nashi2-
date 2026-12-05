@@ -113,6 +113,10 @@
   /* D-156: light blue («голубенький») of the artists born in independent Ukraine: the pin's ring and its dot; more
      cyan than the blue of the region fill and the audio ring */
   --n-color-pin-independence: #12a8e0;
+  /* D-169: yellow of the artists added by people, a dark edge keeps it off the light land (3:1 and more) */
+  --n-color-pin-submitted: #ffc107;
+  --n-color-pin-submitted-ring: #6b4e00;
+  --n-color-pin-submitted-ink: #000000;
   --n-color-pin-ring-playing: #e5484d;
   --n-color-pin-fallback-bg: #000000;
   --n-color-pin-fallback-text: #ffffff;
@@ -177,6 +181,9 @@
   --n-color-pin-ring: #000000;
   --n-color-pin-ring-audio: #4b8bfa;
   --n-color-pin-independence: #87d7ff;
+  --n-color-pin-submitted: #ffd54a;
+  --n-color-pin-submitted-ring: #3d2e00;
+  --n-color-pin-submitted-ink: #000000;
   --n-color-pin-ring-playing: #ff6b75;
   --n-color-pin-fallback-bg: #ffffff;
   --n-color-pin-fallback-text: #000000;

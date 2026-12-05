@@ -171,11 +171,14 @@ test('searchPlaces parameters follow 2.9', () => {
 test('MapPin has exactly the fields of 02-contracts 2.1', () => {
   assert.deepEqual(Object.keys(S.MapPin.properties).sort(),
     ['disciplines', 'hasAudio', 'hasTrack', 'id', 'independenceBorn', 'kind', 'lat', 'lon', 'name', 'placeId', 'region',
-      'slug', 'thumbUrl'].sort());
+      'slug', 'submitted', 'thumbUrl'].sort());
   assert.ok(!S.MapPin.required.includes('thumbUrl'));
   // D-156: present (true) only for an artist born in independent Ukraine
   assert.ok(!S.MapPin.required.includes('independenceBorn'));
   assert.equal(S.MapPin.properties.independenceBorn.type, 'boolean');
+  // D-169: present (true) only for an artist added by people
+  assert.ok(!S.MapPin.required.includes('submitted'));
+  assert.equal(S.MapPin.properties.submitted.type, 'boolean');
   assert.ok(S.MapPin.required.includes('hasAudio'));
   assert.ok(S.MapPin.required.includes('hasTrack'));
   assert.ok(S.MapPin.required.includes('disciplines'));
@@ -193,7 +196,7 @@ test('MapDots and MapDetails are the columns of D-147, every field required', ()
   const d = S.MapDots.properties;
   for (const f of ['lat', 'lon', 'counts', 'flags']) assert.equal(d[f].items.type, 'integer', `${f} integers`);
   assert.equal(d.regions.items.$ref, '#/components/schemas/Region');
-  assert.equal(d.flags.items.maximum, 15);
+  assert.equal(d.flags.items.maximum, 31);
   assert.equal(spec.paths['/map/dots'].get.responses['200'].content['application/json'].schema.$ref,
     '#/components/schemas/MapDots');
   assert.equal(spec.paths['/map/details'].get.responses['200'].content['application/json'].schema.$ref,

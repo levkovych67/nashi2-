@@ -613,6 +613,24 @@
   border-color: var(--n-color-pin-independence, #12a8e0);
 }
 
+/* Added by people (D-169), over light blue: a yellow ring with a thin dark edge (a yellow alone is too pale on the light
+   map), the initials of a pin without a photo on yellow, and the dot it flows out of yellow with the same edge */
+.n-marker--submitted .n-avatar__face {
+  border: 3px solid var(--n-color-pin-submitted, #ffc107);
+  outline: 1px solid var(--n-color-pin-submitted-ring, #6b4e00);
+  background: var(--n-color-pin-submitted, #ffc107);
+  color: var(--n-color-pin-submitted-ink, #000000);
+}
+
+.n-marker--submitted .n-pin-morph__dot {
+  background: var(--n-color-pin-submitted, #ffc107);
+  box-shadow: 0 0 0 calc(1px / var(--n-dot-scale, 1)) var(--n-color-pin-submitted-ring, #6b4e00);
+}
+
+.n-marker--submitted .n-pin-morph__ring {
+  border-color: var(--n-color-pin-submitted, #ffc107);
+}
+
 /* The badge of the main discipline on the top corner of an avatar pin (D-146, D-135): a small disc over the ring, in the
    style of map.pin-badge (D-148). It moves with the pin's visual (inside the morph's skin), so a dot has none. */
 .n-badge {
@@ -743,6 +761,21 @@
   margin: 0;
 }
 
+/* the legend in a smaller size, and a little more width for it than the sound hint has, so it stays short on a phone */
+.n-map-ui__sound:has(> .n-origin-info__hint) {
+  max-width: min(280px, calc(100% - 2 * var(--n-space-3)));
+}
+
+.n-map-ui__sound > .n-origin-info__hint {
+  max-width: none;
+}
+
+.n-origin-info__selection,
+.n-origin-info__legend {
+  font-size: var(--n-font-size-xs);
+  line-height: 1.35;
+}
+
 .n-origin-info__selection {
   color: var(--n-color-text-muted);
 }
@@ -761,6 +794,11 @@
   background: var(--n-color-pin-independence, #12a8e0);
   box-shadow: 0 0 0 1px var(--n-color-surface);
   transform: translateY(1px);
+}
+
+.n-origin-info__dot--submitted {
+  background: var(--n-color-pin-submitted, #ffc107);
+  box-shadow: 0 0 0 1px var(--n-color-pin-submitted-ring, #6b4e00);
 }
 
 /* map.origin-notice = INFO_BUTTON (D-152): a third round button in the group, so the left row keeps clear of three */

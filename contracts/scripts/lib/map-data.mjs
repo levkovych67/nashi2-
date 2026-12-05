@@ -5,7 +5,7 @@
 export const DISCIPLINES = ['MUSIC','PAINTING','SCULPTURE','ARCHITECTURE_DESIGN','ACTING','DIRECTING','LITERATURE','DIGITAL_MEDIA'];
 
 /** Bits of MapDots.flags. */
-export const FLAGS = {BAND:1, AUDIO:2, TRACK:4, INDEPENDENCE:8};
+export const FLAGS = {BAND:1, AUDIO:2, TRACK:4, INDEPENDENCE:8, SUBMITTED:16};
 
 const byCodePoint = (a,b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -55,7 +55,7 @@ export function encodeMapData(version, pins, thumbBase) {
       return String(i);
     }).join('')),
     flags: ordered.map(pin => (pin.kind === 'BAND' ? FLAGS.BAND : 0) | (pin.hasAudio ? FLAGS.AUDIO : 0) | (pin.hasTrack ? FLAGS.TRACK : 0)
-      | (pin.independenceBorn ? FLAGS.INDEPENDENCE : 0))
+      | (pin.independenceBorn ? FLAGS.INDEPENDENCE : 0) | (pin.submitted ? FLAGS.SUBMITTED : 0))
   };
   const details = {
     version, thumbBase,
@@ -86,7 +86,8 @@ export function decodeMapData(dots, details) {
         ...(thumb && {thumbUrl:isWholeUrl(thumb) ? thumb : details.thumbBase + thumb.replaceAll('{id}',id)}),
         hasAudio:Boolean(flags & FLAGS.AUDIO), hasTrack:Boolean(flags & FLAGS.TRACK),
         disciplines:[...dots.disciplines[i]].map(c => DISCIPLINES[Number(c)]),
-        ...(flags & FLAGS.INDEPENDENCE && {independenceBorn:true})
+        ...(flags & FLAGS.INDEPENDENCE && {independenceBorn:true}),
+        ...(flags & FLAGS.SUBMITTED && {submitted:true})
       });
     }
   });

@@ -49,3 +49,25 @@ describe('tokens.css contrast (WCAG)', () => {
     expect(contrast(token(fg), token(bg))).toBeGreaterThanOrEqual(min)
   })
 })
+
+// D-169: the yellow pins of the artists added by people stand out from the land of the map in both Diia themes — the
+// yellow itself or its dark edge at 3:1 or more (src/ui/theme/diia.css)
+const diia = readFileSync(resolve(process.cwd(), 'src/ui/theme/diia.css'), 'utf8')
+function themeToken(theme: 'light' | 'dark', name: string): string {
+  // the theme's own block (the first, shared by both themes, holds neither)
+  for (const block of diia.matchAll(new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`, 'g'))) {
+    const m = new RegExp(`--n-${name}\\s*:\\s*([^;]+);`).exec(block[1])
+    if (m) return m[1].trim()
+  }
+  throw new Error(`${theme} token ${name} missing`)
+}
+
+describe('diia.css: the yellow pin against the map (D-169)', () => {
+  it.each(['light', 'dark'] as const)('%s: the yellow or its edge is 3:1 or more against the land, and the edge 3:1 against the yellow', (theme) => {
+    const land = themeToken(theme, 'color-map-land')
+    const yellow = themeToken(theme, 'color-pin-submitted')
+    const edge = themeToken(theme, 'color-pin-submitted-ring')
+    expect(Math.max(contrast(yellow, land), contrast(edge, land))).toBeGreaterThanOrEqual(3)
+    expect(contrast(edge, yellow)).toBeGreaterThanOrEqual(3)
+  })
+})

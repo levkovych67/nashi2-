@@ -14,6 +14,20 @@ test('an artist born in independent Ukraine has a light-blue pin (D-156)', async
   expect(ring).toMatch(/^rgb\(\s*(18, 168, 224|135, 215, 255)\s*\)$/)
 })
 
+test('an artist added by people has a yellow pin, over light blue, and so has the dot it flows from (D-169)', async ({ page }) => {
+  // Артур Логай stands in the fixtures for the artists added through the form of V1; born 1993, still yellow
+  await page.goto('/?musician=artur-lohai')
+  const pin = page.locator('[data-testid="pin"][data-slug="artur-lohai"]')
+  await expect(pin).toBeVisible()
+  await expect(pin).toHaveAttribute('data-tone', 'submitted')
+  await expect(pin).toHaveAccessibleName(/, запропоновано$/)
+  const ring = await pin.locator('.n-avatar__face').evaluate((el) => getComputedStyle(el).borderTopColor)
+  const dot = await pin.locator('.n-pin-morph__dot').evaluate((el) => getComputedStyle(el).backgroundColor)
+  // the yellow of the theme (light #ffc107, dark #ffd54a), the same on the ring and the dot of the morph
+  expect(ring).toMatch(/^rgb\(\s*(255, 193, 7|255, 213, 74)\s*\)$/)
+  expect(dot).toBe(ring)
+})
+
 test('the message of a type and the notes stand just above the artist types, clear of the top controls and the credits (D-155)', async ({ page }) => {
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')

@@ -64,6 +64,11 @@ describe('useMapData: the musicians first, the rest in the background (D-154)', 
     const blue = pinsFixture.pins.filter((p) => 'independenceBorn' in p && p.independenceBorn).map((p) => p.slug).sort()
     expect(result.current.pins!.filter((p) => p.independenceBorn).map((p) => p.slug).sort()).toEqual(blue)
     expect(points.filter((p) => p.independenceBorn)).toHaveLength(blue.length)
+    // and those added by people theirs (D-169), one of them both
+    const yellow = pinsFixture.pins.filter((p) => 'submitted' in p && p.submitted).map((p) => p.slug).sort()
+    expect(yellow.length).toBeGreaterThan(0)
+    expect(result.current.pins!.filter((p) => p.submitted).map((p) => p.slug).sort()).toEqual(yellow)
+    expect(points.filter((p) => p.submitted && p.independenceBorn)).toHaveLength(1)
   })
 
   it('an address that chooses other types asks for the rest at once, with the musicians', async () => {

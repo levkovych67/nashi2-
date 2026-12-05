@@ -20,6 +20,8 @@ const radio = readJson(join(scripts,'../fixtures/radio-demo.json'));
 const disciplinesDemo = readJson(join(scripts,'../fixtures/disciplines-demo.json'));
 /** Where the fixture's own avatars would be (none of the V1 photos is ours): thumbBase of /map/details. */
 const THUMB_BASE = 'https://cdn.nashi.example/';
+/** The V1 records do not say which came by the V1 form; one born in 1993 stands for them: yellow over light blue (D-169). */
+const V1_FORM_DEMO = ['artur-lohai'];
 const writeJsonFile = (path,value) => writeFileSync(path,JSON.stringify(value,null,2)+'\n');
 /** map-dots.json and map-details.json (D-147) from the pins of map-pins.json. */
 function writeMapData(dir, pins) {
@@ -28,12 +30,18 @@ function writeMapData(dir, pins) {
   writeJsonFile(join(dir,'map-details.json'),details);
 }
 /**
- * `independenceBorn` on the pins of the profiles born in independent Ukraine (D-156), from their `dates.birth`; the
- * others go without it (absent = no or unknown). The version is the digest of the pins again.
+ * `independenceBorn` on the pins of the profiles born in independent Ukraine (D-156), from their `dates.birth`, and
+ * `submitted` (D-169) on the pins added by people: the demo submissions of fixture-extras.json and V1_FORM_DEMO; the
+ * others go without them (absent = no or unknown). The version is the digest of the pins again.
  */
 function withIndependence(set) {
   const born = new Set(Object.values(set.details).filter(p => independenceBorn(p.dates?.birth)).map(p => p.slug));
-  const pins = set.pins.pins.map(({independenceBorn:_, ...pin}) => born.has(pin.slug) ? {...pin, independenceBorn:true} : pin);
+  const submitted = new Set(readJson(join(scripts,'fixture-extras.json')).map(e => e.name));
+  const pins = set.pins.pins.map(({independenceBorn:_, submitted:__, ...pin}) => ({
+    ...pin,
+    ...(born.has(pin.slug) && {independenceBorn:true}),
+    ...((submitted.has(pin.name) || V1_FORM_DEMO.includes(pin.slug)) && {submitted:true}),
+  }));
   return {...set, pins:{version:createHash('sha256').update(JSON.stringify(pins)).digest('hex').slice(0,8), pins}};
 }
 /** The demo portraits and work pictures of disciplines-demo.json. */

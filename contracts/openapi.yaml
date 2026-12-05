@@ -1034,6 +1034,12 @@ components:
           description: |
             Митець народився в незалежній Україні (D-156): `dates.birth` профілю не раніше 1991-08-24; відомий лише
             рік — з 1992, лише місяць — з 1991-09. Пін і цяточка блакитні. Відсутнє — ні або дата невідома.
+        submitted:
+          type: boolean
+          description: |
+            Митця додали люди, а не скрейп (D-169): модерована пропозиція самого митця чи відвідувача — `source`
+            `SUBMISSION` або `V1_MIGRATION` (додані формою V1). Пін і цяточка жовті; жовтий важливіший за блакитний.
+            Відсутнє — ні.
     MapPinsResponse:
       type: object
       required: [version, pins]
@@ -1081,8 +1087,8 @@ components:
           items: { type: string, pattern: '^[0-9]+$', minLength: 1 }
         flags:
           type: array
-          description: 'Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156).'
-          items: { type: integer, minimum: 0, maximum: 15 }
+          description: 'Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156), 16 — `submitted` (D-169).'
+          items: { type: integer, minimum: 0, maximum: 31 }
     MapDetails:
       type: object
       description: |

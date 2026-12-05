@@ -31,7 +31,8 @@ class MapDataEncoderTest {
                     Region.valueOf(p.get("region").asString()), p.get("placeId").asString(),
                     p.has("thumbUrl") ? p.get("thumbUrl").asString() : null, p.get("hasAudio").asBoolean(),
                     p.get("hasTrack").asBoolean(), disciplines,
-                    p.has("independenceBorn") ? p.get("independenceBorn").asBoolean() : null));
+                    p.has("independenceBorn") ? p.get("independenceBorn").asBoolean() : null,
+                    p.has("submitted") ? p.get("submitted").asBoolean() : null));
         }
 
         MapDataEncoder.Encoded encoded = MapDataEncoder.encode(vector.get("dots").get("version").asString(), pins,
@@ -44,13 +45,18 @@ class MapDataEncoderTest {
     @Test
     void anArtistBornInIndependentUkraineHasTheEighthBit() {
         MapPin blue = new MapPin("a", "a", "A", MusicianKind.PERSON, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
-                false, false, List.of(Discipline.MUSIC), true);
+                false, false, List.of(Discipline.MUSIC), true, null);
         MapPin plain = new MapPin("b", "b", "B", MusicianKind.BAND, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
-                true, false, List.of(Discipline.MUSIC), null);
+                true, false, List.of(Discipline.MUSIC), null, null);
+        MapPin yellow = new MapPin("c", "c", "C", MusicianKind.PERSON, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
+                false, false, List.of(Discipline.MUSIC), null, true);
+        MapPin both = new MapPin("d", "d", "D", MusicianKind.PERSON, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
+                false, false, List.of(Discipline.MUSIC), true, true);
 
-        MapDots dots = MapDataEncoder.encode("v", List.of(blue, plain), "https://cdn/").dots();
+        MapDots dots = MapDataEncoder.encode("v", List.of(blue, plain, yellow, both), "https://cdn/").dots();
 
-        assertThat(dots.flags()).containsExactly(8, 3);
+        // D-169: a suggested artist has bit 16, beside the bit of the independence generation (the site picks the colour)
+        assertThat(dots.flags()).containsExactly(8, 3, 16, 24);
     }
 
     @Test

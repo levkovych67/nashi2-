@@ -71,3 +71,16 @@ test('the fixture pins carry independenceBorn exactly for the profiles born in i
     assert.equal(independenceBorn(profile.dates?.birth),true,slug);
   }
 });
+
+test('the fixture pins added by people are submitted (D-169): the demo submissions, and one also born in independence', () => {
+  const pins = read('../../fixtures/map-pins.json').pins;
+  const extras = read('../fixture-extras.json').map(e => e.name);
+  const submitted = pins.filter(p => p.submitted);
+  assert.deepEqual(submitted.filter(p => extras.includes(p.name)).length,extras.length);
+  assert.ok(submitted.some(p => p.independenceBorn),'one pin is both: yellow wins over light blue');
+  assert.ok(pins.some(p => p.independenceBorn && !p.submitted));
+  // both bits survive the columns
+  const {dots,details} = encodeMapData('v',pins,'https://cdn/');
+  const both = details.slugs.indexOf(submitted.find(p => p.independenceBorn).slug);
+  assert.equal(dots.flags[both] & 24,24);
+});

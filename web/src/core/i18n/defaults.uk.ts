@@ -232,7 +232,7 @@ export const DEFAULT_COPY = {
   "map.soundMute": "Вимкнути звук",
   "map.soundUnmute": "Увімкнути звук",
   // the «i» by the sound that shows map.originNotice (map.origin-notice = INFO_BUTTON, D-152)
-  "map.originInfo": "Що означає позначка",
+  "map.originInfo": "Що означають позначки",
   "filters.activeAria": "Фільтри, застосовано: {count}",
   "radio.play": "Грати випадкову музику",
   "radio.next": "Наступний випадковий",
@@ -280,6 +280,9 @@ export const DEFAULT_COPY = {
   "map.disciplineAll": "Показано всіх митців",
   // the «i» (D-157): the legend of the light-blue pins (D-156)
   "map.independenceLegend": "Блакитні піни — нова хвиля митців, народжених у незалежній Україні",
+  // the yellow pins of the artists added by people (D-169, D-170): the «i» and the end of a pin's name
+  "map.submittedLegend": "Жовті піни — митці, яких запропонували самі митці або відвідувачі; профілі перевірили модератори",
+  "pin.submittedSuffix": ", запропоновано",
   "musician.discipline.MUSIC": "Виконавець",
   "musician.discipline.MUSIC.FEMALE": "Виконавиця",
   "musician.discipline.PAINTING": "Художник",
