@@ -1,19 +1,23 @@
 package com.nashi.map;
 
 import com.nashi.api.ConditionalGet;
+import com.nashi.artist.Discipline;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 /**
  * {@code GET /api/v2/map/*} ({@code docs/02-contracts.md} 2.1-2.3): ETag = the snapshot version, 304 on a match. The
- * site loads {@code /dots} at start and {@code /details} after it (D-147); {@code /pins} is the readable form.
+ * site loads {@code /dots} at start and {@code /details} after it (D-147), the musicians' part first and the rest
+ * after it ({@code ?discipline=MUSIC}, then {@code ?withoutDiscipline=MUSIC}, D-154); {@code /pins} is the readable
+ * form.
  */
 @RestController
 @RequestMapping("/api/v2/map")
@@ -40,9 +44,11 @@ public class MapController {
     @ApiResponse(responseCode = "304", description = "Не змінилося (збіг If-None-Match); тіла немає")
     @GetMapping("/dots")
     public ResponseEntity<MapDots> dots(
-            @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
+            @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch,
+            @RequestParam(required = false) Discipline discipline,
+            @RequestParam(required = false) Discipline withoutDiscipline) {
         MapSnapshot s = service.snapshot();
-        return ConditionalGet.respond(s.version(), ifNoneMatch, s::dots);
+        return ConditionalGet.respond(s.version(), ifNoneMatch, () -> s.part(discipline, withoutDiscipline).dots());
     }
 
     @Operation(operationId = "getMapDetails", summary = "Імена, адреси й аватарки пінів — стовпчиками")
@@ -50,9 +56,11 @@ public class MapController {
     @ApiResponse(responseCode = "304", description = "Не змінилося (збіг If-None-Match); тіла немає")
     @GetMapping("/details")
     public ResponseEntity<MapDetails> details(
-            @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
+            @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch,
+            @RequestParam(required = false) Discipline discipline,
+            @RequestParam(required = false) Discipline withoutDiscipline) {
         MapSnapshot s = service.snapshot();
-        return ConditionalGet.respond(s.version(), ifNoneMatch, s::details);
+        return ConditionalGet.respond(s.version(), ifNoneMatch, () -> s.part(discipline, withoutDiscipline).details());
     }
 
     @Operation(operationId = "getMapRegions", summary = "Кількість митців по областях")

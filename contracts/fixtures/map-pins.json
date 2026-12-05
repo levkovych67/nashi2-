@@ -1,5 +1,5 @@
 {
-  "version": "284631b9",
+  "version": "3dc418f9",
   "pins": [
     {
       "id": "000181c3b28aecba140c1a93",
@@ -60,7 +60,8 @@
       "placeId": "Q156704",
       "disciplines": [
         "MUSIC"
-      ]
+      ],
+      "independenceBorn": true
     },
     {
       "id": "004e0941ba6661eee53a6dc6",
@@ -226,7 +227,8 @@
       "placeId": "Q33349",
       "disciplines": [
         "MUSIC"
-      ]
+      ],
+      "independenceBorn": true
     },
     {
       "id": "00d3e58529530bc751ba5855",
@@ -271,7 +273,8 @@
       "placeId": "Q149271",
       "disciplines": [
         "MUSIC"
-      ]
+      ],
+      "independenceBorn": true
     },
     {
       "id": "01088b1802dee217ea4c6934",

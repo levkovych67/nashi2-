@@ -21,6 +21,8 @@ export function useOverlayColors() {
       // the dots of DOTS_PIN (PinDots): the accent with a ring of the surface colour
       dot: token('--n-color-accent'),
       dotRing: token('--n-color-surface'),
+      // the artists born in independent Ukraine (D-156): a light-blue dot
+      independence: token('--n-color-pin-independence') || '#12a8e0',
     }),
     [theme],
   )

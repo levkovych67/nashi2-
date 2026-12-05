@@ -9,11 +9,11 @@ const OUT = fileURLToPath(new URL('../test-vectors/map-data.json', import.meta.u
 const thumbBase = 'https://cdn.nashi.example/';
 
 // Two places with two and three pins and one with one; ids out of order, so the encoder has to sort them. Every kind
-// of thumbnail (ours, a Deezer one, a Commons one, none), every flag, several disciplines.
+// of thumbnail (ours, a Deezer one, a Commons one, none), every flag (independenceBorn too, D-156), several disciplines.
 const pins = [
   {id:'6650f0c2a1b2c3d4e5f60731', slug:'oksana-verbytska', name:'Оксана Вербицька', kind:'PERSON',
     thumbUrl:thumbBase + 'artists/6650f0c2a1b2c3d4e5f60731/0-thumb_a96.jpg', hasAudio:false, hasTrack:false,
-    lat:49.8412, lon:24.0297, region:'LVIV', placeId:'Q36036', disciplines:['PAINTING']},
+    lat:49.8412, lon:24.0297, region:'LVIV', placeId:'Q36036', disciplines:['PAINTING'], independenceBorn:true},
   {id:'6650f0c2a1b2c3d4e5f60718', slug:'okean-elzy', name:'Океан Ельзи', kind:'BAND',
     thumbUrl:'https://cdn-images.dzcdn.net/images/artist/2f1c1e0b8b5d4a6f9e3c7d2a1b0c9d8e/96x96-000000-80-0-0.jpg',
     hasAudio:true, hasTrack:true, lat:49.8399, lon:24.0331, region:'LVIV', placeId:'Q36036', disciplines:['MUSIC']},

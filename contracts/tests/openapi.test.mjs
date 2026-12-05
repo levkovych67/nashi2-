@@ -170,9 +170,12 @@ test('searchPlaces parameters follow 2.9', () => {
 
 test('MapPin has exactly the fields of 02-contracts 2.1', () => {
   assert.deepEqual(Object.keys(S.MapPin.properties).sort(),
-    ['disciplines', 'hasAudio', 'hasTrack', 'id', 'kind', 'lat', 'lon', 'name', 'placeId', 'region', 'slug',
-      'thumbUrl'].sort());
+    ['disciplines', 'hasAudio', 'hasTrack', 'id', 'independenceBorn', 'kind', 'lat', 'lon', 'name', 'placeId', 'region',
+      'slug', 'thumbUrl'].sort());
   assert.ok(!S.MapPin.required.includes('thumbUrl'));
+  // D-156: present (true) only for an artist born in independent Ukraine
+  assert.ok(!S.MapPin.required.includes('independenceBorn'));
+  assert.equal(S.MapPin.properties.independenceBorn.type, 'boolean');
   assert.ok(S.MapPin.required.includes('hasAudio'));
   assert.ok(S.MapPin.required.includes('hasTrack'));
   assert.ok(S.MapPin.required.includes('disciplines'));
@@ -190,11 +193,24 @@ test('MapDots and MapDetails are the columns of D-147, every field required', ()
   const d = S.MapDots.properties;
   for (const f of ['lat', 'lon', 'counts', 'flags']) assert.equal(d[f].items.type, 'integer', `${f} integers`);
   assert.equal(d.regions.items.$ref, '#/components/schemas/Region');
-  assert.equal(d.flags.items.maximum, 7);
+  assert.equal(d.flags.items.maximum, 15);
   assert.equal(spec.paths['/map/dots'].get.responses['200'].content['application/json'].schema.$ref,
     '#/components/schemas/MapDots');
   assert.equal(spec.paths['/map/details'].get.responses['200'].content['application/json'].schema.$ref,
     '#/components/schemas/MapDetails');
+});
+
+test('/map/dots and /map/details take the same optional discipline / withoutDiscipline (D-154)', () => {
+  for (const p of ['/map/dots', '/map/details']) {
+    const op = spec.paths[p].get;
+    const ps = Object.fromEntries(op.parameters.map(deref).map((x) => [x.name, x]));
+    for (const name of ['discipline', 'withoutDiscipline']) {
+      assert.equal(ps[name].in, 'query', `${p} ${name}`);
+      assert.ok(!ps[name].required, `${p} ${name} optional`);
+      assert.equal(ps[name].schema.$ref, '#/components/schemas/Discipline', `${p} ${name} a Discipline`);
+    }
+    assert.ok(op.responses['400'], `${p} 400`);
+  }
 });
 
 test('MapPinsResponse, RegionStat, PlaceStat shapes', () => {

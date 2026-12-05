@@ -86,8 +86,14 @@ paths:
         поля — паралельні масиви за індексом піна. Ті самі піни в тому самому порядку, що й у `/map/details` тієї ж
         `version`; `/map/pins` — читабельна форма. Бюджет: ≤ 300 КБ gzip разом з `/map/places`, `/map/regions` і
         `/filters` при 20 тис. пінів. Підтримує `ETag` / `If-None-Match`.
+
+        `discipline` / `withoutDiscipline` дають частину пінів (D-154): сайт спершу бере музикантів
+        (`discipline=MUSIC`), а решту (`withoutDiscipline=MUSIC`) — у фоні; дві частини не перетинаються й разом дають
+        усі піни. Частина закодована сама по собі (групи, різниці координат), з тією самою `version`.
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
+        - $ref: '#/components/parameters/MapDiscipline'
+        - $ref: '#/components/parameters/MapWithoutDiscipline'
       responses:
         '200':
           description: Цяточки
@@ -107,6 +113,7 @@ paths:
                 disciplines: ['0', '1', '6']
                 flags: [7, 0, 0]
         '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /map/details:
@@ -117,9 +124,12 @@ paths:
       description: |
         Деталі тих самих пінів, що в `/map/dots` тієї ж `version`, у тому самому порядку (індекс i тут — пін i
         там). Карта завантажує їх після цяточок: аватарки, підказки, випадкова музика (D-147). Підтримує
-        `ETag` / `If-None-Match`.
+        `ETag` / `If-None-Match`. `discipline` / `withoutDiscipline` — та сама частина пінів, що в `/map/dots` з тими
+        самими параметрами (D-154).
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'
+        - $ref: '#/components/parameters/MapDiscipline'
+        - $ref: '#/components/parameters/MapWithoutDiscipline'
       responses:
         '200':
           description: Деталі пінів
@@ -137,6 +147,7 @@ paths:
                 names: [Океан Ельзи, Олександр Мурашко, Леонід Кисельов]
                 thumbs: ['artists/{id}/0-thumb_a96.jpg', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Murashko.jpg/96px-Murashko.jpg', '']
         '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /map/regions:
@@ -794,6 +805,18 @@ components:
       required: false
       description: Значення `ETag` з попередньої відповіді; збіг дає `304`.
       schema: { type: string }
+    MapDiscipline:
+      name: discipline
+      in: query
+      required: false
+      description: Лише піни митців, серед дисциплін яких є ця (D-154).
+      schema: { $ref: '#/components/schemas/Discipline' }
+    MapWithoutDiscipline:
+      name: withoutDiscipline
+      in: query
+      required: false
+      description: Лише піни митців, серед дисциплін яких цієї немає (D-154); разом з `discipline` тієї ж — усі піни.
+      schema: { $ref: '#/components/schemas/Discipline' }
     MusicianId:
       name: id
       in: path
@@ -1006,6 +1029,11 @@ components:
           description: Дисципліни митця, перша — основна (D-137); за нею позначка на піні (D-146) і фільтр (D-145).
           minItems: 1
           items: { $ref: '#/components/schemas/Discipline' }
+        independenceBorn:
+          type: boolean
+          description: |
+            Митець народився в незалежній Україні (D-156): `dates.birth` профілю не раніше 1991-08-24; відомий лише
+            рік — з 1992, лише місяць — з 1991-09. Пін і цяточка блакитні. Відсутнє — ні або дата невідома.
     MapPinsResponse:
       type: object
       required: [version, pins]
@@ -1053,8 +1081,8 @@ components:
           items: { type: string, pattern: '^[0-9]+$', minLength: 1 }
         flags:
           type: array
-          description: 'Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`.'
-          items: { type: integer, minimum: 0, maximum: 7 }
+          description: 'Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156).'
+          items: { type: integer, minimum: 0, maximum: 15 }
     MapDetails:
       type: object
       description: |

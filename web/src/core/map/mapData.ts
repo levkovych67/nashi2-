@@ -10,6 +10,8 @@ export const DISCIPLINES: readonly Discipline[] = ['MUSIC', 'PAINTING', 'SCULPTU
 const BAND = 1
 const AUDIO = 2
 const TRACK = 4
+/** Born in independent Ukraine (D-156): a light-blue pin and dot. */
+const INDEPENDENCE = 8
 
 /**
  * A pin as /map/dots has it (D-147): enough for its dot, the filters and the counts, before /map/details names it.
@@ -25,6 +27,8 @@ export interface MapPoint {
   kind: S['MusicianKind']
   hasAudio: boolean
   hasTrack: boolean
+  /** Born in independent Ukraine (D-156). */
+  independenceBorn: boolean
 }
 
 /** The pins of /map/dots: groups of a place, coordinates ×10⁴ as deltas, disciplines as indexes, flags as bits. */
@@ -49,6 +53,7 @@ export function decodeDots(dots: S['MapDots']): MapPoint[] {
         kind: flags & BAND ? 'BAND' : 'PERSON',
         hasAudio: (flags & AUDIO) !== 0,
         hasTrack: (flags & TRACK) !== 0,
+        independenceBorn: (flags & INDEPENDENCE) !== 0,
       })
     }
   })
@@ -82,6 +87,7 @@ export function joinDetails(points: readonly MapPoint[], details: S['MapDetails'
       disciplines: p.disciplines,
     }
     if (thumb) pin.thumbUrl = avatar(thumb, id, details.thumbBase)
+    if (p.independenceBorn) pin.independenceBorn = true
     return pin
   })
 }

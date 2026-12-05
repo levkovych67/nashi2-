@@ -94,7 +94,7 @@ export default function MapPage() {
               <>
                 <SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />
                 <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
-                {originInfo && <OriginInfo />}
+                {originInfo && <OriginInfo selected={map.selectedDisciplines} />}
               </>
             }
             status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}

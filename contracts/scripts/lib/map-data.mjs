@@ -5,7 +5,7 @@
 export const DISCIPLINES = ['MUSIC','PAINTING','SCULPTURE','ARCHITECTURE_DESIGN','ACTING','DIRECTING','LITERATURE','DIGITAL_MEDIA'];
 
 /** Bits of MapDots.flags. */
-export const FLAGS = {BAND:1, AUDIO:2, TRACK:4};
+export const FLAGS = {BAND:1, AUDIO:2, TRACK:4, INDEPENDENCE:8};
 
 const byCodePoint = (a,b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -54,7 +54,8 @@ export function encodeMapData(version, pins, thumbBase) {
       if (i < 0) throw new Error('Unknown discipline ' + d);
       return String(i);
     }).join('')),
-    flags: ordered.map(pin => (pin.kind === 'BAND' ? FLAGS.BAND : 0) | (pin.hasAudio ? FLAGS.AUDIO : 0) | (pin.hasTrack ? FLAGS.TRACK : 0))
+    flags: ordered.map(pin => (pin.kind === 'BAND' ? FLAGS.BAND : 0) | (pin.hasAudio ? FLAGS.AUDIO : 0) | (pin.hasTrack ? FLAGS.TRACK : 0)
+      | (pin.independenceBorn ? FLAGS.INDEPENDENCE : 0))
   };
   const details = {
     version, thumbBase,
@@ -84,9 +85,34 @@ export function decodeMapData(dots, details) {
         lat:lat / 1e4, lon:lon / 1e4, region:dots.regions[g], placeId,
         ...(thumb && {thumbUrl:isWholeUrl(thumb) ? thumb : details.thumbBase + thumb.replaceAll('{id}',id)}),
         hasAudio:Boolean(flags & FLAGS.AUDIO), hasTrack:Boolean(flags & FLAGS.TRACK),
-        disciplines:[...dots.disciplines[i]].map(c => DISCIPLINES[Number(c)])
+        disciplines:[...dots.disciplines[i]].map(c => DISCIPLINES[Number(c)]),
+        ...(flags & FLAGS.INDEPENDENCE && {independenceBorn:true})
       });
     }
   });
   return pins;
+}
+
+/**
+ * The pins of a part of /map/dots and /map/details (D-154): `discipline` keeps the pins that have it, `withoutDiscipline`
+ * those that do not; both may be given, none keeps all. A part is encoded by itself (encodeMapData of these pins).
+ */
+export function selectPins(pins, {discipline, withoutDiscipline} = {}) {
+  return pins.filter(pin => {
+    const ds = pin.disciplines ?? ['MUSIC'];
+    return (!discipline || ds.includes(discipline)) && (!withoutDiscipline || !ds.includes(withoutDiscipline));
+  });
+}
+
+/**
+ * Born in independent Ukraine (D-156): a full date from 1991-08-24, a year and month from 1991-09, a year alone from
+ * 1992; no date (or one that is not a PartialDate) is not. The backend's IndependenceGeneration does the same.
+ */
+export function independenceBorn(birth) {
+  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(birth ?? '');
+  if (!m) return false;
+  const [, y, mo, d] = m;
+  if (d) return `${y}-${mo}-${d}` >= '1991-08-24';
+  if (mo) return `${y}-${mo}` >= '1991-09';
+  return Number(y) >= 1992;
 }

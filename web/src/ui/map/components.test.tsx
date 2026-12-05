@@ -50,6 +50,16 @@ function renderPin(over: Partial<ComponentProps<typeof PinMarker>> = {}) {
 }
 
 describe('PinMarker', () => {
+  it('an artist born in independent Ukraine is light blue (D-156): its ring and the dot it flows from', () => {
+    const { button } = renderPin({ pin: pin({ independenceBorn: true }), morph: 'BUBBLE' })
+    expect(button.classList.contains('n-marker--independence')).toBe(true)
+    expect(button.dataset.independence).toBe('true')
+    cleanup()
+    const other = renderPin({ pin: pin() })
+    expect(other.button.classList.contains('n-marker--independence')).toBe(false)
+    expect(other.button.dataset.independence).toBeUndefined()
+  })
+
   it('wears the badge of its main discipline in the style of map.pin-badge, named in its label (D-146, D-148)', () => {
     const { button } = renderPin({ pin: pin({ disciplines: ['LITERATURE', 'PAINTING'], name: 'Тарас Гайовий' }) })
     const badge = button.querySelector('[data-testid="pin-badge"]')!
@@ -235,7 +245,7 @@ describe('OriginInfo (map.origin-notice = INFO_BUTTON, D-152)', () => {
     render(<OriginInfo />)
     fireEvent.click(info())
     const hint = screen.getByTestId('origin-hint')
-    expect(hint.textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    expect(screen.getByTestId('origin-hint-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
     expect(hint.classList.contains('n-sound__hint')).toBe(true)
     expect(info().getAttribute('aria-expanded')).toBe('true')
     expect(info().getAttribute('aria-controls')).toBe(hint.id)
@@ -243,6 +253,20 @@ describe('OriginInfo (map.origin-notice = INFO_BUTTON, D-152)', () => {
     fireEvent.click(info())
     expect(screen.queryByTestId('origin-hint')).toBeNull()
     expect(info().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('says three things (D-157): what a pin marks, the types on now, the legend of the light-blue pins', () => {
+    const { rerender } = render(<OriginInfo selected={['MUSIC', 'PAINTING']} />)
+    fireEvent.click(info())
+    const parts = [...screen.getByTestId('origin-hint').children].map((p) => p.textContent)
+    expect(parts).toEqual([
+      'Позначка — місце походження митця, а не те, де він зараз',
+      'Вибрано: музиканти, художники',
+      'Блакитні піни — нова хвиля митців, народжених у незалежній Україні',
+    ])
+    expect(screen.getByTestId('origin-hint-legend').querySelector('.n-origin-info__dot')).not.toBeNull()
+    rerender(<OriginInfo selected={[]} />)
+    expect(screen.getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
   })
 
   it('Escape or a tap anywhere else (the map) hides it; a tap on the hint keeps it', () => {

@@ -1,18 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { disciplineSelectionSummary } from '../../core/filters/disciplineMessage'
 import { useCopy } from '../../core/i18n/copy'
 import { InfoIcon } from './mapIcons'
 
 /**
  * map.origin-notice = INFO_BUTTON (D-152, the owner in place of the bar under the map): a round 44 × 44 «i» beside the
- * sound. A tap shows what a pin marks (map.originNotice) in a hint under the buttons, like the blocked-sound hint; a
- * second tap, Escape or a tap anywhere else (the map included) hides it. The musician's card and profile keep the text
- * always in view (OriginNotice).
+ * sound. A tap shows a hint under the buttons, like the blocked-sound hint, with three lines (D-157): what a pin marks
+ * (map.originNotice), which artist types the map shows now, and the legend of the light-blue pins of the artists born in
+ * independent Ukraine (D-156). A second tap, Escape or a tap anywhere else (the map included) hides it. The musician's
+ * card and profile keep the text always in view (OriginNotice).
  */
-export function OriginInfo() {
+export function OriginInfo({ selected = [] }: { /** The chosen artist types (?discipline=); none: everyone. */ selected?: readonly string[] }) {
   const t = useCopy()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
-  const hint = useRef<HTMLParagraphElement>(null)
+  const hint = useRef<HTMLDivElement>(null)
   const hintId = useId()
   useEffect(() => {
     if (!open) return
@@ -48,9 +50,16 @@ export function OriginInfo() {
         <InfoIcon />
       </button>
       {open && (
-        <p ref={hint} id={hintId} className="n-sound__hint n-origin-info__hint" data-testid="origin-hint">
-          {t('map.originNotice')}
-        </p>
+        <div ref={hint} id={hintId} className="n-sound__hint n-origin-info__hint" data-testid="origin-hint">
+          <p data-testid="origin-hint-notice">{t('map.originNotice')}</p>
+          <p className="n-origin-info__selection" data-testid="origin-hint-selection">
+            {disciplineSelectionSummary(selected, t)}
+          </p>
+          <p className="n-origin-info__legend" data-testid="origin-hint-legend">
+            <i className="n-origin-info__dot" aria-hidden="true" />
+            <span>{t('map.independenceLegend')}</span>
+          </p>
+        </div>
       )}
     </>
   )

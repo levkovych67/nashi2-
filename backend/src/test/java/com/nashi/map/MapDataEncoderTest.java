@@ -30,7 +30,8 @@ class MapDataEncoderTest {
                     MusicianKind.valueOf(p.get("kind").asString()), p.get("lat").asDouble(), p.get("lon").asDouble(),
                     Region.valueOf(p.get("region").asString()), p.get("placeId").asString(),
                     p.has("thumbUrl") ? p.get("thumbUrl").asString() : null, p.get("hasAudio").asBoolean(),
-                    p.get("hasTrack").asBoolean(), disciplines));
+                    p.get("hasTrack").asBoolean(), disciplines,
+                    p.has("independenceBorn") ? p.get("independenceBorn").asBoolean() : null));
         }
 
         MapDataEncoder.Encoded encoded = MapDataEncoder.encode(vector.get("dots").get("version").asString(), pins,
@@ -38,6 +39,18 @@ class MapDataEncoderTest {
 
         assertThat(JSON.valueToTree(encoded.dots()).toString()).isEqualTo(vector.get("dots").toString());
         assertThat(JSON.valueToTree(encoded.details()).toString()).isEqualTo(vector.get("details").toString());
+    }
+
+    @Test
+    void anArtistBornInIndependentUkraineHasTheEighthBit() {
+        MapPin blue = new MapPin("a", "a", "A", MusicianKind.PERSON, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
+                false, false, List.of(Discipline.MUSIC), true);
+        MapPin plain = new MapPin("b", "b", "B", MusicianKind.BAND, 50.45, 30.52, Region.KYIV_CITY, "Q1899", null,
+                true, false, List.of(Discipline.MUSIC), null);
+
+        MapDots dots = MapDataEncoder.encode("v", List.of(blue, plain), "https://cdn/").dots();
+
+        assertThat(dots.flags()).containsExactly(8, 3);
     }
 
     @Test

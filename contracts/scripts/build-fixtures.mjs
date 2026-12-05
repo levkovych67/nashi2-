@@ -1,11 +1,12 @@
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, readdirSync, existsSync, renameSync, rmSync, openSync, closeSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildFixtures } from './lib/fixtures.mjs';
 import { hasDeezerTrack, withEnrichment, withTrack } from './lib/enrichment.mjs';
 import { demoImages, portraitSvg, withDisciplinesDemo, workSvg } from './lib/disciplines-demo.mjs';
-import { encodeMapData } from './lib/map-data.mjs';
+import { encodeMapData, independenceBorn } from './lib/map-data.mjs';
 import { synthClip, writeWav } from './lib/wav.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,15 @@ function writeMapData(dir, pins) {
   const {dots,details} = encodeMapData(pins.version,pins.pins,THUMB_BASE);
   writeJsonFile(join(dir,'map-dots.json'),dots);
   writeJsonFile(join(dir,'map-details.json'),details);
+}
+/**
+ * `independenceBorn` on the pins of the profiles born in independent Ukraine (D-156), from their `dates.birth`; the
+ * others go without it (absent = no or unknown). The version is the digest of the pins again.
+ */
+function withIndependence(set) {
+  const born = new Set(Object.values(set.details).filter(p => independenceBorn(p.dates?.birth)).map(p => p.slug));
+  const pins = set.pins.pins.map(({independenceBorn:_, ...pin}) => born.has(pin.slug) ? {...pin, independenceBorn:true} : pin);
+  return {...set, pins:{version:createHash('sha256').update(JSON.stringify(pins)).digest('hex').slice(0,8), pins}};
 }
 /** The demo portraits and work pictures of disciplines-demo.json. */
 function writeDemoImages(dir) {
@@ -51,8 +61,8 @@ if (values['patch-only']) {
   }
   const read = name => readJson(join(root,name));
   const pins = read('map-pins.json').pins.map(pin => withTrack(pin,tracks.has(pin.slug)));
-  const set = withDisciplinesDemo({pins:{pins},places:read('map-places.json'),regions:read('map-regions.json'),
-    index:read('musicians/index.json'),details},disciplinesDemo);
+  const set = withIndependence(withDisciplinesDemo({pins:{pins},places:read('map-places.json'),regions:read('map-regions.json'),
+    index:read('musicians/index.json'),details},disciplinesDemo));
   for (const slug of slugs) if (!set.details[slug]) rmSync(join(dir,slug+'.json'));
   for (const [slug,profile] of Object.entries(set.details)) writeJsonFile(join(dir,slug+'.json'),profile);
   writeJsonFile(join(root,'map-pins.json'),set.pins);
@@ -71,7 +81,7 @@ if (!values['dry-run']) throw new Error(usage);
 const records = readJson(values['dry-run']);
 const meta = readJson(values['regions-meta'] ?? join(scripts,'../geo/regions-meta.json'));
 const extras = readJson(join(scripts,'fixture-extras.json'));
-const set = withDisciplinesDemo(buildFixtures(records,meta,extras,demo,radio),disciplinesDemo);
+const set = withIndependence(withDisciplinesDemo(buildFixtures(records,meta,extras,demo,radio),disciplinesDemo));
 const out = resolve(values.out ?? join(scripts,'../fixtures'));
 const marker = '.nashi-fixtures';
 const names = ['map-pins.json','map-regions.json','map-places.json','filters.json','places-search.json','profile-slugs.json'];

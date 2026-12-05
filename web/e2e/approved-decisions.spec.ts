@@ -9,7 +9,8 @@ test('approved DOTS_PIN: the overview is dots without markers; a tap on a city e
   await page.goto('/')
   const map = mapEl(page)
   await expect(map).toHaveAttribute('data-level', 'DOTS')
-  await expect.poll(() => dotsCount(page)).toBe(pinsFile.pins.length)
+  // the musicians the map opens on (D-154)
+  await expect.poll(() => dotsCount(page)).toBe(pinsFile.pins.filter((p) => p.disciplines.includes('MUSIC')).length)
   await expect(page.locator('.maplibregl-marker')).toHaveCount(0)
 
   await tapDots(page, LVIV)

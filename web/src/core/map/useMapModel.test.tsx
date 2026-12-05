@@ -6,7 +6,10 @@ import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { ApiProblem } from '../../api/client'
 import { server } from '../../api/mocks/node'
+import mapPins from '../../../../contracts/fixtures/map-pins.json'
 import { useMapModel } from './useMapModel'
+
+const LVIV_ALL = mapPins.pins.filter((p) => p.region === 'LVIV').length
 
 function setup(url: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -44,7 +47,8 @@ describe('useMapModel', () => {
 
   it('keeps the same indexes when an unrelated search param changes', async () => {
     const { result } = setup('/?region=LVIV')
-    await waitFor(() => expect(result.current.model.loading).toBe(false))
+    // the musicians first, then every other artist in the background (D-154): all of Lviv once both have come
+    await waitFor(() => expect(result.current.model.indexes?.total).toBe(LVIV_ALL))
     const before = result.current.model.indexes
     act(() => result.current.setParams((sp) => new URLSearchParams([...sp, ['pin', 'x']])))
     expect(result.current.search).toContain('pin=x')

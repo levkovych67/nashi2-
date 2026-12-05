@@ -182,6 +182,74 @@ class MapControllerIT extends MongoIT {
     }
 
     @Test
+    void theMusicPartAndTheRestPartAreTheTwoHalvesOfThePinsWithTheSameEtag() throws IOException {
+        artists.save(artist("painter", Region.LVIV, LVIV_ID, "Львів")
+                .disciplines(List.of(com.nashi.artist.Discipline.PAINTING, com.nashi.artist.Discipline.LITERATURE))
+                .kind(MusicianKind.PERSON).build());
+        artists.save(artist("singer-painter", Region.LVIV, LVIV_ID, "Львів")
+                .disciplines(List.of(com.nashi.artist.Discipline.PAINTING, com.nashi.artist.Discipline.MUSIC))
+                .kind(MusicianKind.PERSON).build());
+        events.publishEvent(new ArtistChangedEvent("painter"));
+        String etag = get("/pins", null).getResponseHeaders().getFirst("ETag");
+
+        var musicDots = get("/dots?discipline=MUSIC", null);
+        var musicDetails = get("/details?discipline=MUSIC", null);
+        var restDots = get("/dots?withoutDiscipline=MUSIC", null);
+        var restDetails = get("/details?withoutDiscipline=MUSIC", null);
+        OpenApiContract.assertResponse("getMapDots", musicDots);
+        OpenApiContract.assertResponse("getMapDetails", restDetails);
+        for (var res : List.of(musicDots, musicDetails, restDots, restDetails)) {
+            assertThat(res.getResponseHeaders().getFirst("ETag")).isEqualTo(etag);
+        }
+        JsonNode music = JSON.readTree(musicDetails.getResponseBody());
+        JsonNode rest = JSON.readTree(restDetails.getResponseBody());
+        assertThat(slugs(music)).containsExactlyInAnyOrder("full", "bare", "singer-painter");
+        assertThat(slugs(rest)).containsExactly("painter");
+        // a part is encoded by itself: its one place, its first pin from 0
+        JsonNode restColumns = JSON.readTree(restDots.getResponseBody());
+        assertThat(restColumns.get("places").toString()).isEqualTo("[\"Q36036\"]");
+        assertThat(restColumns.get("counts").toString()).isEqualTo("[1]");
+        assertThat(restColumns.get("lat").get(0).asInt()).isEqualTo(499000);
+        assertThat(restColumns.get("disciplines").get(0).asString()).isEqualTo("16");
+        assertThat(JSON.readTree(musicDots.getResponseBody()).get("counts").toString()).isEqualTo("[1,2]");
+        assertThat(get("/dots?discipline=PAINTING&withoutDiscipline=MUSIC", null).getResponseBody())
+                .isEqualTo(restDots.getResponseBody());
+        assertThat(get("/dots?discipline=MUSIC", etag).getStatus()).isEqualTo(HttpStatus.NOT_MODIFIED);
+        assertThat(get("/dots?discipline=SINGING", null).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void anArtistBornInIndependentUkraineHasABluePin() throws IOException {
+        artists.save(artist("young", Region.LVIV, LVIV_ID, "Львів").kind(MusicianKind.PERSON)
+                .dates(new com.nashi.artist.LifeDates("1994-03-02", null, null, null)).build());
+        artists.save(artist("year-1991", Region.LVIV, LVIV_ID, "Львів").kind(MusicianKind.PERSON)
+                .dates(new com.nashi.artist.LifeDates("1991", null, null, null)).build());
+        events.publishEvent(new ArtistChangedEvent("young"));
+
+        JsonNode pins = JSON.readTree(get("/pins", null).getResponseBody()).get("pins");
+        OpenApiContract.assertResponse("getMapPins", get("/pins", null));
+        for (JsonNode p : pins) {
+            boolean young = p.get("slug").asString().equals("young");
+            assertThat(p.has("independenceBorn")).as(p.get("slug").asString()).isEqualTo(young);
+            if (young) {
+                assertThat(p.get("independenceBorn").asBoolean()).isTrue();
+            }
+        }
+        JsonNode dots = JSON.readTree(get("/dots", null).getResponseBody());
+        JsonNode details = JSON.readTree(get("/details", null).getResponseBody());
+        for (int i = 0; i < details.get("slugs").size(); i++) {
+            boolean young = details.get("slugs").get(i).asString().equals("young");
+            assertThat(dots.get("flags").get(i).asInt() & MapDataEncoder.INDEPENDENCE).isEqualTo(young ? 8 : 0);
+        }
+    }
+
+    private static List<String> slugs(JsonNode details) {
+        List<String> out = new java.util.ArrayList<>();
+        details.get("slugs").forEach(s -> out.add(s.asString()));
+        return out;
+    }
+
+    @Test
     void regionsAndPlacesJson() throws IOException {
         OpenApiContract.assertResponse("getMapRegions", get("/regions", null));
         OpenApiContract.assertResponse("getMapPlaces", get("/places", null));

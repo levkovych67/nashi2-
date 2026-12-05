@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
 import { activatePin, bubble, dotsCount, drillInto, LVIV, mapEl, openLvivPins, tapDots, useRegionPlaceDefaults } from './helpers/map'
 
-const lviv = pinsFile.pins.filter((p) => p.region === 'LVIV').length
+// a first visit opens on the musicians (D-154)
+const musicians = pinsFile.pins.filter((p) => p.disciplines.includes('MUSIC'))
+const lviv = musicians.filter((p) => p.region === 'LVIV').length
 
 test('opens on all of Ukraine as dots, with the «i» of the origin, the artist types and the map credits (D-91, D-102, D-152, D-153)', async ({ page }) => {
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
-  await expect.poll(() => dotsCount(page)).toBe(pinsFile.pins.length)
+  await expect.poll(() => dotsCount(page)).toBe(musicians.length)
   await expect(page.locator('.maplibregl-marker')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Що означає позначка' })).toBeVisible()
   await expect(page.getByTestId('discipline-bar').getByRole('button')).toHaveCount(8)

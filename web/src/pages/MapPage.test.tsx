@@ -76,7 +76,9 @@ describe('MapPage', () => {
     const sound = screen.getByTestId('sound-toggle').parentElement!
     const info = within(sound).getByRole('button', { name: DEFAULT_COPY['map.originInfo'] })
     fireEvent.click(info)
-    expect(within(sound).getByTestId('origin-hint').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    expect(within(sound).getByTestId('origin-hint-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
+    // the types on now, from the map's selection (D-157)
+    expect(within(sound).getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
     fireEvent.pointerDown(screen.getByTestId('map'))
     expect(screen.queryByTestId('origin-hint')).toBeNull()
   })

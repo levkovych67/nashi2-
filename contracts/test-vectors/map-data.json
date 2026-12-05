@@ -15,7 +15,8 @@
       "placeId": "Q36036",
       "disciplines": [
         "PAINTING"
-      ]
+      ],
+      "independenceBorn": true
     },
     {
       "id": "6650f0c2a1b2c3d4e5f60718",
@@ -144,7 +145,7 @@
       2,
       0,
       7,
-      0,
+      8,
       0
     ]
   },

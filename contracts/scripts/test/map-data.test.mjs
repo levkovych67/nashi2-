@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DISCIPLINES, decodeMapData, encodeMapData, orderPins } from '../lib/map-data.mjs';
+import { DISCIPLINES, decodeMapData, encodeMapData, independenceBorn, orderPins, selectPins } from '../lib/map-data.mjs';
 import { parse } from 'yaml';
 
 const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
@@ -33,4 +33,41 @@ test('map-dots.json and map-details.json are the pins of map-pins.json, the same
   assert.equal(details.version,pins.version);
   assert.deepEqual(encodeMapData(pins.version,pins.pins,details.thumbBase),{dots,details});
   assert.deepEqual(decodeMapData(dots,details).map(keyed),orderPins(pins.pins).map(rounded).map(keyed));
+});
+
+test('the music part and the rest part (D-154) split the pins: disjoint, together all, each encoded by itself', () => {
+  const {thumbBase,pins} = read('../../test-vectors/map-data.json');
+  const music = selectPins(pins,{discipline:'MUSIC'});
+  const rest = selectPins(pins,{withoutDiscipline:'MUSIC'});
+  assert.deepEqual(music.map(p => p.slug).sort(),['okean-elzy','solomiia-krushelnytska']);
+  assert.equal(music.length + rest.length,pins.length);
+  assert.ok(rest.every(p => !p.disciplines.includes('MUSIC')));
+  assert.deepEqual(selectPins(pins),pins);
+  const part = encodeMapData('v',rest,thumbBase);
+  assert.deepEqual(decodeMapData(part.dots,part.details).map(keyed),orderPins(rest).map(rounded).map(keyed));
+  // the painter born in independent Ukraine keeps her bit in her part
+  assert.equal(part.dots.flags[part.details.slugs.indexOf('oksana-verbytska')] & 8,8);
+});
+
+test('independenceBorn (D-156): from 1991-08-24; a year alone from 1992, a month from 1991-09; no date is not', () => {
+  assert.equal(independenceBorn('1991-08-23'),false);
+  assert.equal(independenceBorn('1991-08-24'),true);
+  assert.equal(independenceBorn('2003-01-01'),true);
+  assert.equal(independenceBorn('1991'),false);
+  assert.equal(independenceBorn('1992'),true);
+  assert.equal(independenceBorn('1991-08'),false);
+  assert.equal(independenceBorn('1991-09'),true);
+  assert.equal(independenceBorn(null),false);
+  assert.equal(independenceBorn(undefined),false);
+  assert.equal(independenceBorn('невідомо'),false);
+});
+
+test('the fixture pins carry independenceBorn exactly for the profiles born in independent Ukraine', () => {
+  const pins = read('../../fixtures/map-pins.json').pins;
+  const blue = pins.filter(p => p.independenceBorn).map(p => p.slug).sort();
+  assert.ok(blue.length > 0);
+  for (const slug of blue) {
+    const profile = read(`../../fixtures/musicians/${slug}.json`);
+    assert.equal(independenceBorn(profile.dates?.birth),true,slug);
+  }
 });

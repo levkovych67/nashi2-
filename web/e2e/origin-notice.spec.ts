@@ -13,7 +13,10 @@ test('the «i» beside the sound explains the pin on every level; the card keeps
   await expect(hint).toHaveCount(0)
 
   await info.click()
-  await expect(hint).toHaveText(originNoticeText)
+  // three lines (D-157): what a pin marks, the types on now (the musicians a first visit opens on), the light-blue pins
+  await expect(page.getByTestId('origin-hint-notice')).toHaveText(originNoticeText)
+  await expect(page.getByTestId('origin-hint-selection')).toHaveText('Вибрано: музиканти')
+  await expect(page.getByTestId('origin-hint-legend')).toHaveText('Блакитні піни — нова хвиля митців, народжених у незалежній Україні')
   await expect(info).toHaveAttribute('aria-expanded', 'true')
   await info.click()
   await expect(hint).toHaveCount(0)

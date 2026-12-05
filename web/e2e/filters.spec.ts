@@ -3,13 +3,16 @@ import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json
 import { dotsCount, mapEl, openFilters, text } from './helpers/map'
 
 const pins = pinsFile.pins
-const lviv = pins.filter((p) => p.region === 'LVIV').length
+// a first visit opens on the musicians (D-154): ?discipline=MUSIC, the other types come in the background
+const musicians = pins.filter((p) => p.disciplines.includes('MUSIC'))
+const lviv = musicians.filter((p) => p.region === 'LVIV').length
 const activeName = (count: number) => text('filters.activeAria').replace('{count}', String(count))
 
 test('region filter writes URL, survives reload, reset clears', async ({ page, isMobile }) => {
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
-  await expect.poll(() => dotsCount(page)).toBe(pins.length)
+  await expect.poll(() => dotsCount(page)).toBe(musicians.length)
+  await expect(page).toHaveURL(/[?&]discipline=MUSIC\b/)
 
   await openFilters(page, isMobile)
   await page.getByRole('checkbox', { name: /Львівська область/ }).check()
@@ -19,7 +22,8 @@ test('region filter writes URL, survives reload, reset clears', async ({ page, i
   if (isMobile) {
     // a round button: the dot says filters are on, only its name says how many (D-101)
     const button = page.getByTestId('filters-open')
-    await expect(button).toHaveAccessibleName(activeName(1))
+    // the region and the musicians the map opened on
+    await expect(button).toHaveAccessibleName(activeName(2))
     await expect(button).toHaveAttribute('data-active', 'true')
     await expect(button).toHaveText('')
   }
@@ -30,7 +34,8 @@ test('region filter writes URL, survives reload, reset clears', async ({ page, i
 
   await openFilters(page, isMobile)
   await page.getByRole('button', { name: text('filters.reset') }).click()
-  await expect(page).not.toHaveURL(/region=/)
+  // «Скинути» clears the types too: everyone
+  await expect(page).not.toHaveURL(/region=|discipline=/)
   await expect.poll(() => dotsCount(page)).toBe(pins.length)
   if (isMobile) await expect(page.getByTestId('filters-open')).toHaveAccessibleName(text('filters.title'))
 })
@@ -50,7 +55,7 @@ test('the region list is searchable and several regions combine', async ({ page,
   await page.getByRole('checkbox', { name: /Київська область/ }).check()
   await page.getByRole('button', { name: text('filters.apply') }).click()
   await expect(page).toHaveURL(/region=LVIV(,|%2C)KYIV\b/)
-  const expected = pins.filter((p) => p.region === 'LVIV' || p.region === 'KYIV').length
+  const expected = musicians.filter((p) => p.region === 'LVIV' || p.region === 'KYIV').length
   await expect.poll(() => dotsCount(page)).toBe(expected)
 })
 
@@ -79,10 +84,13 @@ test('«Тип митця» narrows the map to the artists of the disciplines, w
   const paintersInLviv = painters.filter((p) => p.region === 'LVIV')
   expect(painters.length).toBeGreaterThan(1)
   await page.goto('/')
-  await expect.poll(() => dotsCount(page)).toBe(pins.length)
+  await expect.poll(() => dotsCount(page)).toBe(musicians.length)
 
   await openFilters(page, isMobile)
   const kinds = page.getByRole('group', { name: text('filters.discipline') })
+  // the map opened on the musicians: their chip is on; the painters instead
+  await expect(kinds.getByRole('checkbox', { name: new RegExp(text('discipline.MUSIC')) })).toBeChecked()
+  await kinds.getByRole('checkbox', { name: new RegExp(text('discipline.MUSIC')) }).uncheck()
   // every discipline of the fixtures has artists; each chip names it and counts them
   await expect(kinds.getByRole('checkbox')).toHaveCount(8)
   await expect(kinds.locator('label').filter({ hasText: text('discipline.PAINTING') })).toContainText(String(painters.length))

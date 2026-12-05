@@ -263,6 +263,22 @@ export const DEFAULT_COPY = {
   "discipline.short.DIRECTING": "Режисура",
   "discipline.short.LITERATURE": "Література",
   "discipline.short.DIGITAL_MEDIA": "Медіа",
+  // Who a type is, in the plural, for the messages of the artist types (D-155) and the «i» (D-157)
+  "discipline.plural.MUSIC": "музиканти",
+  "discipline.plural.PAINTING": "художники",
+  "discipline.plural.SCULPTURE": "скульптори",
+  "discipline.plural.ARCHITECTURE_DESIGN": "архітектори",
+  "discipline.plural.ACTING": "актори",
+  "discipline.plural.DIRECTING": "режисери",
+  "discipline.plural.LITERATURE": "письменники",
+  "discipline.plural.DIGITAL_MEDIA": "медіамитці",
+  // a tap on a type (D-155): the first on, one more on, one off, none left
+  "map.disciplineOn": "Вибрано: {names}",
+  "map.disciplineAlso": "Вибрано також: {names}",
+  "map.disciplineOff": "Прибрано: {names}",
+  "map.disciplineAll": "Показано всіх митців",
+  // the «i» (D-157): the legend of the light-blue pins (D-156)
+  "map.independenceLegend": "Блакитні піни — нова хвиля митців, народжених у незалежній Україні",
   "musician.discipline.MUSIC": "Виконавець",
   "musician.discipline.MUSIC.FEMALE": "Виконавиця",
   "musician.discipline.PAINTING": "Художник",

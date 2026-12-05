@@ -12,6 +12,7 @@ import type { DesignConfig } from '../../core/design/types'
 import mapDots from '../../../../contracts/fixtures/map-dots.json'
 import mapDetails from '../../../../contracts/fixtures/map-details.json'
 import { decodeDots, joinDetails } from '../../core/map/mapData'
+import { mapPart } from '../../api/mocks/mapParts'
 import { useMapController } from './useMapController'
 
 type MapPin = components['schemas']['MapPin']
@@ -28,12 +29,14 @@ const player = vi.hoisted(() => ({
 }))
 vi.mock('../../core/audio/useFragmentPlayer', () => ({ useFragmentPlayer: () => ({ ...player }) }))
 
-/** The pins MSW serves as /map/dots and /map/details (D-147), named, in their order. */
-const FIXTURE_PINS = joinDetails(
-  decodeDots(mapDots as components['schemas']['MapDots']),
-  mapDetails as components['schemas']['MapDetails'],
-  mapDots.version,
-)!
+/** A part MSW serves as /map/dots and /map/details (D-147, D-154), named, in its order. */
+const part = (query: string) => {
+  const { dots, details } = mapPart(mapDots as components['schemas']['MapDots'], mapDetails, new URLSearchParams(query))
+  return joinDetails(decodeDots(dots), details, dots.version)!
+}
+/** Every pin as the map has them: the musicians first, then every other artist (D-154). */
+const FIXTURE_PINS = [...part('discipline=MUSIC'), ...part('withoutDiscipline=MUSIC')]
+const MUSICIANS = FIXTURE_PINS.filter((p) => p.disciplines.includes('MUSIC')).length
 const LVIV_COUNT = FIXTURE_PINS.filter((p) => p.region === 'LVIV').length
 /** The named pin of a dot. */
 const pinAt = (dot: { index: number }) => FIXTURE_PINS[dot.index]
@@ -52,12 +55,16 @@ function Probe() {
   return null
 }
 
-function setup(design: DesignConfig = loadDesignConfig(null)) {
+/**
+ * The controller at `url`; by default `?discipline=` (no type chosen: everyone), so a test sees every artist. A plain
+ * '/' is a first visit, which opens on the musicians (D-154).
+ */
+function setup(design: DesignConfig = loadDesignConfig(null), url = '/?discipline=') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <DesignContext.Provider value={design}>
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={[url]}>
           <Probe />
           {children}
         </MemoryRouter>
@@ -180,6 +187,56 @@ describe('useMapController', () => {
     expect(result.current.activeFilterCount).toBe(2)
     act(() => result.current.handlers.applyRegions([]))
     await waitFor(() => expect(search).toBe(''))
+  })
+
+  describe('musicians first (D-154) and what a tap on a type says (D-155)', () => {
+    const count = (...ds: string[]) => FIXTURE_PINS.filter((p) => p.disciplines.some((d) => ds.includes(d))).length
+
+    it('a first visit opens on the musicians: ?discipline=MUSIC, ♪ pressed, only musicians drawn', async () => {
+      const { result } = setup(undefined, '/')
+      await waitFor(() => expect(search).toBe('?discipline=MUSIC'))
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC']))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(MUSICIANS))
+      expect(result.current.dotPins.every((p) => p.disciplines.includes('MUSIC'))).toBe(true)
+      // the rest came in the background: another type is there at once
+      act(() => result.current.handlers.toggleDiscipline('PAINTING'))
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(count('MUSIC', 'PAINTING')))
+    })
+
+    it('keeps a selection the address has, and keeps the other parameters', async () => {
+      const { result } = setup(undefined, '/?discipline=PAINTING')
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(count('PAINTING')))
+      expect(search).toBe('?discipline=PAINTING')
+      const lviv = setup(undefined, '/?region=LVIV')
+      await waitFor(() => expect(search).toBe('?region=LVIV&discipline=MUSIC'))
+      await waitFor(() => expect(lviv.result.current.selectedRegions).toEqual(['LVIV']))
+    })
+
+    it('a musician opened by the address (of any type) opens on everyone', async () => {
+      const { result } = setup(undefined, '/?musician=kalush')
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
+      expect(result.current.selectedDisciplines).toEqual([])
+    })
+
+    it('each tap says what changed: the first type, one more, one off, none left', async () => {
+      const { result } = setup(undefined, '/')
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC']))
+      act(() => result.current.handlers.toggleDiscipline('PAINTING'))
+      expect(result.current.toast).toBe('Вибрано: художники')
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC', 'PAINTING']))
+      act(() => result.current.handlers.toggleDiscipline('ACTING'))
+      expect(result.current.toast).toBe('Вибрано також: актори')
+      await waitFor(() => expect(result.current.selectedDisciplines).toHaveLength(3))
+      act(() => result.current.handlers.toggleDiscipline('PAINTING'))
+      expect(result.current.toast).toBe('Прибрано: художники')
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC', 'ACTING']))
+      act(() => result.current.handlers.toggleDiscipline('ACTING'))
+      await waitFor(() => expect(result.current.selectedDisciplines).toEqual(['MUSIC']))
+      act(() => result.current.handlers.toggleDiscipline('MUSIC'))
+      expect(result.current.toast).toBe('Показано всіх митців')
+      // none chosen: everyone
+      await waitFor(() => expect(result.current.dotPins).toHaveLength(FIXTURE_PINS.length))
+    })
   })
 
   describe('?musician= deep link', () => {
@@ -355,7 +412,8 @@ describe('useMapController', () => {
       act(() => out.navigate!(-1))
       await waitFor(() => expect(out.map).not.toBeNull())
       expect(out.map!.initialCamera).toEqual({ center: HERE.center, zoom: HERE.zoom })
-      expect(search).toBe('?region=LVIV')
+      // the first visit opened on the musicians (D-154); Back keeps that
+      expect(search).toBe('?region=LVIV&discipline=MUSIC')
     })
   })
 

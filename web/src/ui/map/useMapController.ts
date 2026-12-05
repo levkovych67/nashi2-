@@ -18,6 +18,7 @@ import { useMapData } from '../../core/map/useMapData'
 import { useMapModel } from '../../core/map/useMapModel'
 import { useRadio } from '../../core/radio/useRadio'
 import { useToast } from '../layout/Toast'
+import { disciplineToggleMessage } from '../../core/filters/disciplineMessage'
 import type { PreviewTarget } from '../musician/MusicianPreview'
 import { regionFillOpacity } from './fill'
 import type { MarkerHandlers } from './MapMarkers'
@@ -54,7 +55,8 @@ export interface MapHandlers extends MarkerHandlers {
   applyRegions(codes: string[], disciplines?: string[]): void
   /**
    * A button of the artist types at the bottom of the map (map.discipline-bar, D-153): turns its discipline on or off in
-   * ?discipline=, the selection «Тип митця» writes too. The regions and the camera stay as they are.
+   * ?discipline=, the selection «Тип митця» writes too, and says what changed (D-155). The regions and the camera stay
+   * as they are.
    */
   toggleDiscipline(discipline: string): void
   toggleSound(): void
@@ -207,9 +209,9 @@ export function useMapController() {
 
   // while the random music plays, the fragments keep quiet (they would play over it), as when muted
   const radioOn = radio.state.status !== 'closed'
-  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: false, retry })
+  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: false, retry, showToast: toast.show })
   useLayoutEffect(() => {
-    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: audio.status === 'blocked', retry }
+    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: audio.status === 'blocked', retry, showToast: toast.show }
   })
 
   const handlers = useMemo<MapHandlers>(() => {
@@ -302,9 +304,11 @@ export function useMapController() {
         else camera(ukraineCamera(NO_INSETS, prefersReducedMotion()))
       },
       toggleDiscipline(discipline) {
-        const { filters: current, setFilters: write } = now()
+        const { filters: current, setFilters: write, showToast, t: copy } = now()
         const on = current.discipline ?? []
         write({ ...current, discipline: on.includes(discipline) ? on.filter((d) => d !== discipline) : [...on, discipline] })
+        // D-155: what changed, just above the buttons
+        showToast(disciplineToggleMessage(on, discipline, copy))
       },
       toggleSound() {
         const { muted: wasMuted, blocked, stop: stopAudio } = now()
@@ -335,6 +339,18 @@ export function useMapController() {
   useEffect(() => {
     if (location.key === 'default') navigate(location, { replace: true, state: location.state })
   }, [location, navigate])
+  // D-154: a first visit opens on the musicians — ?discipline=MUSIC, the ♪ pressed — unless the address chooses types
+  // itself or opens a musician (who may be of any type). Back to this entry or a reload keeps what was chosen, also
+  // «none» (everyone). After the effect above, so its navigation does not drop the parameter.
+  const [musiciansFirst] = useState(() => restored === null && !searchParams.has('discipline') && !searchParams.has('musician'))
+  useEffect(() => {
+    if (!musiciansFirst) return
+    const next = new URLSearchParams(location.search)
+    next.set('discipline', 'MUSIC')
+    navigate({ pathname: location.pathname, search: '?' + next.toString(), hash: location.hash }, { replace: true, state: location.state })
+    // once, on the first render's address
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [musiciansFirst])
   useEffect(() => {
     if (!viewport) return
     const memory = { center: viewport.center, zoom: viewport.zoom, previewId }

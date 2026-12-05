@@ -39,6 +39,10 @@ export interface paths {
          *     поля — паралельні масиви за індексом піна. Ті самі піни в тому самому порядку, що й у `/map/details` тієї ж
          *     `version`; `/map/pins` — читабельна форма. Бюджет: ≤ 300 КБ gzip разом з `/map/places`, `/map/regions` і
          *     `/filters` при 20 тис. пінів. Підтримує `ETag` / `If-None-Match`.
+         *
+         *     `discipline` / `withoutDiscipline` дають частину пінів (D-154): сайт спершу бере музикантів
+         *     (`discipline=MUSIC`), а решту (`withoutDiscipline=MUSIC`) — у фоні; дві частини не перетинаються й разом дають
+         *     усі піни. Частина закодована сама по собі (групи, різниці координат), з тією самою `version`.
          */
         get: operations["getMapDots"];
         put?: never;
@@ -60,7 +64,8 @@ export interface paths {
          * Імена, адреси й аватарки пінів — стовпчиками, слідом за цяточками
          * @description Деталі тих самих пінів, що в `/map/dots` тієї ж `version`, у тому самому порядку (індекс i тут — пін i
          *     там). Карта завантажує їх після цяточок: аватарки, підказки, випадкова музика (D-147). Підтримує
-         *     `ETag` / `If-None-Match`.
+         *     `ETag` / `If-None-Match`. `discipline` / `withoutDiscipline` — та сама частина пінів, що в `/map/dots` з тими
+         *     самими параметрами (D-154).
          */
         get: operations["getMapDetails"];
         put?: never;
@@ -450,6 +455,11 @@ export interface components {
             hasTrack: boolean;
             /** @description Дисципліни митця, перша — основна (D-137); за нею позначка на піні (D-146) і фільтр (D-145). */
             disciplines: components["schemas"]["Discipline"][];
+            /**
+             * @description Митець народився в незалежній Україні (D-156): `dates.birth` профілю не раніше 1991-08-24; відомий лише
+             *     рік — з 1992, лише місяць — з 1991-09. Пін і цяточка блакитні. Відсутнє — ні або дата невідома.
+             */
+            independenceBorn?: boolean;
         };
         MapPinsResponse: {
             /** @description `ETag` без лапок. */
@@ -476,7 +486,7 @@ export interface components {
             lon: number[];
             /** @description Дисципліни піна — по символу на дисципліну, індекс у `Discipline` (0 — MUSIC), основна перша. */
             disciplines: string[];
-            /** @description Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`. */
+            /** @description Біти піна: 1 — гурт (`kind` BAND), 2 — `hasAudio`, 4 — `hasTrack`, 8 — `independenceBorn` (D-156). */
             flags: number[];
         };
         /**
@@ -872,7 +882,7 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description Збагачення митця, яке замінює попереднє цілком. Кожного виду матеріалів — не більше 20 (D-75).
+         * @description Збагачення митця, яке замінює попереднє цілком. Кожного виду матеріалів — не більше 20 (D-75), робіт — не більше 100 (D-151).
          *     Посилання — абсолютні `http(s)` URL до 2048 символів; `videos[].youtubeId` — `^[A-Za-z0-9_-]{11}$`;
          *     `music[].externalId` — за правилами `MusicEmbed`; назви (`works[].title`, `videos[].title`,
          *     `projects[].name`, `products[].title`) непорожні. Помилки — `400` з `errors[].field` на кшталт
@@ -1149,6 +1159,10 @@ export interface components {
     parameters: {
         /** @description Значення `ETag` з попередньої відповіді; збіг дає `304`. */
         IfNoneMatch: string;
+        /** @description Лише піни митців, серед дисциплін яких є ця (D-154). */
+        MapDiscipline: components["schemas"]["Discipline"];
+        /** @description Лише піни митців, серед дисциплін яких цієї немає (D-154); разом з `discipline` тієї ж — усі піни. */
+        MapWithoutDiscipline: components["schemas"]["Discipline"];
         /** @description Ідентифікатор музиканта (hex ObjectId). */
         MusicianId: string;
     };
@@ -1219,7 +1233,12 @@ export interface operations {
     };
     getMapDots: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Лише піни митців, серед дисциплін яких є ця (D-154). */
+                discipline?: components["parameters"]["MapDiscipline"];
+                /** @description Лише піни митців, серед дисциплін яких цієї немає (D-154); разом з `discipline` тієї ж — усі піни. */
+                withoutDiscipline?: components["parameters"]["MapWithoutDiscipline"];
+            };
             header?: {
                 /** @description Значення `ETag` з попередньої відповіді; збіг дає `304`. */
                 "If-None-Match"?: components["parameters"]["IfNoneMatch"];
@@ -1278,12 +1297,18 @@ export interface operations {
                 };
             };
             304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
             500: components["responses"]["InternalError"];
         };
     };
     getMapDetails: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Лише піни митців, серед дисциплін яких є ця (D-154). */
+                discipline?: components["parameters"]["MapDiscipline"];
+                /** @description Лише піни митців, серед дисциплін яких цієї немає (D-154); разом з `discipline` тієї ж — усі піни. */
+                withoutDiscipline?: components["parameters"]["MapWithoutDiscipline"];
+            };
             header?: {
                 /** @description Значення `ETag` з попередньої відповіді; збіг дає `304`. */
                 "If-None-Match"?: components["parameters"]["IfNoneMatch"];
@@ -1331,6 +1356,7 @@ export interface operations {
                 };
             };
             304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
             500: components["responses"]["InternalError"];
         };
     };

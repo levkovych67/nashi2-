@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
 import { KYIV, mapEl, tapDots } from './helpers/map'
 
 // /design-admin (D-110…D-117) in the dev / mock build: the three morphs of a dot into its pin, a live choice for this
@@ -73,11 +74,14 @@ test('map.discipline-bar (D-153): three looks of the 8 artist types; «Обра�
   await books.click()
   // the discipline filter of «Тип митця»: in the address, on the dots, lit on the button
   await expect(books).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => new URL(page.url()).searchParams.get('discipline')).toBe('LITERATURE')
-  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', '2')
+  // the map opened on the musicians (D-154): the writers come on top of them
+  await expect.poll(() => new URL(page.url()).searchParams.get('discipline')).toBe('MUSIC,LITERATURE')
+  const either = pinsFile.pins.filter((p) => p.disciplines.some((d) => d === 'MUSIC' || d === 'LITERATURE')).length
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', String(either))
+  await expect(page.getByTestId('toast')).toHaveText('Вибрано: письменники')
   await books.click()
   await expect(books).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(() => new URL(page.url()).search).toBe('')
+  await expect.poll(() => new URL(page.url()).searchParams.get('discipline')).toBe('MUSIC')
   await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', dots ?? '')
   await page.goto('/design-admin')
   await page.getByTestId('design-admin-reset').click()

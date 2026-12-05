@@ -17,19 +17,26 @@ export interface MusiciansParams {
   size?: number
 }
 
-/** /map/dots (D-147): every pin's dot at start; the map decodes it with core/map/mapData. */
-export const mapDotsQuery = {
-  queryKey: ['map', 'dots'],
-  queryFn: () => apiFetch<S['MapDots']>('/map/dots'),
-  staleTime: STALE_MAP,
-}
+/**
+ * The two parts of the map's pins (D-154): the musicians, asked for first, and every other artist, in the background
+ * after them. Disjoint, together all the pins; each part has its own /map/dots and /map/details.
+ */
+export type MapPart = 'music' | 'rest'
+const PART_QUERY: Record<MapPart, Record<string, string>> = { music: { discipline: 'MUSIC' }, rest: { withoutDiscipline: 'MUSIC' } }
 
-/** /map/details (D-147): names, addresses and avatars of the same pins, asked for once the dots are there. */
-export const mapDetailsQuery = {
-  queryKey: ['map', 'details'],
-  queryFn: () => apiFetch<S['MapDetails']>('/map/details'),
+/** /map/dots of a part (D-147, D-154): its pins' dots; the map decodes them with core/map/mapData. */
+export const mapDotsQuery = (part: MapPart) => ({
+  queryKey: ['map', 'dots', part],
+  queryFn: () => apiFetch<S['MapDots']>('/map/dots', { query: PART_QUERY[part] }),
   staleTime: STALE_MAP,
-}
+})
+
+/** /map/details of a part (D-147, D-154): names, addresses and avatars of the same pins, asked for after its dots. */
+export const mapDetailsQuery = (part: MapPart) => ({
+  queryKey: ['map', 'details', part],
+  queryFn: () => apiFetch<S['MapDetails']>('/map/details', { query: PART_QUERY[part] }),
+  staleTime: STALE_MAP,
+})
 
 export const useMapRegions = () =>
   useQuery({ queryKey: ['map', 'regions'], queryFn: () => apiFetch<S['RegionStat'][]>('/map/regions'), staleTime: STALE_MAP })

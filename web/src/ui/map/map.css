@@ -599,6 +599,20 @@
   mask: url('../../design/assets/icons/sound.svg') center / contain no-repeat;
 }
 
+/* Born in independent Ukraine (D-156): a light-blue ring around the avatar, wider than the usual one so it reads as a
+   colour, and the dot the pin flows out of (and back into) is light blue like its WebGL dot */
+.n-marker--independence .n-avatar__face {
+  border: 3px solid var(--n-color-pin-independence, #12a8e0);
+}
+
+.n-marker--independence .n-pin-morph__dot {
+  background: var(--n-color-pin-independence, #12a8e0);
+}
+
+.n-marker--independence .n-pin-morph__ring {
+  border-color: var(--n-color-pin-independence, #12a8e0);
+}
+
 /* The badge of the main discipline on the top corner of an avatar pin (D-146, D-135): a small disc over the ring, in the
    style of map.pin-badge (D-148). It moves with the pin's visual (inside the morph's skin), so a dot has none. */
 .n-badge {
@@ -716,6 +730,37 @@
 .n-map-ui__sound .n-sound__hint {
   order: 1;
   flex-basis: 100%;
+}
+
+/* The «i» (D-157): what a pin marks, which types are on, the legend of the light-blue pins; compact on a phone */
+.n-origin-info__hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-2);
+}
+
+.n-origin-info__hint p {
+  margin: 0;
+}
+
+.n-origin-info__selection {
+  color: var(--n-color-text-muted);
+}
+
+.n-origin-info__legend {
+  display: flex;
+  align-items: baseline;
+  gap: var(--n-space-2);
+}
+
+.n-origin-info__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-pin-independence, #12a8e0);
+  box-shadow: 0 0 0 1px var(--n-color-surface);
+  transform: translateY(1px);
 }
 
 /* map.origin-notice = INFO_BUTTON (D-152): a third round button in the group, so the left row keeps clear of three */
@@ -874,11 +919,27 @@
   pointer-events: auto;
 }
 
-/* Loading / error note under the controls */
+/* Loading / error note (D-155): just above the artist types and the map credits at the bottom, clear of the controls
+   at the top; the toast of the map (layout's .n-toast-region) stands there too */
 .n-map-ui__status {
+  position: absolute;
+  right: 0;
+  bottom: var(--n-map-notes-bottom);
+  left: 0;
   display: flex;
   justify-content: center;
   padding: 0 var(--n-space-3);
+}
+
+.n-map-stage > .n-toast-region {
+  top: auto;
+  bottom: var(--n-map-notes-bottom);
+}
+
+/* a window over the map (the musician's) has its own bottom: there the toast keeps the top, under the controls */
+.n-map-stage:has(.n-sheet, .n-dialog) > .n-toast-region {
+  top: calc(var(--n-map-player-h, 0px) + var(--n-space-3) + var(--n-size-touch-min) + var(--n-space-2));
+  bottom: auto;
 }
 
 .n-map-status {
@@ -1208,6 +1269,8 @@
   --n-discipline-bar-bottom: max(var(--n-space-3), env(safe-area-inset-bottom));
   /* the row's own height: a 44 px button and the 4 px room for its shadow above and below */
   --n-discipline-bar-h: calc(var(--n-size-touch-min) + 2 * var(--n-space-1));
+  /* the notes (loading, errors, the toast, D-155) stand over the row and over the credits' 28 px line above it */
+  --n-map-notes-bottom: calc(var(--n-discipline-bar-bottom) + var(--n-discipline-bar-h) + var(--n-space-1) + 28px + var(--n-space-2));
 }
 
 .n-map-stage:has(> .n-discipline-bar--dock) {

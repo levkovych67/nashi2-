@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  *   <li>Coordinates: degrees × 10⁴ rounded, each the difference from the previous pin (the first from 0): pins of a
  *   place are a few hundred units apart, which gzip packs far better than absolute values.</li>
  *   <li>Disciplines: one character per discipline, its index in {@link Discipline} (the contract order).</li>
- *   <li>Flags: 1 a band, 2 {@code hasAudio}, 4 {@code hasTrack}.</li>
+ *   <li>Flags: 1 a band, 2 {@code hasAudio}, 4 {@code hasTrack}, 8 {@code independenceBorn} (D-156).</li>
  *   <li>Avatars: a URL under {@code thumbBase} becomes the path after it with the pin's id as {@code {id}} (our
  *   stored avatars are {@code artists/<id>/…}); any other URL stays whole; none is the empty string.</li>
  * </ul>
@@ -27,6 +27,7 @@ public final class MapDataEncoder {
     static final int BAND = 1;
     static final int AUDIO = 2;
     static final int TRACK = 4;
+    static final int INDEPENDENCE = 8;
     private static final Pattern WHOLE_URL = Pattern.compile("^(https?://|/).*");
 
     private MapDataEncoder() {
@@ -69,7 +70,7 @@ public final class MapDataEncoder {
             previousLon = scaledLon;
             disciplines.add(disciplineCodes(pin.disciplines()));
             flags.add((pin.kind() == MusicianKind.BAND ? BAND : 0) | (pin.hasAudio() ? AUDIO : 0)
-                    | (pin.hasTrack() ? TRACK : 0));
+                    | (pin.hasTrack() ? TRACK : 0) | (Boolean.TRUE.equals(pin.independenceBorn()) ? INDEPENDENCE : 0));
             ids.add(pin.id());
             slugs.add(pin.slug());
             names.add(pin.name());

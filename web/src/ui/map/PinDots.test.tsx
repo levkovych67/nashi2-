@@ -51,6 +51,14 @@ describe('PinDots', () => {
     expect(layer.paint['circle-stroke-width']).toBe(1)
   })
 
+  it('the dot of an artist born in independent Ukraine is light blue (D-156)', () => {
+    render(<PinDots pins={[{ ...pin('a', 24, 49), independenceBorn: true }, pin('b', 30, 46)]} />)
+    const data = sources.at(-1)!.data as GeoJSON.FeatureCollection
+    expect(data.features.map((f) => f.properties)).toEqual([{ independence: true }, { independence: false }])
+    const paint = (layers.at(-1)! as { paint: Record<string, unknown> }).paint
+    expect(paint['circle-color']).toEqual(['case', ['get', 'independence'], expect.any(String), expect.any(String)])
+  })
+
   it('the source follows the filter: fewer pins, fewer dots', () => {
     const { rerender } = render(<PinDots pins={[pin('a', 24, 49), pin('b', 30, 46)]} />)
     rerender(<PinDots pins={[pin('b', 30, 46)]} />)

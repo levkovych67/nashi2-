@@ -42,11 +42,13 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
   const input = usePinInput()
   const key = itemKey({ kind: 'pin', pin })
   const motion = morph ? `n-marker--morph n-morph--${morph.toLowerCase()}` : 'n-marker--pop'
+  // born in independent Ukraine (D-156): a light-blue ring, and the dot it flows out of is light blue too
+  const blue = pin.independenceBorn ? ' n-marker--independence' : ''
   const skin = Skin && <Skin name={pin.name} thumbUrl={pin.thumbUrl} hasAudio={pin.hasAudio} playing={playing} selected={selected} />
   return (
     <button
       type="button"
-      className={leaving ? `n-marker ${motion} n-marker--leave` : `n-marker ${motion}`}
+      className={leaving ? `n-marker ${motion}${blue} n-marker--leave` : `n-marker ${motion}${blue}`}
       style={{ '--n-pop-delay': `${morph ? morphDelayMs(key) : popDelayMs(key)}ms` } as CSSProperties}
       data-testid="pin"
       data-slug={pin.slug}
@@ -54,6 +56,7 @@ export const PinMarker = memo(function PinMarker({ pin, placeName, playing, sele
       data-playing={playing || undefined}
       data-leaving={leaving || undefined}
       data-discipline={mainDiscipline(pin.disciplines)}
+      data-independence={pin.independenceBorn || undefined}
       aria-label={t('pin.ariaLabel', {
         name: pin.name,
         discipline: t(`discipline.${mainDiscipline(pin.disciplines)}` as CopyKey).toLocaleLowerCase('uk'),

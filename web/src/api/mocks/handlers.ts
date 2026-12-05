@@ -5,6 +5,7 @@ import mapPins from '../../../../contracts/fixtures/map-pins.json'
 import mapDots from '../../../../contracts/fixtures/map-dots.json'
 import mapDetails from '../../../../contracts/fixtures/map-details.json'
 import mapRegions from '../../../../contracts/fixtures/map-regions.json'
+import { mapPart } from './mapParts'
 import mapPlaces from '../../../../contracts/fixtures/map-places.json'
 import filters from '../../../../contracts/fixtures/filters.json'
 import placesSearch from '../../../../contracts/fixtures/places-search.json'
@@ -84,9 +85,12 @@ function failure(path: string) {
 
 export const handlers = [
   http.get(url('/map/pins'), () => failure('/map/pins') ?? HttpResponse.json(mapPins)),
-  // the site's two steps (D-147): the dots at start, the details after them
-  http.get(url('/map/dots'), () => failure('/map/dots') ?? HttpResponse.json(mapDots)),
-  http.get(url('/map/details'), () => failure('/map/details') ?? HttpResponse.json(mapDetails)),
+  // the site's two steps (D-147): the dots at start, the details after them; the musicians' part first and the rest
+  // in the background (?discipline=MUSIC, ?withoutDiscipline=MUSIC, D-154)
+  http.get(url('/map/dots'), ({ request }) =>
+    failure('/map/dots') ?? HttpResponse.json(mapPart(mapDots as Schemas['MapDots'], mapDetails, new URL(request.url).searchParams).dots)),
+  http.get(url('/map/details'), ({ request }) =>
+    failure('/map/details') ?? HttpResponse.json(mapPart(mapDots as Schemas['MapDots'], mapDetails, new URL(request.url).searchParams).details)),
   http.get(url('/map/regions'), () => failure('/map/regions') ?? HttpResponse.json(mapRegions)),
   http.get(url('/map/places'), () => failure('/map/places') ?? HttpResponse.json(mapPlaces)),
   http.get(url('/filters'), () => failure('/filters') ?? HttpResponse.json(filters)),

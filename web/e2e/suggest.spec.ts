@@ -184,7 +184,8 @@ test('«+» on the map opens the window over it and becomes «−»; «−» clo
   await expect(plus(page)).toHaveAttribute('aria-expanded', 'false')
   await plus(page).click()
   await expect(suggestWindow(page)).toBeVisible()
-  await expect(page).toHaveURL(/\/suggest\?region=LVIV$/)
+  // the map under it opened on the musicians (D-154)
+  await expect(page).toHaveURL(/\/suggest\?region=LVIV&discipline=MUSIC$/)
   // focus in the window; the bar's button is now «−»
   await expect(suggestWindow(page)).toBeFocused()
   await expect(plus(page)).toHaveAccessibleName(text('submit.close'))
@@ -196,13 +197,13 @@ test('«+» on the map opens the window over it and becomes «−»; «−» clo
 
   await plus(page).click()
   await expect(suggestWindow(page)).toHaveCount(0)
-  await expect(page).toHaveURL(/\/\?region=LVIV$/)
+  await expect(page).toHaveURL(/\/\?region=LVIV&discipline=MUSIC$/)
   await expect(plus(page)).toHaveAccessibleName(text('submit.title'))
   await expect(plus(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(plus(page)).toBeFocused()
   // never remounted: the same canvas, the same filtered dots
   await expect(page.locator('canvas.maplibregl-canvas[data-marked="yes"]')).toHaveCount(1)
-  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', String(pinsFile.pins.filter((p) => p.region === 'LVIV').length))
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', String(pinsFile.pins.filter((p) => p.region === 'LVIV' && p.disciplines.includes('MUSIC')).length))
 })
 
 test('a click beside the window keeps the form; Escape and × close it', async ({ page }) => {
@@ -215,7 +216,7 @@ test('a click beside the window keeps the form; Escape and × close it', async (
   await expect(suggestWindow(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(suggestWindow(page)).toHaveCount(0)
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/(\?discipline=MUSIC)?$/)
   // the text was kept in the draft: it is there when the window opens again
   await plus(page).click()
   await expect(page.getByLabel(text('submit.field.name.label'))).toHaveValue('Тестовий гурт')
@@ -236,7 +237,7 @@ test('with photos added, closing asks first: back to the form keeps them, «За
   await plus(page).click()
   await page.getByRole('alertdialog').getByRole('button', { name: text('submit.closeConfirm.leave') }).click()
   await expect(suggestWindow(page)).toHaveCount(0)
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/(\?discipline=MUSIC)?$/)
 })
 
 test('opened by its address (or from the About page), closing lands on the map in place of it', async ({ page }) => {
@@ -245,7 +246,7 @@ test('opened by its address (or from the About page), closing lands on the map i
   await expect(suggestWindow(page)).toBeVisible()
   await expect(page.getByTestId('map')).toBeAttached()
   await page.keyboard.press('Escape')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/(\?discipline=MUSIC)?$/)
   await expect(page.getByTestId('map')).toBeAttached()
 })
 
@@ -272,5 +273,5 @@ test('sent: «Повернутися до карти» closes the window; on a p
   }
   await back.click()
   await expect(suggestWindow(page)).toHaveCount(0)
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/(\?discipline=MUSIC)?$/)
 })
