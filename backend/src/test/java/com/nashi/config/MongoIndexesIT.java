@@ -63,6 +63,8 @@ class MongoIndexesIT extends MongoIT {
         assertThat(isUnique("artists", "legacyV1Id_unique_sparse")).isTrue();
         assertThat(indexes("submissions").get("status_1_createdAt_-1"))
                 .isEqualTo(new Document("status", 1).append("createdAt", -1));
+        assertThat(indexes("uploads").get("createdAt_1")).isEqualTo(new Document("createdAt", 1));
+        assertThat(indexes("uploads").get("sha256_1")).isEqualTo(new Document("sha256", 1));
         assertThat(indexes("jobs_runs").get("job_1_startedAt_-1"))
                 .isEqualTo(new Document("job", 1).append("startedAt", -1));
     }

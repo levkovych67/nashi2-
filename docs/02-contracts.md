@@ -361,10 +361,19 @@
   "fragmentSeconds": 15,
   "map": { "regionMaxZoom": 7, "placeMaxZoom": 10, "minZoom": 5, "maxZoom": 17 },
   "likes": { "batchMax": 50, "flushMs": 600 },
-  "submission": { "maxImages": 5, "maxImageMb": 10, "summaryMin": 30, "summaryMax": 1000 },
+  "submission": {
+    "maxImages": 5, "maxImageMb": 10, "summaryMin": 30, "summaryMax": 1000,
+    "maxPhotos": 4, "maxWorks": 12, "maxAudio": 5, "maxAudioMb": 20, "maxTotalMb": 150, "biographyMax": 6000,
+    "profileFlow": false
+  },
   "turnstileSiteKey": null
 }
 ```
+- `submission.maxImages` — фото старої multipart-форми (2.10). Нова форма профілю (D-159, D-161): портрет, ще до
+  `maxPhotos` фото, до `maxWorks` робіт (з них до `maxAudio` треків), зображення ≤ `maxImageMb`, трек ≤ `maxAudioMb`,
+  усі файли заявки разом ≤ `maxTotalMb`, біографія ≤ `biographyMax` символів.
+- `submission.profileFlow` — сайт показує нову форму профілю (D-171); вмикається `NASHI_SUBMISSION_PROFILE_FLOW=true`
+  (`nashi.submission.profile-flow`), типово `false`. Бекенд приймає обидва тіла заявки незалежно від прапорця.
 
 ### 2.12 `GET /api/v2/health`
 
@@ -407,6 +416,39 @@
 Імпорт для дисципліни знаходить людей з професією з її дерева (корені й виключення — `OccupationCategories`) за тими
 самими правилами, що й музикантів (D-138). Митець, який уже є (за `wikidataId`), отримує дисципліну дописаною в кінець
 `disciplines` (D-137), а не дубль.
+
+### 2.15 `POST /api/v2/uploads`, `DELETE /api/v2/uploads/{uploadId}` — файли для заявки (D-160…D-163, D-167)
+
+Форма профілю надсилає кожен файл окремо, одразу після вибору; заявка (2.10, JSON) потім називає його за `uploadId`.
+
+`POST /uploads` — `multipart/form-data`: частина `file` (один файл) і частина `purpose`:
+
+| `purpose` | Приймає | Межі |
+|---|---|---|
+| `PORTRAIT`, `PHOTO`, `WORK_IMAGE` | зображення JPEG, PNG, WebP | ≤ 10 МБ, коротша сторона ≥ 300 px, ≤ 40 Мп |
+| `WORK_AUDIO` | трек MP3, M4A (AAC) | ≤ 20 МБ, від 30 с до 12 хв |
+
+- Вид файла визначає сервер за першими байтами (JPEG `FFD8FF`, PNG `89504E47`, WebP `RIFF…WEBP`, MP3 `ID3` або
+  кадр Layer III, M4A `ftyp` з брендом `M4A `/`mp42`/`isom`), а не за назвою чи `Content-Type`. Вид, що не відповідає
+  `purpose`, — `415` (`errors[].field` = `file`). GIF, SVG, PDF, відео й архіви не приймаються.
+- Зображення завжди перекодовується з пікселів (JPEG до 1600 px + мініатюра 400 px, без EXIF/GPS). Трек розбирається
+  з обмеженням часу (5 с), теги (назва, виконавець, коментарі, обкладинка) прибираються; назва з тегів повертається як
+  `titleHint`, щоб підставити назву роботи.
+- Обов'язковий `Content-Length` (тіло без нього — `400`, `file`). Більший файл — `413`.
+- Обмеження (D-167): 40 файлів на годину й 300 МБ на добу з однієї IP — `429` з `Retry-After`; сервер обробляє
+  забагато файлів одночасно або незабраних завантажень за добу понад 5 ГБ — `503`.
+
+Відповідь `201 UploadAccepted`:
+```json
+{ "uploadId": "Zm9vYmFyYmF6cXV4MTIzNA", "kind": "AUDIO", "bytes": 7340032, "width": null, "height": null,
+  "durationSec": 195, "titleHint": "Колискова", "expiresAt": "2026-12-07T10:15:00Z" }
+```
+`uploadId` — 128 випадкових біт у base64url. `bytes` — розмір файла, як його надіслали (з них рахується
+`maxTotalMb`). `width`/`height` — збереженого зображення, `durationSec` і `titleHint` — треку; решта `null`. Файл
+лежить приватно 24 год (`expiresAt`): заявка мусить назвати його раніше, незабраний потім видаляється.
+
+`DELETE /uploads/{uploadId}` — людина прибрала файл із форми: завантаження видаляється одразу. Завжди `204` (і для
+невідомого, застарілого чи вже використаного id — щоб не видавати, які id існують).
 
 ---
 
@@ -460,9 +502,20 @@
 `artistId?`, `createdAt`, `decidedAt?`. Заявка `DISCARDED` зберігає лише `status`, `createdAt`, `ipHash` і `name`
 (обрізане до 100 символів) — без опису, посилань та іншого вільного тексту.
 
+### `uploads` — файли форми до заявки (D-163)
+`_id` = `uploadId` (128 випадкових біт, base64url), `purpose` (`UploadPurpose`), `kind` (`IMAGE` | `AUDIO`), `key`
+(`uploads/{id}/image.jpg` або `uploads/{id}/audio.mp3|m4a`), `thumbKey?` (`uploads/{id}/thumb.jpg`), `keys[]` (усі
+ключі для прибирання), `contentType` (визначений сервером), `bytes` (розмір як надіслали), `sha256` (hex, надісланих
+байтів), `width?`/`height?` (збереженого зображення), `durationSec?`, `titleHint?`, `originalName?` (≤ 100 символів,
+бачать лише модератори), `ipHash`, `createdAt`, `claimedBy?` (id заявки, що його забрала), `claimedAt?`. Префікс
+`uploads/` приватний. Заявка забирає завантаження один раз (`findAndModify` при `claimedBy = null`), копіює файли в
+`submissions/{sid}/…` і видаляє з `uploads/`. `UploadCleanupJob` щогодини видаляє кожне завантаження, старше за 24 год,
+разом із файлами; запасне — правило життєвого циклу бакета на `uploads/`, 2 дні. Індекси: `createdAt_1` (прибирання й
+загальна межа незабраних), `sha256_1`.
+
 ### `jobs_runs` (журнал фонових задач)
-`_id`, `job` (`WIKI_IMPORT` | `AUDIO_RESOLVE` | `SUBMISSION_CLEANUP` | `V1_MIGRATION`), `startedAt`, `finishedAt`,
-`status`, `report` (довільний документ).
+`_id`, `job` (`WIKI_IMPORT` | `AUDIO_RESOLVE` | `SUBMISSION_CLEANUP` | `V1_MIGRATION` | `UPLOAD_CLEANUP`), `startedAt`,
+`finishedAt`, `status`, `report` (довільний документ). `UPLOAD_CLEANUP` пише запис лише тоді, коли було що прибирати.
 
 ---
 

@@ -62,7 +62,7 @@ class ModerationCallbackHandlerTest {
     private ModerationCallbackHandler handler(ApproverPolicy policy) {
         TelegramProperties telegram = new TelegramProperties("t", false, true,
                 new TelegramProperties.Moderation(CHAT, null, policy));
-        NashiProperties nashi = new NashiProperties(null, null, null, null, null, null, null, null, SITE);
+        NashiProperties nashi = new NashiProperties(null, null, null, null, null, null, null, null, null, SITE);
         return new ModerationCallbackHandler(moderation, gateway, admins, telegram, cards, artists, nashi);
     }
 

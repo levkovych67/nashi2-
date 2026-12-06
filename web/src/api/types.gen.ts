@@ -260,6 +260,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Завантаження одного файла для заявки
+         * @description `multipart/form-data`: частина `file` (один файл) і частина `purpose` (`UploadPurpose`). Файл надсилається
+         *     одразу після вибору, а заявка (`createSubmission`, `SubmissionProfileRequest`) потім називає його за
+         *     `uploadId` (D-160). Обов'язковий заголовок `Content-Length` (тіло без нього — `400`, поле `file`).
+         *
+         *     Вид файла сервер визначає за першими байтами, а не за назвою чи заявленим типом (D-162): зображення — JPEG,
+         *     PNG, WebP (≤ 10 МБ, коротша сторона ≥ 300 px, ≤ 40 Мп; зберігається заново закодованим JPEG до 1600 px без
+         *     EXIF/GPS і мініатюрою 400 px); трек — MP3, M4A (AAC) (≤ 20 МБ, від 30 с до 12 хв; теги прибираються).
+         *     Вид, що не відповідає `purpose`, — `415`. Файл зберігається приватно 24 год (`expiresAt`); незабране за цей
+         *     час видаляється.
+         *
+         *     Обмеження (D-167): 40 файлів на годину і 300 МБ на добу з однієї IP (`429` з `Retry-After`); коли
+         *     незабраних завантажень за добу забагато, — `503`.
+         */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Прибрати завантажений файл
+         * @description Людина прибрала файл із форми: завантаження видаляється одразу. Для невідомого, застарілого чи вже
+         *     використаного в заявці `uploadId` відповідь та сама (`204`), щоб не видавати, які id існують.
+         */
+        delete: operations["deleteUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/public": {
         parameters: {
             query?: never;
@@ -831,6 +883,35 @@ export interface components {
             /** @constant */
             status: "PENDING";
         };
+        /**
+         * @description Для чого файл: PORTRAIT — портрет, PHOTO — ще одне фото, WORK_IMAGE — зображення роботи (обкладинка,
+         *     кадр, афіша), WORK_AUDIO — трек. Перші три приймають лише зображення, останній — лише аудіо.
+         * @enum {string}
+         */
+        UploadPurpose: "PORTRAIT" | "PHOTO" | "WORK_IMAGE" | "WORK_AUDIO";
+        /**
+         * @description Що в завантаженні, за вмістом файла.
+         * @enum {string}
+         */
+        UploadKind: "IMAGE" | "AUDIO";
+        /**
+         * @description `uploadId` — 128 випадкових біт у base64url; його називає заявка до `expiresAt`. `bytes` — розмір файла,
+         *     як його надіслали. `width`/`height` — збереженого зображення (довша сторона ≤ 1600), `null` для треку;
+         *     `durationSec` — тривалість треку, `titleHint` — назва з тегів треку (щоб підставити назву роботи) або `null`;
+         *     обидва `null` для зображення.
+         */
+        UploadAccepted: {
+            uploadId: string;
+            kind: components["schemas"]["UploadKind"];
+            /** Format: int64 */
+            bytes: number;
+            width: number | null;
+            height: number | null;
+            durationSec: number | null;
+            titleHint: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         PublicConfig: {
             fragmentSeconds: number;
             map: {
@@ -843,11 +924,24 @@ export interface components {
                 batchMax: number;
                 flushMs: number;
             };
+            /**
+             * @description Межі заявки. `maxImages` — фото старої форми (multipart); нова форма профілю (D-159, D-161): портрет,
+             *     ще до `maxPhotos` фото, до `maxWorks` робіт, з них до `maxAudio` треків, зображення ≤ `maxImageMb`,
+             *     трек ≤ `maxAudioMb`, усі файли разом ≤ `maxTotalMb`, біографія ≤ `biographyMax` символів.
+             *     `profileFlow` — сайт показує нову форму профілю (D-171); бекенд приймає обидва тіла заявки незалежно від нього.
+             */
             submission: {
                 maxImages: number;
                 maxImageMb: number;
                 summaryMin: number;
                 summaryMax: number;
+                maxPhotos: number;
+                maxWorks: number;
+                maxAudio: number;
+                maxAudioMb: number;
+                maxTotalMb: number;
+                biographyMax: number;
+                profileFlow: boolean;
             };
             turnstileSiteKey: string | null;
         };
@@ -2248,6 +2342,71 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Один файл; ≤ 10 МБ для зображень, ≤ 20 МБ для треків. */
+                    file: string;
+                    purpose: components["schemas"]["UploadPurpose"];
+                };
+            };
+        };
+        responses: {
+            /** @description Файл прийнято */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uploadId": "Zm9vYmFyYmF6cXV4MTIzNA",
+                     *       "kind": "IMAGE",
+                     *       "bytes": 2481035,
+                     *       "width": 1600,
+                     *       "height": 1200,
+                     *       "durationSec": null,
+                     *       "titleHint": null,
+                     *       "expiresAt": "2026-12-07T10:15:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UploadAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файлу більше немає */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getPublicConfig: {
         parameters: {
             query?: never;
@@ -2280,7 +2439,14 @@ export interface operations {
                      *         "maxImages": 5,
                      *         "maxImageMb": 10,
                      *         "summaryMin": 30,
-                     *         "summaryMax": 1000
+                     *         "summaryMax": 1000,
+                     *         "maxPhotos": 4,
+                     *         "maxWorks": 12,
+                     *         "maxAudio": 5,
+                     *         "maxAudioMb": 20,
+                     *         "maxTotalMb": 150,
+                     *         "biographyMax": 6000,
+                     *         "profileFlow": false
                      *       },
                      *       "turnstileSiteKey": null
                      *     }

@@ -16,6 +16,7 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
@@ -93,6 +94,28 @@ public class ImageProcessor {
             throw new IllegalArgumentException("not a JPEG, PNG or WebP");
         }
         return withPermit(() -> avatarNow(image));
+    }
+
+    /**
+     * Width and height of an image as its header declares them (before the EXIF Orientation; the shorter side is the
+     * same either way), without decoding any pixel; {@code null} when no reader knows the bytes.
+     */
+    public static Dimension sourceSize(byte[] input) {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(input))) {
+            Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
+            if (readers == null || !readers.hasNext()) {
+                return null;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                return new Dimension(reader.getWidth(0), reader.getHeight(0));
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Runs {@code work} holding one of the {@value #PERMITS} processing slots (fair, so uploads go in order). */

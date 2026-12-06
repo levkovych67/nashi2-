@@ -33,7 +33,19 @@ const publicConfig: Schemas['PublicConfig'] = {
   fragmentSeconds: 15,
   map: { regionMaxZoom: 7, placeMaxZoom: 10, minZoom: 5, maxZoom: 17 },
   likes: { batchMax: 50, flushMs: 600 },
-  submission: { maxImages: 5, maxImageMb: 10, summaryMin: 30, summaryMax: 1000 },
+  submission: {
+    maxImages: 5,
+    maxImageMb: 10,
+    summaryMin: 30,
+    summaryMax: 1000,
+    maxPhotos: 4,
+    maxWorks: 12,
+    maxAudio: 5,
+    maxAudioMb: 20,
+    maxTotalMb: 150,
+    biographyMax: 6000,
+    profileFlow: false,
+  },
   turnstileSiteKey: null,
 }
 
@@ -67,6 +79,7 @@ function problem(status: number, code: string, title: string) {
 }
 
 const aborted = new Set<string>()
+let uploadSeq = 0
 
 const url = (path: string) => `${API_BASE}${path}`
 
@@ -169,6 +182,31 @@ export const handlers = [
     )
     return HttpResponse.json(hits.slice(0, limit))
   }),
+
+  // One file of the profile form (02-contracts 2.15): its kind from the purpose, a fixed size, 24 h to use it.
+  // A file named `*[msw:415]*` is refused as the wrong kind.
+  http.post(url('/uploads'), async ({ request }) => {
+    const form = await request.formData()
+    const file = form.get('file')
+    const purpose = String(form.get('purpose') ?? '')
+    if (!(file instanceof Blob) || file.size === 0) return problem(400, 'VALIDATION_FAILED', 'Некоректні дані')
+    const name = file instanceof File ? file.name : ''
+    if (name.includes('[msw:415]')) return problem(415, 'UNSUPPORTED_MEDIA_TYPE', 'Непідтримуваний формат')
+    const audio = purpose === 'WORK_AUDIO'
+    await delay(300)
+    const accepted: Schemas['UploadAccepted'] = {
+      uploadId: `mock${String(++uploadSeq).padStart(18, '0')}`,
+      kind: audio ? 'AUDIO' : 'IMAGE',
+      bytes: file.size,
+      width: audio ? null : 1600,
+      height: audio ? null : 1200,
+      durationSec: audio ? 195 : null,
+      titleHint: audio ? name.replace(/\.[^.]+$/, '') || null : null,
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    }
+    return HttpResponse.json(accepted, { status: 201 })
+  }),
+  http.delete(url('/uploads/:uploadId'), () => new HttpResponse(null, { status: 204 })),
 
   // Magic markers in the musician's name drive the e2e: `[msw:400]` answers a 400 with a field error on `summary`,
   // `[msw:abort]` drops the first request of that name (network failure) and accepts the retry.

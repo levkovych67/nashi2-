@@ -21,6 +21,7 @@ public record NashiProperties(
         @DefaultValue MapProps map,
         @DefaultValue LikesProps likes,
         @DefaultValue SubmissionProps submission,
+        @DefaultValue UploadProps uploads,
         @DefaultValue SecurityProps security,
         @DefaultValue AdminProps admin,
         @DefaultValue EnrichmentProps enrichment,
@@ -57,11 +58,40 @@ public record NashiProperties(
     public record LikesProps(@DefaultValue("50") int batchMax, @DefaultValue("600") int flushMs) {
     }
 
+    /**
+     * Limits of a submission ({@code docs/02-contracts.md} 2.10, 2.11). {@code maxImages} counts the photos of the old
+     * multipart form; the profile form (D-159, D-161) has a portrait, up to {@code maxPhotos} more photos and
+     * {@code maxWorks} works, of them at most {@code maxAudio} tracks, all files together at most {@code maxTotalMb}.
+     *
+     * @param profileFlow       the site shows the new profile form ({@code nashi.submission.profile-flow},
+     *                          {@code NASHI_SUBMISSION_PROFILE_FLOW}; D-171); the backend takes both bodies either way
+     * @param consentVersion    the version of the consent texts the site shows; a profile submission records the one
+     *                          its client sent
+     */
     public record SubmissionProps(
             @DefaultValue("5") int maxImages,
             @DefaultValue("10") int maxImageMb,
             @DefaultValue("30") int summaryMin,
-            @DefaultValue("1000") int summaryMax) {
+            @DefaultValue("1000") int summaryMax,
+            @DefaultValue("4") int maxPhotos,
+            @DefaultValue("12") int maxWorks,
+            @DefaultValue("5") int maxAudio,
+            @DefaultValue("20") int maxAudioMb,
+            @DefaultValue("150") int maxTotalMb,
+            @DefaultValue("6000") int biographyMax,
+            @DefaultValue("false") boolean profileFlow) {
+    }
+
+    /**
+     * Files of {@code POST /uploads} (D-163, D-167).
+     *
+     * @param unclaimedMaxMb most megabytes of uploads not yet in a submission, from the last {@code ttl}; above it
+     *                       uploads answer 503 so the single MinIO disk does not fill up
+     * @param ttl            how long an upload waits for its submission before {@code UploadCleanupJob} removes it
+     */
+    public record UploadProps(
+            @DefaultValue("5120") long unclaimedMaxMb,
+            @DefaultValue("24h") java.time.Duration ttl) {
     }
 
     /** @param ipHashSecret HMAC key for hashing client IPs; production gets it from the secrets file */

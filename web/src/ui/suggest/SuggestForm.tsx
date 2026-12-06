@@ -31,7 +31,8 @@ export type UnsavedSuggestion = 'photos' | 'sending' | null
 export function SuggestForm({ onUnsavedChange }: { onUnsavedChange?(unsaved: UnsavedSuggestion): void } = {}) {
   const t = useCopy()
   const config = usePublicConfig().data?.submission
-  const limits = useMemo(() => ({ ...DEFAULT_LIMITS, ...config }), [config])
+  // config.maxTotalMb is the profile form's cap for all files (150 MB, D-161); this form keeps its request cap (55 MB)
+  const limits = useMemo(() => ({ ...DEFAULT_LIMITS, ...config, maxTotalMb: DEFAULT_LIMITS.maxTotalMb }), [config])
   const schema = useMemo(() => createSubmissionSchema(limits), [limits])
 
   const [state, setState] = useState<FormState>(() => loadDraft() ?? emptyState())

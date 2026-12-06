@@ -61,7 +61,7 @@ class CorsConfigTest {
     @Test
     void readsOriginsFromProperties() throws Exception {
         NashiProperties properties = new NashiProperties(new NashiProperties.CorsProps(List.of("https://nashi.example")),
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         MockHttpServletResponse response = send(new CorsConfig(properties).corsFilter(), request("GET", "https://nashi.example"));
 

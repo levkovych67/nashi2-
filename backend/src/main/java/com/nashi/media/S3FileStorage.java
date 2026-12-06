@@ -15,6 +15,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.net.URI;
+import java.nio.file.Path;
 
 /** {@link FileStorage} on AWS S3 or an S3-compatible server (MinIO). The bucket must already exist. */
 @Component
@@ -63,6 +64,12 @@ public class S3FileStorage implements FileStorage {
     public void put(String key, byte[] bytes, String contentType) {
         s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType).build(),
                 RequestBody.fromBytes(bytes));
+    }
+
+    @Override
+    public void putFile(String key, Path file, String contentType) {
+        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType).build(),
+                RequestBody.fromFile(file));
     }
 
     @Override

@@ -60,6 +60,9 @@ public class MongoIndexes implements ApplicationRunner {
         ensure(mongo.getCollection("submissions"),
                 Indexes.compoundIndex(Indexes.ascending("status"), Indexes.descending("createdAt")),
                 new IndexOptions().name("status_1_createdAt_-1"));
+        MongoCollection<Document> uploads = mongo.getCollection("uploads");
+        ensure(uploads, Indexes.ascending("createdAt"), new IndexOptions().name("createdAt_1"));
+        ensure(uploads, Indexes.ascending("sha256"), new IndexOptions().name("sha256_1"));
         ensure(mongo.getCollection("jobs_runs"),
                 Indexes.compoundIndex(Indexes.ascending("job"), Indexes.descending("startedAt")),
                 new IndexOptions().name("job_1_startedAt_-1"));

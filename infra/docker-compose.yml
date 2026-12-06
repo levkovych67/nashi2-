@@ -48,6 +48,9 @@ services:
         mc alias set local http://minio:9000 minioadmin minioadmin
         mc mb --ignore-existing local/nashi-v2
         mc anonymous set download local/nashi-v2/artists
+        # Unclaimed uploads of the profile form expire after 2 days; UploadCleanupJob removes them after 24 h, this
+        # is the fallback (D-163). Import replaces the bucket's lifecycle, so running it again changes nothing.
+        printf '%s' '{"Rules":[{"ID":"uploads-expire-2d","Status":"Enabled","Filter":{"Prefix":"uploads/"},"Expiration":{"Days":2}}]}' | mc ilm import local/nashi-v2
 
   backend:
     build:

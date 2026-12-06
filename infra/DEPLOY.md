@@ -54,11 +54,15 @@ docker compose -f infra/docker-compose.prod.yml down -v     # зупинити �
 - **Домен:** A-запис на IP сервера.
 - **S3 (AWS):** бакет у `eu-north-1`; IAM-користувач з `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` на
   `arn:aws:s3:::<бакет>/*` і `s3:ListBucket` на `arn:aws:s3:::<бакет>`. Публічно читається лише префікс `artists/`
-  (фото музикантів); `submissions/` лишається приватним. Політика бакета (і дозволити bucket policies у «Block public access»):
+  (фото митців); `uploads/` і `submissions/` лишаються приватними. Політика бакета (і дозволити bucket policies у «Block public access»):
   ```json
   {"Version": "2012-10-17", "Statement": [{"Sid": "PublicArtists", "Effect": "Allow", "Principal": "*",
     "Action": "s3:GetObject", "Resource": "arn:aws:s3:::<бакет>/artists/*"}]}
   ```
+  Правило життєвого циклу на префікс `uploads/` (файли форми, які так і не потрапили в заявку, D-163):
+  Management → Lifecycle rules → Create, prefix `uploads/`, «Expire current versions of objects» через 2 дні.
+  Основне прибирання робить backend щогодини (через 24 год); правило — запасне. Для MinIO в стеку його ставить
+  `minio-init` сам (розділ 4).
 - **Telegram:** **новий** бот у @BotFather (`/newbot`) — не бойовий бот V1, інакше два застосунки забиратимуть один
   одному оновлення. Додати бота в групу модерації адміністратором. Щоб бот бачив команди без `@ім'я_бота`:
   @BotFather → `/setprivacy` → Disable. ID групи: напишіть щось у групі й до старту backend виконайте
@@ -88,7 +92,7 @@ docker compose -f infra/docker-compose.prod.yml up -d --build --wait
 server {
     listen 80;
     server_name <домен>;
-    client_max_body_size 60m;            # заявка з фото — до 55 МБ
+    client_max_body_size 60m;            # стара заявка з фото — до 55 МБ; файл POST /uploads — до 21 МБ
 
     location / {
         proxy_pass http://127.0.0.1:4174;
@@ -140,11 +144,20 @@ DEPLOY_MINIO_PORT=9100
         proxy_set_header Host 127.0.0.1:9100;
         proxy_hide_header Set-Cookie;
         add_header Cache-Control "public, max-age=86400";
+        # Файли віддаються з типом, який визначив сервер; браузер не вгадує інший (D-162)
+        add_header X-Content-Type-Options "nosniff" always;
     }
 ```
 
 Фото тоді живуть лише на диску сервера (Docker-том `nashi-v2-prod_minio-data`), тож їх треба бекапити разом із
 базою (розділ 8).
+
+`minio-init` під час кожного `up` робить бакет, відкриває на читання лише `artists/` і ставить правило життєвого
+циклу: усе під `uploads/` видаляється через 2 дні (запасне до `UploadCleanupJob`, D-163). Перевірити:
+```bash
+docker compose -f infra/docker-compose.prod.yml run --rm --entrypoint sh minio-init -c \
+  'mc alias set local http://minio:9000 "$S3_USER" "$S3_PASSWORD" >/dev/null && mc ilm rule ls "local/$S3_BUCKET"'
+```
 
 ## 5. Перевірка
 
@@ -285,6 +298,23 @@ Settings → Secrets and variables → Actions:
   `nashi-v2-web` публічними в налаштуваннях пакета — секретів в образах немає, усе береться з `infra/.env`);
 - якщо пакети колись пушили вручну, а не цим пайплайном, крок **images** може отримати 403 на пуш: тоді в
   налаштуваннях кожного пакета → Manage Actions access додати репозиторій з роллю Write.
+
+## 5b. Файли заявок (D-158…D-171): що зробити руками на сервері
+
+Форма профілю (план `docs/plans/2026-12-05-01-self-submission-plan.md`) надсилає файли окремо, `POST /api/v2/uploads`,
+по одному, до 20 МБ. Їх приймає backend; S3 назовні лишається лише на читання. Що треба зробити один раз:
+
+1. **nginx сервера, `location /s3/`:** додати рядок `add_header X-Content-Type-Options "nosniff" always;` (див.
+   розділ 4), потім `sudo nginx -t && sudo systemctl reload nginx`. Перевірити:
+   `curl -sI https://<домен>/s3/<бакет>/artists/<будь-який файл> | grep -i nosniff`.
+2. **Життєвий цикл `uploads/`:** MinIO в стеку отримує правило сам під час деплою (`minio-init`). На AWS S3 — правило
+   з розділу 2 руками.
+3. **`client_max_body_size`:** змін не треба (60 МБ на обох nginx; файл — до 21 МБ).
+4. **Прапорець форми:** `NASHI_SUBMISSION_PROFILE_FLOW=true` в `infra/.env` і `up -d --wait` — лише коли сайт із новою
+   формою (етап D) уже на проді (D-171). До того backend приймає і стару multipart-заявку, і нову JSON-заявку.
+
+Запасний ліміт: незабрані завантаження за добу разом ≤ 5 ГБ (`NASHI_UPLOADS_UNCLAIMED_MAX_MB`), понад — `503`, щоб
+не заповнити диск MinIO. Скільки зараз: `db.uploads.aggregate([{$match:{claimedBy:null}},{$group:{_id:null,b:{$sum:"$bytes"}}}])`.
 
 ## Скільки файлів конфігурації
 

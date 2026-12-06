@@ -35,8 +35,23 @@ public class RateLimiter {
 
     /** Takes one token for {@code key} or throws {@link RateLimitedException} with the seconds until one is back. */
     public void check(RateLimitPolicy policy, String key) {
+        check(policy, key, 1);
+    }
+
+    /**
+     * Takes {@code tokens} tokens at once for {@code key} ({@code UPLOAD_MB} spends one per started megabyte), or
+     * none and throws {@link RateLimitedException} with the seconds until they are back. More tokens than the
+     * policy's capacity can never be taken: that is refused with the whole window.
+     */
+    public void check(RateLimitPolicy policy, String key, long tokens) {
+        if (tokens < 1) {
+            throw new IllegalArgumentException("tokens must be positive: " + tokens);
+        }
+        if (tokens > policy.capacity()) {
+            throw new RateLimitedException(policy.window().toSeconds());
+        }
         Bucket bucket = buckets.get(policy).get(key, k -> newBucket(policy));
-        ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+        ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(tokens);
         if (!probe.isConsumed()) {
             long seconds = (probe.getNanosToWaitForRefill() + 999_999_999L) / 1_000_000_000L;
             throw new RateLimitedException(Math.max(1, Math.min(seconds, policy.window().toSeconds())));

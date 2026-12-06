@@ -43,6 +43,21 @@ class S3FileStorageIT extends MongoIT {
     }
 
     @Test
+    void putsAFileFromDisk() throws java.io.IOException {
+        String key = "uploads/" + UUID.randomUUID() + "/audio.mp3";
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("nashi-test-", ".mp3");
+        byte[] bytes = "audio-bytes".getBytes(StandardCharsets.UTF_8);
+        try {
+            java.nio.file.Files.write(file, bytes);
+            storage.putFile(key, file, "audio/mpeg");
+            assertThat(storage.get(key)).isEqualTo(bytes);
+        } finally {
+            storage.delete(key);
+            java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
     void publicUrlUsesBaseUrl() {
         assertThat(storage.publicUrl("artists/a1/1.jpg")).isEqualTo(props.publicBaseUrl() + "/artists/a1/1.jpg");
     }

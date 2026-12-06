@@ -16,8 +16,7 @@ public class PublicConfigController {
                 new PublicConfig.MapConfig(p.map().regionMaxZoom(), p.map().placeMaxZoom(), p.map().minZoom(),
                         p.map().maxZoom()),
                 new PublicConfig.LikesConfig(p.likes().batchMax(), p.likes().flushMs()),
-                new PublicConfig.SubmissionConfig(p.submission().maxImages(), p.submission().maxImageMb(),
-                        p.submission().summaryMin(), p.submission().summaryMax()),
+                PublicConfig.SubmissionConfig.of(p.submission()),
                 null);
     }
 

@@ -31,7 +31,9 @@ tags:
   - name: places
     description: Довідник населених пунктів.
   - name: submissions
-    description: Пропозиції нових музикантів.
+    description: Пропозиції нових митців.
+  - name: uploads
+    description: Файли для заявки (портрет, фото, зображення й треки робіт), по одному, ще до надсилання заявки (D-160).
   - name: system
     description: Конфігурація і стан сервісу.
   - name: admin
@@ -561,6 +563,77 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
+  /uploads:
+    post:
+      operationId: createUpload
+      tags: [uploads]
+      summary: Завантаження одного файла для заявки
+      description: |
+        `multipart/form-data`: частина `file` (один файл) і частина `purpose` (`UploadPurpose`). Файл надсилається
+        одразу після вибору, а заявка (`createSubmission`, `SubmissionProfileRequest`) потім називає його за
+        `uploadId` (D-160). Обов'язковий заголовок `Content-Length` (тіло без нього — `400`, поле `file`).
+
+        Вид файла сервер визначає за першими байтами, а не за назвою чи заявленим типом (D-162): зображення — JPEG,
+        PNG, WebP (≤ 10 МБ, коротша сторона ≥ 300 px, ≤ 40 Мп; зберігається заново закодованим JPEG до 1600 px без
+        EXIF/GPS і мініатюрою 400 px); трек — MP3, M4A (AAC) (≤ 20 МБ, від 30 с до 12 хв; теги прибираються).
+        Вид, що не відповідає `purpose`, — `415`. Файл зберігається приватно 24 год (`expiresAt`); незабране за цей
+        час видаляється.
+
+        Обмеження (D-167): 40 файлів на годину і 300 МБ на добу з однієї IP (`429` з `Retry-After`); коли
+        незабраних завантажень за добу забагато, — `503`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: Один файл; ≤ 10 МБ для зображень, ≤ 20 МБ для треків.
+                purpose: { $ref: '#/components/schemas/UploadPurpose' }
+            encoding:
+              file: { contentType: 'image/jpeg, image/png, image/webp, audio/mpeg, audio/mp4' }
+      responses:
+        '201':
+          description: Файл прийнято
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadAccepted' }
+              example:
+                uploadId: Zm9vYmFyYmF6cXV4MTIzNA
+                kind: IMAGE
+                bytes: 2481035
+                width: 1600
+                height: 1200
+                durationSec: null
+                titleHint: null
+                expiresAt: '2026-12-07T10:15:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /uploads/{uploadId}:
+    delete:
+      operationId: deleteUpload
+      tags: [uploads]
+      summary: Прибрати завантажений файл
+      description: |
+        Людина прибрала файл із форми: завантаження видаляється одразу. Для невідомого, застарілого чи вже
+        використаного в заявці `uploadId` відповідь та сама (`204`), щоб не видавати, які id існують.
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '204':
+          description: Файлу більше немає
+
   /config/public:
     get:
       operationId: getPublicConfig
@@ -576,7 +649,18 @@ paths:
                 fragmentSeconds: 15
                 map: { regionMaxZoom: 7, placeMaxZoom: 10, minZoom: 5, maxZoom: 17 }
                 likes: { batchMax: 50, flushMs: 600 }
-                submission: { maxImages: 5, maxImageMb: 10, summaryMin: 30, summaryMax: 1000 }
+                submission:
+                  maxImages: 5
+                  maxImageMb: 10
+                  summaryMin: 30
+                  summaryMax: 1000
+                  maxPhotos: 4
+                  maxWorks: 12
+                  maxAudio: 5
+                  maxAudioMb: 20
+                  maxTotalMb: 150
+                  biographyMax: 6000
+                  profileFlow: false
                 turnstileSiteKey: null
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -1554,6 +1638,34 @@ components:
           type: string
           const: PENDING
 
+    UploadPurpose:
+      type: string
+      description: |
+        Для чого файл: PORTRAIT — портрет, PHOTO — ще одне фото, WORK_IMAGE — зображення роботи (обкладинка,
+        кадр, афіша), WORK_AUDIO — трек. Перші три приймають лише зображення, останній — лише аудіо.
+      enum: [PORTRAIT, PHOTO, WORK_IMAGE, WORK_AUDIO]
+    UploadKind:
+      type: string
+      description: Що в завантаженні, за вмістом файла.
+      enum: [IMAGE, AUDIO]
+    UploadAccepted:
+      type: object
+      description: |
+        `uploadId` — 128 випадкових біт у base64url; його називає заявка до `expiresAt`. `bytes` — розмір файла,
+        як його надіслали. `width`/`height` — збереженого зображення (довша сторона ≤ 1600), `null` для треку;
+        `durationSec` — тривалість треку, `titleHint` — назва з тегів треку (щоб підставити назву роботи) або `null`;
+        обидва `null` для зображення.
+      required: [uploadId, kind, bytes, width, height, durationSec, titleHint, expiresAt]
+      properties:
+        uploadId: { type: string, pattern: '^[A-Za-z0-9_-]{22}$' }
+        kind: { $ref: '#/components/schemas/UploadKind' }
+        bytes: { type: integer, format: int64, minimum: 1 }
+        width: { type: [integer, 'null'], minimum: 1 }
+        height: { type: [integer, 'null'], minimum: 1 }
+        durationSec: { type: [integer, 'null'], minimum: 0 }
+        titleHint: { type: [string, 'null'], maxLength: 200 }
+        expiresAt: { type: string, format: date-time }
+
     PublicConfig:
       type: object
       required: [fragmentSeconds, map, likes, submission, turnstileSiteKey]
@@ -1575,12 +1687,25 @@ components:
             flushMs: { type: integer }
         submission:
           type: object
-          required: [maxImages, maxImageMb, summaryMin, summaryMax]
+          description: |
+            Межі заявки. `maxImages` — фото старої форми (multipart); нова форма профілю (D-159, D-161): портрет,
+            ще до `maxPhotos` фото, до `maxWorks` робіт, з них до `maxAudio` треків, зображення ≤ `maxImageMb`,
+            трек ≤ `maxAudioMb`, усі файли разом ≤ `maxTotalMb`, біографія ≤ `biographyMax` символів.
+            `profileFlow` — сайт показує нову форму профілю (D-171); бекенд приймає обидва тіла заявки незалежно від нього.
+          required: [maxImages, maxImageMb, summaryMin, summaryMax, maxPhotos, maxWorks, maxAudio, maxAudioMb,
+            maxTotalMb, biographyMax, profileFlow]
           properties:
             maxImages: { type: integer }
             maxImageMb: { type: integer }
             summaryMin: { type: integer }
             summaryMax: { type: integer }
+            maxPhotos: { type: integer, minimum: 0 }
+            maxWorks: { type: integer, minimum: 1 }
+            maxAudio: { type: integer, minimum: 0 }
+            maxAudioMb: { type: integer, minimum: 1 }
+            maxTotalMb: { type: integer, minimum: 1 }
+            biographyMax: { type: integer, minimum: 0 }
+            profileFlow: { type: boolean }
         turnstileSiteKey: { type: [string, 'null'] }
 
     Health:

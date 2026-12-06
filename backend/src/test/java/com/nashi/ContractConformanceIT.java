@@ -45,7 +45,7 @@ class ContractConformanceIT extends MongoIT {
             "getMapPlaces", "getFilters", "getPublicConfig", "addLikes",
             "createSubmission", "getFragment",
             "listEnrichmentTargets", "putArtistEnrichment", "deleteArtistEnrichment",
-            "getMapDots", "getMapDetails", "startWikiImport", "getWikiImport");
+            "getMapDots", "getMapDetails", "startWikiImport", "getWikiImport", "createUpload", "deleteUpload");
 
     /** Schemas whose property names are compared: the response/request bodies of the implemented operations. */
     private static final List<String> SCHEMAS = List.of(
@@ -57,12 +57,12 @@ class ContractConformanceIT extends MongoIT {
             "EnrichmentTargetsPage", "EnrichmentTarget", "EnrichmentStamp", "EnrichmentInput", "BiographyInput",
             "ImageInput", "LinkInput", "EnrichmentResult", "SkippedImage",
             "MapDots", "MapDetails", "WorkImage", "WikiImportRequest", "WikiImportStarted", "WikiImportStatus",
-            "WikiImportRun");
+            "WikiImportRun", "UploadAccepted");
 
     private static final List<String> ENUMS = List.of(
             "Region", "MusicianKind", "OriginBasis", "PinPrecision", "AudioSource", "LinkPlatform", "LinkGroup",
             "PlaceType", "WorkType", "FilterType", "MusicProvider", "MusicEmbedKind", "ProductKind", "ArtistStatus",
-            "ArtistSource", "Discipline", "Gender");
+            "ArtistSource", "Discipline", "Gender", "UploadPurpose", "UploadKind");
 
     private static final String SERVER_PREFIX = "/api/v2";
 
@@ -70,8 +70,8 @@ class ContractConformanceIT extends MongoIT {
     private RestTestClient http;
 
     @Test
-    void allNineteenOperationsAreCovered() {
-        assertThat(IMPLEMENTED_OPERATIONS).hasSize(19).doesNotHaveDuplicates();
+    void allTwentyOneOperationsAreCovered() {
+        assertThat(IMPLEMENTED_OPERATIONS).hasSize(21).doesNotHaveDuplicates();
     }
 
     @Test

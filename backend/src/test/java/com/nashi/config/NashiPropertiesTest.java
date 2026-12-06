@@ -20,7 +20,9 @@ class NashiPropertiesTest {
         assertEquals(15, props.audio().fragmentSeconds());
         assertEquals(new NashiProperties.MapProps(7, 10, 5, 17), props.map());
         assertEquals(new NashiProperties.LikesProps(50, 600), props.likes());
-        assertEquals(new NashiProperties.SubmissionProps(5, 10, 30, 1000), props.submission());
+        assertEquals(new NashiProperties.SubmissionProps(5, 10, 30, 1000, 4, 12, 5, 20, 150, 6000, false),
+                props.submission());
+        assertEquals(new NashiProperties.UploadProps(5120, java.time.Duration.ofHours(24)), props.uploads());
         assertEquals(List.of(), props.cors().allowedOrigins());
         assertNull(props.security().ipHashSecret());
         assertNull(props.siteBaseUrl());

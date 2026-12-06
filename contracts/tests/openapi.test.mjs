@@ -42,7 +42,8 @@ test('all agreed schemas and enums exist', () => {
     'MusicEmbedKind', 'MusicEmbed', 'Project', 'ProductKind', 'Product', 'ArtistStatus', 'ArtistSource',
     'EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput', 'ImageInput',
     'LinkInput', 'EnrichmentResult', 'SkippedImage', 'Discipline', 'Gender', 'WorkImage', 'MapDots', 'MapDetails',
-    'WikiImportRequest', 'WikiImportStarted', 'WikiImportStatus', 'WikiImportRun'];
+    'WikiImportRequest', 'WikiImportStarted', 'WikiImportStatus', 'WikiImportRun', 'UploadPurpose', 'UploadKind',
+    'UploadAccepted'];
   for (const n of names) assert.ok(S[n], `missing schema ${n}`);
 });
 
@@ -67,11 +68,11 @@ test('enums match 02-contracts section 2', () => {
     'BANDCAMP', 'YOUTUBE', 'WIKIPEDIA', 'WEBSITE', 'INSTAGRAM', 'FACEBOOK', 'TIKTOK', 'TELEGRAM', 'X', 'OTHER']);
 });
 
-test('every operation has an operationId from the agreed list (19, no more, no less)', () => {
+test('every operation has an operationId from the agreed list (21, no more, no less)', () => {
   const expected = ['getMapPins', 'getMapDots', 'getMapDetails', 'getMapRegions', 'getMapPlaces', 'getFilters',
     'listMusicians', 'getMusician', 'getFragment', 'addLikes', 'searchPlaces', 'createSubmission', 'getPublicConfig',
     'getHealth', 'listEnrichmentTargets', 'putArtistEnrichment', 'deleteArtistEnrichment', 'startWikiImport',
-    'getWikiImport'];
+    'getWikiImport', 'createUpload', 'deleteUpload'];
   const ids = operations().map((o) => o.op.operationId);
   assert.deepEqual([...ids].sort(), [...expected].sort());
   assert.equal(new Set(ids).size, ids.length);
@@ -83,7 +84,7 @@ test('paths and methods match section 2', () => {
     'GET /config/public', 'GET /filters', 'GET /health', 'GET /map/pins', 'GET /map/dots', 'GET /map/details',
     'GET /map/places', 'GET /map/regions',
     'GET /musicians', 'GET /musicians/{id}/fragment', 'GET /musicians/{slug}', 'GET /places/search',
-    'POST /musicians/{id}/likes', 'POST /submissions',
+    'POST /musicians/{id}/likes', 'POST /submissions', 'POST /uploads', 'DELETE /uploads/{uploadId}',
     'GET /admin/enrichment/artists', 'PUT /admin/enrichment/artists/{id}', 'DELETE /admin/enrichment/artists/{id}',
     'POST /admin/wiki-import', 'GET /admin/wiki-import',
   ].sort());
@@ -393,12 +394,21 @@ test('Problem schema has RFC 9457 fields, code enum and errors[]', () => {
 test('PublicConfig and Health shapes', () => {
   assert.deepEqual(Object.keys(S.PublicConfig.properties).sort(),
     ['fragmentSeconds', 'likes', 'map', 'submission', 'turnstileSiteKey']);
+  const sub = S.PublicConfig.properties.submission;
+  const fields = ['maxImages', 'maxImageMb', 'summaryMin', 'summaryMax', 'maxPhotos', 'maxWorks', 'maxAudio',
+    'maxAudioMb', 'maxTotalMb', 'biographyMax', 'profileFlow'];
+  assert.deepEqual(Object.keys(sub.properties).sort(), [...fields].sort());
+  assert.deepEqual([...sub.required].sort(), [...fields].sort());
+  assert.equal(sub.properties.profileFlow.type, 'boolean');
+  const example = spec.paths['/config/public'].get.responses['200'].content['application/json'].example.submission;
+  assert.deepEqual(example, {maxImages: 5, maxImageMb: 10, summaryMin: 30, summaryMax: 1000, maxPhotos: 4, maxWorks: 12,
+    maxAudio: 5, maxAudioMb: 20, maxTotalMb: 150, biographyMax: 6000, profileFlow: false}, 'the defaults of D-161');
   assert.deepEqual(S.Health.properties.status.enum, ['UP', 'DOWN']);
 });
 
 test('every response with a JSON example has examples; successful 200s carry examples', () => {
   for (const { path, method, op } of operations()) {
-    const r = op.responses['200'] ?? op.responses['202'];
+    const r = op.responses['200'] ?? op.responses['201'] ?? op.responses['202'];
     if (!r) {
       assert.deepEqual(Object.keys(op.responses).filter((c) => /^2/.test(c)), ['204'], `${method} ${path} success`);
       continue;
@@ -555,4 +565,26 @@ test('the Wikipedia import of a discipline (D-136, D-150): request, started, sta
   assert.equal(r.items.$ref, '#/components/schemas/Discipline');
   assert.deepEqual([...S.WikiImportRun.required].sort(), ['finishedAt', 'report', 'startedAt', 'status', 'summary']);
   assert.ok(S.WikiImportStatus.properties.lastRun.anyOf.some((x) => x.type === 'null'), 'lastRun nullable');
+});
+
+test('uploads (D-160…D-163, D-167): one file with its purpose, 201 UploadAccepted; DELETE is always 204', () => {
+  const op = spec.paths['/uploads'].post;
+  const mp = op.requestBody.content['multipart/form-data'];
+  assert.deepEqual([...mp.schema.required].sort(), ['file', 'purpose']);
+  assert.equal(mp.schema.properties.file.type, 'string');
+  assert.equal(mp.schema.properties.purpose.$ref, '#/components/schemas/UploadPurpose');
+  assert.deepEqual(Object.keys(op.responses).sort(), ['201', '400', '413', '415', '429', '503']);
+  assert.equal(op.responses['201'].content['application/json'].schema.$ref, '#/components/schemas/UploadAccepted');
+  assert.deepEqual(S.UploadPurpose.enum, ['PORTRAIT', 'PHOTO', 'WORK_IMAGE', 'WORK_AUDIO']);
+  assert.deepEqual(S.UploadKind.enum, ['IMAGE', 'AUDIO']);
+  const a = S.UploadAccepted;
+  assert.deepEqual([...a.required].sort(), Object.keys(a.properties).sort(), 'UploadAccepted: every field required');
+  assert.deepEqual(Object.keys(a.properties).sort(),
+    ['bytes', 'durationSec', 'expiresAt', 'height', 'kind', 'titleHint', 'uploadId', 'width']);
+  for (const f of ['width', 'height', 'durationSec', 'titleHint']) assert.ok(nullable(a.properties[f]), `${f} nullable`);
+  assert.equal(a.properties.uploadId.pattern, '^[A-Za-z0-9_-]{22}$');
+  const del = spec.paths['/uploads/{uploadId}'].delete;
+  assert.deepEqual(Object.keys(del.responses), ['204']);
+  assert.equal(del.parameters[0].name, 'uploadId');
+  assert.equal(del.parameters[0].in, 'path');
 });

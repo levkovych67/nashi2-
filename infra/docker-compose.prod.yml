@@ -64,12 +64,15 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      # Only artists/ is public; submissions/ stays private (the bot sends those photos itself)
+      # Only artists/ is public; uploads/ and submissions/ stay private (the bot sends those files itself).
+      # uploads/ expires after 2 days: the fallback of UploadCleanupJob (24 h, D-163); import replaces the bucket's
+      # lifecycle, so running it on every deploy changes nothing.
       - |
         set -e
         mc alias set local http://minio:9000 "$$S3_USER" "$$S3_PASSWORD"
         mc mb --ignore-existing "local/$$S3_BUCKET"
         mc anonymous set download "local/$$S3_BUCKET/artists"
+        printf '%s' '{"Rules":[{"ID":"uploads-expire-2d","Status":"Enabled","Filter":{"Prefix":"uploads/"},"Expiration":{"Days":2}}]}' | mc ilm import "local/$$S3_BUCKET"
 
   backend:
     image: ${DEPLOY_IMAGE_PREFIX:-nashi-v2}-backend:${DEPLOY_IMAGE_TAG:-local}

@@ -89,4 +89,37 @@ class RateLimiterTest {
                 .isInstanceOfSatisfying(RateLimitedException.class,
                         e -> assertThat(e.retryAfterSeconds()).isBetween(1L, 3600L));
     }
+
+    @Test
+    void uploadsAllow40PerHour() {
+        for (int i = 0; i < 40; i++) {
+            limiter.check(RateLimitPolicy.UPLOADS, "1.1.1.1");
+        }
+        assertThatThrownBy(() -> limiter.check(RateLimitPolicy.UPLOADS, "1.1.1.1"))
+                .isInstanceOfSatisfying(RateLimitedException.class,
+                        e -> assertThat(e.retryAfterSeconds()).isBetween(1L, 3600L));
+    }
+
+    @Test
+    void takesSeveralTokensAtOnceAndNoneWhenTheyAreNotThere() {
+        limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 290);
+        assertThatThrownBy(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 11))
+                .isInstanceOfSatisfying(RateLimitedException.class,
+                        e -> assertThat(e.retryAfterSeconds()).isBetween(1L, 86_400L));
+        // the refused 11 were not taken: 10 are still there
+        assertThatCode(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 10)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 1))
+                .isInstanceOf(RateLimitedException.class);
+        clock.advance(Duration.ofDays(1));
+        assertThatCode(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 300)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void moreTokensThanTheCapacityAreNeverGiven() {
+        assertThatThrownBy(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 301))
+                .isInstanceOfSatisfying(RateLimitedException.class,
+                        e -> assertThat(e.retryAfterSeconds()).isEqualTo(86_400L));
+        assertThatThrownBy(() -> limiter.check(RateLimitPolicy.UPLOAD_MB, "1.1.1.1", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

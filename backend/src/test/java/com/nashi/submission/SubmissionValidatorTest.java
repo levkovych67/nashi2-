@@ -36,8 +36,8 @@ class SubmissionValidatorTest {
             when(places.find(id)).thenReturn(Optional.of(
                     new Place(id, "Місто", "місто", PlaceType.CITY, Region.LVIV, null, null, null)));
         }
-        var props = new NashiProperties(null, null, null, null, new NashiProperties.SubmissionProps(5, 10, 30, 1000),
-                null, null, null, null);
+        var props = new NashiProperties(null, null, null, null, new NashiProperties.SubmissionProps(5, 10, 30, 1000,
+                4, 12, 5, 20, 150, 6000, false), null, null, null, null, null);
         validator = new SubmissionValidator(places, Validation.buildDefaultValidatorFactory().getValidator(), props);
     }
 
