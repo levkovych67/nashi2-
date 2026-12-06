@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { activatePin, LVIV, mapEl, originNoticeText, tapDots } from './helpers/map'
+import { activatePin, LVIV, mapEl, originNoticeText, ptext, tapDots, text } from './helpers/map'
 
 // D-152 (map.origin-notice = INFO_BUTTON): no bar under the map; the «i» beside the sound shows what a pin marks in a
 // hint under the buttons, on every level. The musician's card and profile keep the text always in view.
@@ -43,4 +43,18 @@ test('the «i» beside the sound explains the pin on every level; the card keeps
   await expect(preview).toBeHidden()
   await page.goto('/?musician=okean-elzy')
   await expect(page.getByTestId('musician-preview').getByTestId('musician-origin').getByTestId('origin-notice')).toHaveText(originNoticeText)
+})
+
+// D-170: with the profile form on (D-171; the mock turns it on), the hint ends with «Запропонувати себе →».
+test('the «i» hint links «Запропонувати себе →» to the window over the same map, past the choice', async ({ page }) => {
+  await page.goto('/?region=LVIV')
+  await expect(page.locator('.n-map-stage')).toHaveAttribute('data-dots', /^[1-9]/)
+  await page.getByRole('button', { name: text('map.originInfo') }).click()
+  await page.getByTestId('origin-hint').getByRole('link', { name: text('map.suggestSelf') }).click()
+  await expect(page).toHaveURL(/\/suggest\?region=LVIV&discipline=MUSIC&who=self$/)
+  await expect(page.getByTestId('suggest-choice')).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: ptext('profile.relation.SELF') })).toBeChecked()
+  // closing goes Back to that map
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/\?region=LVIV&discipline=MUSIC$/)
 })

@@ -75,6 +75,13 @@
   gap: var(--n-space-4);
 }
 
+/* «Запропонувати себе» and «Запропонувати митця» side by side, wrapping on a phone (D-158) */
+.n-musician__cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--n-space-3);
+}
+
 /* Header: big e-UkraineHead name outside the cards, metadata in thin grey lines */
 .n-musician__header {
   display: flex;

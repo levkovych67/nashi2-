@@ -12,6 +12,8 @@ import MapPage from './MapPage'
 // The map page without the map: no WebGL in jsdom, and the controller is a still picture with recording handlers, so a
 // test sees every action the page asks for (D-152, D-153).
 vi.mock('../ui/map/MapView', () => ({ MapView: ({ children }: { children: ReactNode }) => <div data-testid="map">{children}</div> }))
+// the profile form's flag (D-171) for the «i»'s «Запропонувати себе →»; no query client here
+vi.mock('../api/queries', async (importOriginal) => ({ ...(await importOriginal<object>()), usePublicConfig: () => ({ data: undefined }) }))
 vi.mock('../ui/map/MapOverlays', () => ({ MapOverlays: () => null }))
 vi.mock('../ui/map/MapMarkers', () => ({ MapMarkers: () => null }))
 vi.mock('../ui/map/PinDots', () => ({ DOTS_LAYER_ID: 'dots', PinDots: () => null }))

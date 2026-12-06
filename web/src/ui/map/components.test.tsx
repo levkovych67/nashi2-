@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { components } from '../../api/types.gen'
 import { DesignContext, loadDesignConfig } from '../../core/design/config'
@@ -282,6 +283,21 @@ describe('OriginInfo (map.origin-notice = INFO_BUTTON, D-152)', () => {
     expect(info().getAttribute('aria-label')).toBe('Що означають позначки')
     rerender(<OriginInfo selected={[]} />)
     expect(screen.getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
+  })
+
+  it('with the profile form on it ends with «Запропонувати себе →», to the window over this map past the choice (D-170)', () => {
+    render(
+      <MemoryRouter initialEntries={['/?region=LVIV']}>
+        <OriginInfo suggestSelf />
+      </MemoryRouter>,
+    )
+    fireEvent.click(info())
+    const link = within(screen.getByTestId('origin-hint')).getByRole('link', { name: DEFAULT_COPY['map.suggestSelf'] })
+    expect(link.getAttribute('href')).toBe('/suggest?region=LVIV&who=self')
+    cleanup()
+    render(<OriginInfo />)
+    fireEvent.click(info())
+    expect(screen.queryByTestId('origin-hint-suggest')).toBeNull()
   })
 
   it('Escape or a tap anywhere else (the map) hides it; a tap on the hint keeps it', () => {

@@ -476,4 +476,16 @@ test.describe('the profile form (profileFlow on)', () => {
     await page.getByRole('button', { name: ptext('profile.upload.cancel', { name: 'slow[msw:slow].png' }) }).click()
     await expect(page.getByTestId('field-photoUploadIds').getByTestId('upload-row')).toHaveCount(0)
   })
+
+  test('the About page has both entries; ?who= skips the choice and is dropped on the way out', async ({ page }) => {
+    await page.goto('/about')
+    const block = page.getByTestId('about-suggest')
+    await expect(block.getByRole('link', { name: text('about.suggestSelf') })).toHaveAttribute('href', '/suggest?who=self')
+    await block.getByRole('link', { name: text('submit.title') }).click()
+    await expect(page).toHaveURL(/\/suggest\?who=other$/)
+    await expect(page.getByTestId('suggest-choice')).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: ptext('profile.relation.OTHER') })).toBeChecked()
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/(\?discipline=MUSIC)?$/)
+  })
 })

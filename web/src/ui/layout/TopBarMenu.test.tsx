@@ -59,7 +59,7 @@ describe('TopBarMenu', () => {
     renderBar('/?region=LVIV')
     const plus = screen.getByTestId('suggest-open')
     expect(plus.getAttribute('href')).toBe('/suggest?region=LVIV')
-    expect(plus.getAttribute('aria-label')).toBe('Запропонувати музиканта')
+    expect(plus.getAttribute('aria-label')).toBe('Запропонувати митця')
     expect(plus.getAttribute('aria-expanded')).toBe('false')
     expect(plus.dataset.open).toBeUndefined()
     // two strokes; the vertical one is the one that turns
@@ -103,13 +103,13 @@ describe('TopBarMenu', () => {
 
   it('suggesting a musician is its own round «+» before the bell, named by its label (D-118)', () => {
     renderBar()
-    const plus = screen.getByRole('link', { name: 'Запропонувати музиканта' })
+    const plus = screen.getByRole('link', { name: 'Запропонувати митця' })
     expect(plus.getAttribute('href')).toBe('/suggest')
-    expect(plus.getAttribute('title')).toBe('Запропонувати музиканта')
+    expect(plus.getAttribute('title')).toBe('Запропонувати митця')
     expect(plus.classList.contains('n-button--icon')).toBe(true)
     expect(plus.textContent).toBe('')
     expect(plus.compareDocumentPosition(screen.getByTestId('recent-open')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: 'Запропонувати музиканта' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'Запропонувати митця' })).toHaveLength(1)
   })
 
   it('the right side is the «+», the bell and the slot, which starts at Цибуля and has no bell of its own (D-121)', () => {

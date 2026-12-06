@@ -171,7 +171,7 @@ export const DECISIONS = [
   decision(
     'submission.form',
     'Заявки',
-    'Пропозиція музиканта',
+    'Пропозиція митця',
     'Як заповнити й перевірити заявку?',
     'SINGLE_PAGE',
     'WIZARD',

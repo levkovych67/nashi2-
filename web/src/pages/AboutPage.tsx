@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { usePublicConfig } from '../api/queries'
 import { useCopy } from '../core/i18n/copy'
 import { ExternalLink } from '../ui/musician/ExternalLink'
 import '../ui/musician/musician.css'
@@ -12,8 +13,13 @@ const FONT_LICENSE_URL = 'https://thedigital.gov.ua/fonts'
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'
 const OPENMAPTILES_URL = 'https://openmaptiles.org/'
 
+/**
+ * About the project: what the map is, the data sources and licences, and the way to suggest an artist — with the
+ * profile form on (D-158, D-171) both entries, «Запропонувати себе» and «Запропонувати митця».
+ */
 export default function AboutPage() {
   const t = useCopy()
+  const profileFlow = usePublicConfig().data?.submission.profileFlow === true
   return (
     <div className="n-musician" data-testid="about-page">
       <div className="n-musician__page n-musician__page--doc">
@@ -38,11 +44,22 @@ export default function AboutPage() {
             </li>
           </ul>
         </section>
-        <div className="n-card n-musician__text n-musician__cta">
-          <p className="n-musician__paragraph">{t('about.suggest')}</p>
-          <Link className="n-button n-button--primary" to="/suggest">
-            {t('submit.title')}
-          </Link>
+        <div className="n-card n-musician__text n-musician__cta" data-testid="about-suggest">
+          <p className="n-musician__paragraph">{t(profileFlow ? 'about.suggestProfile' : 'about.suggest')}</p>
+          {profileFlow ? (
+            <div className="n-musician__cta-actions">
+              <Link className="n-button n-button--primary" to="/suggest?who=self">
+                {t('about.suggestSelf')}
+              </Link>
+              <Link className="n-button" to="/suggest?who=other">
+                {t('submit.title')}
+              </Link>
+            </div>
+          ) : (
+            <Link className="n-button n-button--primary" to="/suggest">
+              {t('submit.title')}
+            </Link>
+          )}
         </div>
       </div>
     </div>

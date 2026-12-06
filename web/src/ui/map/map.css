@@ -796,6 +796,13 @@
   transform: translateY(1px);
 }
 
+.n-origin-info__suggest {
+  align-self: flex-start;
+  color: inherit;
+  font-size: var(--n-font-size-xs);
+  font-weight: var(--n-font-weight-medium);
+}
+
 .n-origin-info__dot--submitted {
   background: var(--n-color-pin-submitted, #ffc107);
   box-shadow: 0 0 0 1px var(--n-color-pin-submitted-ring, #6b4e00);

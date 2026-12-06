@@ -166,6 +166,9 @@ test('the profile form: the choice and every step have no serious or critical vi
   const photo = new URL('./files/photo1.jpg', import.meta.url).pathname
   const next = () => page.getByRole('button', { name: text('submit.next') }).click()
   const step = (id: string) => expect(page.getByTestId('step-title')).toHaveAttribute('data-step', id)
+  await page.goto('/about')
+  await expect(page.getByTestId('about-suggest').getByRole('link')).toHaveCount(2)
+  expect(await violations(page), 'about with both entries').toEqual([])
   await page.goto('/suggest')
   await expect(page.getByTestId('suggest-choice')).toBeVisible()
   expect(await violations(page), 'choice').toEqual([])

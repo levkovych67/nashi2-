@@ -53,7 +53,7 @@
   "filters.reset": "Скинути",
   "filters.apply": "Застосувати",
   "list.empty": "Митців за цим запитом не знайдено.",
-  "submit.title": "Запропонувати музиканта",
+  "submit.title": "Запропонувати митця",
   "submit.intro": "Додайте виконавця до музичної карти України.",
   "submit.field.name.label": "Ім’я або назва гурту",
   "submit.field.name.hint": "Від 2 до 100 символів.",

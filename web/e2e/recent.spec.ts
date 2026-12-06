@@ -87,7 +87,7 @@ test('the slot turns from Цибуля to Дріл Мото, and only its active
 
 test('the «+», the bell and the slot are round 44 × 44 icon buttons named by their labels; no menu (D-121)', async ({ page }) => {
   await page.goto('/about')
-  // the About page has its own «Запропонувати музиканта» call to action: the bar's «+» by its test id, then its name
+  // the About page has its own «Запропонувати себе» and «Запропонувати митця» buttons: the bar's «+» by its test id, then its name
   const plus = page.getByTestId('suggest-open')
   await expect(plus).toHaveAccessibleName(text('submit.title'))
   await expect(plus).toHaveAttribute('title', text('submit.title'))

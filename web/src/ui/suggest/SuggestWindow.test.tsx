@@ -40,7 +40,7 @@ afterEach(() => {
 describe('SuggestWindow (D-122)', () => {
   it('a modal window named by its title, the form inside; the map under the bar inert, the bar not', () => {
     const { main } = setup()
-    const dialog = screen.getByRole('dialog', { name: 'Запропонувати музиканта' })
+    const dialog = screen.getByRole('dialog', { name: 'Запропонувати митця' })
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.id).toBe('suggest-window')
     expect(screen.getByTestId('fake-form')).toBeTruthy()
@@ -128,7 +128,7 @@ describe('SuggestWindow (D-122)', () => {
 
   it('with config.submission.profileFlow it holds the profile form, lazily: the choice first (D-158, D-171)', async () => {
     setup({ profileFlow: true })
-    expect(screen.getByRole('dialog', { name: 'Запропонувати музиканта' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Запропонувати митця' })).toBeTruthy()
     const choice = await screen.findByTestId('suggest-choice')
     expect(within(choice).getAllByRole('button').map((b) => b.querySelector('strong')?.textContent)).toEqual(['Запропонувати себе', 'Запропонувати митця'])
     expect(screen.queryByTestId('fake-form')).toBeNull()

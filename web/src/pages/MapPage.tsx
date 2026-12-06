@@ -1,5 +1,6 @@
 import { Suspense, type CSSProperties } from 'react'
 import { Outlet } from 'react-router-dom'
+import { usePublicConfig } from '../api/queries'
 import { useDesign } from '../core/design/config'
 import { isDisciplineBar } from '../core/map/disciplineBar'
 import { isPinMorph } from '../core/map/pinMorph'
@@ -34,6 +35,7 @@ export default function MapPage() {
   const morph = map.dots ? (isPinMorph(variant) ? variant : 'BUBBLE') : null
   // map.origin-notice (D-152): INFO_BUTTON — the «i» beside the sound; any other value keeps the bar under the map
   const originInfo = design.variant('map.origin-notice') === 'INFO_BUTTON'
+  const profileFlow = usePublicConfig().data?.submission.profileFlow === true
   // map.discipline-bar (D-153): the look of the artist types' buttons at the bottom; they toggle the discipline filter
   const barVariant = design.variant('map.discipline-bar')
   const disciplineBar = isDisciplineBar(barVariant) ? barVariant : 'ICON_ROW'
@@ -94,7 +96,7 @@ export default function MapPage() {
               <>
                 <SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />
                 <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
-                {originInfo && <OriginInfo selected={map.selectedDisciplines} />}
+                {originInfo && <OriginInfo selected={map.selectedDisciplines} suggestSelf={profileFlow} />}
               </>
             }
             status={<MapStatus loading={map.loading} error={map.loadError} onRetry={handlers.retryLoad} />}
