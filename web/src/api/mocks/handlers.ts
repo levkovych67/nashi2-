@@ -6,6 +6,7 @@ import mapDots from '../../../../contracts/fixtures/map-dots.json'
 import mapDetails from '../../../../contracts/fixtures/map-details.json'
 import mapRegions from '../../../../contracts/fixtures/map-regions.json'
 import { mapPart } from './mapParts'
+import { readUpload } from './multipart'
 import mapPlaces from '../../../../contracts/fixtures/map-places.json'
 import filters from '../../../../contracts/fixtures/filters.json'
 import placesSearch from '../../../../contracts/fixtures/places-search.json'
@@ -186,14 +187,10 @@ export const handlers = [
   // One file of the profile form (02-contracts 2.15): its kind from the purpose, a fixed size, 24 h to use it.
   // A file named `*[msw:415]*` is refused as the wrong kind.
   http.post(url('/uploads'), async ({ request }) => {
-    const form = await request.formData()
-    const file = form.get('file')
-    const purpose = String(form.get('purpose') ?? '')
-    // not instanceof: in tests the request's File comes from another realm than the page's Blob
-    if (file === null || typeof file === 'string' || file.size === 0) {
-      return problem(400, 'VALIDATION_FAILED', 'Некоректні дані')
-    }
-    const name = file.name ?? ''
+    const { file, fields } = await readUpload(request)
+    const purpose = fields.purpose ?? ''
+    if (file === null || file.size === 0) return problem(400, 'VALIDATION_FAILED', 'Некоректні дані')
+    const name = file.name
     if (name.includes('[msw:415]')) return problem(415, 'UNSUPPORTED_MEDIA_TYPE', 'Непідтримуваний формат')
     const audio = purpose === 'WORK_AUDIO'
     await delay(300)
