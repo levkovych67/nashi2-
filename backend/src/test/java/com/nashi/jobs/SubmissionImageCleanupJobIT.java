@@ -146,4 +146,36 @@ class SubmissionImageCleanupJobIT extends MongoIT {
     }
 
     private String badKey;
+
+    /** A profile submission (D-164): its files in fileKeys, a contact e-mail. */
+    private Submission insertProfile(SubmissionStatus status, Duration decidedAgo) {
+        String id = new ObjectId().toHexString();
+        List<String> keys = List.of("submissions/" + id + "/u1.jpg", "submissions/" + id + "/u1-thumb.jpg",
+                "submissions/" + id + "/u2.mp3");
+        keys.forEach(this::put);
+        return submissions.save(Submission.builder().id(id).status(status).name("Test")
+                .schemaVersion(Submission.PROFILE_SCHEMA).fileKeys(keys).contactEmail("maria@example.com")
+                .createdAt(clock.instant().minus(Duration.ofDays(60)))
+                .decidedAt(clock.instant().minus(decidedAgo)).build());
+    }
+
+    @Test
+    void deletesTheFilesOfProfileSubmissionsAndTheEmailOfRejectedOnes() {
+        Submission rejected = insertProfile(SubmissionStatus.REJECTED, Duration.ofDays(31));
+        Submission approved = insertProfile(SubmissionStatus.APPROVED, Duration.ofDays(31));
+        Submission recent = insertProfile(SubmissionStatus.REJECTED, Duration.ofDays(5));
+
+        assertThat(job.run()).isEqualTo(2);
+
+        for (Submission s : List.of(rejected, approved)) {
+            s.getFileKeys().forEach(k -> assertThat(exists(k)).as(k).isFalse());
+            assertThat(submissions.findById(s.getId()).orElseThrow().getFileKeys()).isEmpty();
+        }
+        assertThat(submissions.findById(rejected.getId()).orElseThrow().getContactEmail()).as("D-168").isNull();
+        assertThat(submissions.findById(approved.getId()).orElseThrow().getContactEmail())
+                .as("kept while the artist exists").isEqualTo("maria@example.com");
+        recent.getFileKeys().forEach(k -> assertThat(exists(k)).isTrue());
+        assertThat(submissions.findById(recent.getId()).orElseThrow().getContactEmail()).isNotNull();
+        assertThat(job.run()).as("nothing left to do").isZero();
+    }
 }

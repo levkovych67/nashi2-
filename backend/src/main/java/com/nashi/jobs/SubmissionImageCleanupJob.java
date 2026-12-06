@@ -15,15 +15,19 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Nightly at 04:30 Kyiv time: removes the {@code submissions/...} photos of {@code REJECTED} and {@code APPROVED}
- * submissions decided more than {@value #RETENTION_DAYS} days ago. Approved photos live on under {@code artists/...}
- * (copied at approval) and are never touched. Deletion is best effort per key; {@code imageKeys} is emptied with a
- * targeted {@code $set}, only for submissions whose keys were all deleted, so a failed one is retried next night.
+ * Nightly at 04:30 Kyiv time: removes the {@code submissions/...} files of {@code REJECTED} and {@code APPROVED}
+ * submissions decided more than {@value #RETENTION_DAYS} days ago: the photos of the old form ({@code imageKeys}) and
+ * every file of the profile form ({@code fileKeys}: photos, work pictures, tracks; D-163). Approved files live on under
+ * {@code artists/...} (copied at approval) and are never touched. A rejected submission also loses its contact
+ * e-mail then ({@code $unset contactEmail}, D-168); an approved one keeps it while the artist exists. Deletion is best
+ * effort per key; the key lists are emptied with a targeted update, only for submissions whose keys were all deleted,
+ * so a failed one is retried next night.
  */
 @Component
 public class SubmissionImageCleanupJob {
@@ -56,14 +60,25 @@ public class SubmissionImageCleanupJob {
         List<Submission> due = mongo.find(Query.query(new Criteria().andOperator(
                 Criteria.where("status").in(SubmissionStatus.REJECTED, SubmissionStatus.APPROVED),
                 Criteria.where("decidedAt").lt(cutoff),
-                Criteria.where("imageKeys.0").exists(true))), Submission.class);
+                new Criteria().orOperator(
+                        Criteria.where("imageKeys.0").exists(true),
+                        Criteria.where("fileKeys.0").exists(true),
+                        Criteria.where("status").is(SubmissionStatus.REJECTED).and("contactEmail").exists(true)))),
+                Submission.class);
 
         int cleaned = 0;
         int filesDeleted = 0;
         int filesFailed = 0;
         for (Submission s : due) {
             boolean allDeleted = true;
-            for (String key : s.getImageKeys()) {
+            List<String> keys = new ArrayList<>();
+            if (s.getImageKeys() != null) {
+                keys.addAll(s.getImageKeys());
+            }
+            if (s.getFileKeys() != null) {
+                keys.addAll(s.getFileKeys());
+            }
+            for (String key : keys) {
                 if (!key.startsWith(PRIVATE_PREFIX)) {
                     continue;
                 }
@@ -77,8 +92,14 @@ public class SubmissionImageCleanupJob {
                 }
             }
             if (allDeleted) {
-                mongo.updateFirst(Query.query(Criteria.where("_id").is(s.getId())),
-                        new Update().set("imageKeys", List.of()), Submission.class);
+                Update update = new Update().set("imageKeys", List.of());
+                if (s.getFileKeys() != null) {
+                    update.set("fileKeys", List.of());
+                }
+                if (s.getStatus() == SubmissionStatus.REJECTED) {
+                    update.unset("contactEmail");
+                }
+                mongo.updateFirst(Query.query(Criteria.where("_id").is(s.getId())), update, Submission.class);
                 cleaned++;
             }
         }

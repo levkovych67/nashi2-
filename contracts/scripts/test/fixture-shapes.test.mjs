@@ -73,6 +73,15 @@ test('committed selection covers agreed sample quotas and links attribution to e
     assert.deepEqual(d.disciplines,pin.disciplines);
     assert.ok(d.gender === null || ['FEMALE','MALE'].includes(d.gender));
     assert.equal(d.hasAudio,pin.hasAudio);
+    // D-170, D-165: the profile says what the pin's colour says, and who suggested it
+    assert.equal(d.submitted,pin.submitted === true,d.slug+' submitted');
+    if (!d.submitted) assert.equal(d.submittedBy,null);
+    else assert.ok(d.submittedBy === null || ['SELF','OTHER'].includes(d.submittedBy));
+    const clipIds = new Set(d.materials.clips.map(c=>c.clipId));
+    for (const w of d.materials.works) {
+      if (w.clipId) assert.ok(clipIds.has(w.clipId),d.slug+': '+w.title+' plays one of the clips');
+      if (w.image?.uploaded) assert.equal(w.image.credit,null,'an uploaded picture has no credit');
+    }
     assert.equal(d.origin.lat,pin.lat);
     assert.equal(d.origin.lon,pin.lon);
     assert.ok(d.summary.length <= 300 && d.description.length <= 2000);
@@ -161,4 +170,18 @@ test('demo enrichment is applied to one musician and its music embeds have valid
   for (const x of details.filter(x=>!x.biography)) {
     assert.deepEqual([x.projects,x.products,x.materials.music],[[],[],radio.get(x.slug) ?? []]);
   }
+});
+
+test('the demo submissions: one suggested by the artist with uploaded tracks and a cover, one by a visitor (D-165)', () => {
+  const self = read('musicians/midnyi-papir.json');
+  assert.equal(self.submittedBy,'SELF');
+  assert.equal(self.materials.works.filter(w=>w.clipId).length,2);
+  assert.ok(self.materials.works.some(w=>w.image?.uploaded && w.type==='ALBUM'));
+  const other = read('musicians/tykha-liniia.json');
+  assert.equal(other.submittedBy,'OTHER');
+  assert.ok(other.materials.works.every(w=>w.image?.uploaded));
+  // born in independent Ukraine and added through the V1 form: yellow over light blue (D-169)
+  const v1 = read('musicians/artur-lohai.json');
+  assert.equal(v1.submitted,true);
+  assert.equal(v1.submittedBy,null);
 });

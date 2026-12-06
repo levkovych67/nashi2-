@@ -8,6 +8,8 @@ import com.nashi.media.ImageProcessor;
 import com.nashi.media.ProcessedImage;
 import com.nashi.ratelimit.RateLimitPolicy;
 import com.nashi.ratelimit.RateLimiter;
+import com.nashi.upload.Upload;
+import com.nashi.upload.UploadService;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,16 +20,25 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Takes a suggested musician: rate limit, bot trap, validation, photo processing, upload, save, event (in this
- * order, so a flooding client is stopped before any work and a bot learns nothing). Photos are processed before any
- * is uploaded; if the upload or the save fails, the keys already uploaded are deleted. A trapped bot's submission keeps
- * only what shows the trap worked (status, time, {@code ipHash}, a name cut to {@value #DISCARDED_NAME_MAX}
- * characters), never its free text. Once saved, the submission is accepted even when the notification cannot be
- * queued ({@code telegramExecutor} full): {@code NotifyRetryJob} sends it later.
+ * Takes a suggested artist: rate limit, bot trap, validation, files, save, event (in this order, so a flooding client
+ * is stopped before any work and a bot learns nothing). A trapped bot's submission keeps only what shows the trap
+ * worked (status, time, {@code ipHash}, a name cut to {@value #DISCARDED_NAME_MAX} characters), never its free text.
+ * Once saved, the submission is accepted even when the notification cannot be queued ({@code telegramExecutor} full):
+ * {@code NotifyRetryJob} sends it later.
+ * <p>
+ * Two bodies (D-164). The old multipart form ({@link #submit}, deprecated): photos are processed before any is
+ * uploaded; if the upload or the save fails, the keys already uploaded are deleted. Each one is logged, so its removal
+ * can wait for 14 quiet days (D-171). The profile form ({@link #submitProfile}): the named uploads are claimed (each
+ * once, D-163), copied to {@code submissions/{sid}/} and the submission saved; any failure gives the claims back and
+ * deletes the copies. The trap also deletes the uploads its submission names (D-167).
  */
 @Service
 public class SubmissionService {
@@ -38,6 +49,8 @@ public class SubmissionService {
 
     private final RateLimiter limiter;
     private final SubmissionValidator validator;
+    private final SubmissionProfileValidator profileValidator;
+    private final UploadService uploads;
     private final ImageProcessor processor;
     private final FileStorage storage;
     private final SubmissionRepository submissions;
@@ -46,11 +59,15 @@ public class SubmissionService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public SubmissionService(RateLimiter limiter, SubmissionValidator validator, ImageProcessor processor,
-                             FileStorage storage, SubmissionRepository submissions, DuplicateDetector duplicates,
-                             IpHasher ipHasher, ApplicationEventPublisher events, Clock clock) {
+    public SubmissionService(RateLimiter limiter, SubmissionValidator validator,
+                             SubmissionProfileValidator profileValidator, UploadService uploads,
+                             ImageProcessor processor, FileStorage storage, SubmissionRepository submissions,
+                             DuplicateDetector duplicates, IpHasher ipHasher, ApplicationEventPublisher events,
+                             Clock clock) {
         this.limiter = limiter;
         this.validator = validator;
+        this.profileValidator = profileValidator;
+        this.uploads = uploads;
         this.processor = processor;
         this.storage = storage;
         this.submissions = submissions;
@@ -62,6 +79,7 @@ public class SubmissionService {
 
     public SubmissionAccepted submit(SubmissionRequest r, List<MultipartFile> images, String clientIp) {
         limiter.check(RateLimitPolicy.SUBMISSIONS, clientIp);
+        log.info("Legacy multipart submission received (D-171: removed after 14 days without one)");
         if (r.faxNumber() != null && !r.faxNumber().isBlank()) {
             Submission discarded = Submission.builder().id(new ObjectId().toHexString())
                     .status(SubmissionStatus.DISCARDED)
@@ -103,6 +121,132 @@ public class SubmissionService {
                     id, e.getMessage());
         }
         return SubmissionAccepted.pending(id);
+    }
+
+    /** The profile form ({@code application/json}, {@link SubmissionProfileRequest}). */
+    public SubmissionAccepted submitProfile(SubmissionProfileRequest r, String clientIp) {
+        limiter.check(RateLimitPolicy.SUBMISSIONS, clientIp);
+        if (r.faxNumber() != null && !r.faxNumber().isBlank()) {
+            Submission discarded = Submission.builder().id(new ObjectId().toHexString())
+                    .status(SubmissionStatus.DISCARDED).schemaVersion(Submission.PROFILE_SCHEMA)
+                    .name(truncate(trim(r.name()), DISCARDED_NAME_MAX))
+                    .ipHash(ipHasher.hash(clientIp))
+                    .build();
+            uploads.discard(r.uploadIds());
+            return SubmissionAccepted.pending(submissions.save(discarded).getId());
+        }
+        List<FieldViolation> violations = profileValidator.validate(r);
+        if (violations.isEmpty()) {
+            violations = profileValidator.validateUploads(r, uploads.find(r.uploadIds()), uploads.ttl());
+        }
+        if (!violations.isEmpty()) {
+            throw new ValidationFailedException(violations);
+        }
+        String id = new ObjectId().toHexString();
+        Map<String, Upload> claimed = claimAll(r, id);
+        List<String> copied = new ArrayList<>();
+        try {
+            Map<String, StoredFile> files = new HashMap<>();
+            for (Upload u : claimed.values()) {
+                files.put(u.getId(), copy(u, id, copied));
+            }
+            String duplicateId = duplicates.findDuplicate(r.name()).map(Artist::getId).orElse(null);
+            submissions.save(profile(r, clientIp, files).id(id).status(SubmissionStatus.PENDING)
+                    .fileKeys(List.copyOf(copied)).duplicateOfArtistId(duplicateId).build());
+        } catch (RuntimeException e) {
+            cleanUp(copied);
+            uploads.release(id);
+            throw e;
+        }
+        claimed.values().forEach(uploads::deleteFiles);
+        log.info("Profile submission {} saved with {} file(s)", id, claimed.size());
+        try {
+            events.publishEvent(new SubmissionCreatedEvent(id));
+        } catch (TaskRejectedException e) {
+            log.warn("Submission {} saved but its notification was not queued ({}); NotifyRetryJob will send it",
+                    id, e.getMessage());
+        }
+        return SubmissionAccepted.pending(id);
+    }
+
+    /**
+     * Claims every named upload for submission {@code id}; when one was taken or expired since it was checked, the
+     * claims made so far are given back and its field is the error.
+     */
+    private Map<String, Upload> claimAll(SubmissionProfileRequest r, String id) {
+        Map<String, Upload> claimed = new LinkedHashMap<>();
+        Map<String, String> fields = uploadFields(r);
+        for (Map.Entry<String, String> named : fields.entrySet()) {
+            Upload u = uploads.claim(named.getKey(), id);
+            if (u == null) {
+                uploads.release(id);
+                throw new ValidationFailedException(List.of(new FieldViolation(named.getValue(),
+                        "Цей файл уже використано або він застарів. Додайте його ще раз")));
+            }
+            claimed.put(u.getId(), u);
+        }
+        return claimed;
+    }
+
+    /** Each named upload id with the field that names it. */
+    private static Map<String, String> uploadFields(SubmissionProfileRequest r) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put(r.portraitUploadId(), "portraitUploadId");
+        if (r.photoUploadIds() != null) {
+            for (int i = 0; i < r.photoUploadIds().size(); i++) {
+                fields.putIfAbsent(r.photoUploadIds().get(i), "photoUploadIds[" + i + "]");
+            }
+        }
+        for (int i = 0; i < r.works().size(); i++) {
+            String uploadId = r.works().get(i).uploadId();
+            if (uploadId != null && !uploadId.isBlank()) {
+                fields.putIfAbsent(uploadId, "works[" + i + "].uploadId");
+            }
+        }
+        return fields;
+    }
+
+    /** Copies an upload's files to {@code submissions/{sid}/{uploadId}.ext} (and {@code -thumb.jpg}). */
+    private StoredFile copy(Upload u, String submissionId, List<String> copied) {
+        String base = "submissions/" + submissionId + "/" + u.getId();
+        String ext = u.getKey().substring(u.getKey().lastIndexOf('.'));
+        String key = base + ext;
+        storage.copy(u.getKey(), key);
+        copied.add(key);
+        String thumbKey = null;
+        if (u.getThumbKey() != null) {
+            thumbKey = base + "-thumb.jpg";
+            storage.copy(u.getThumbKey(), thumbKey);
+            copied.add(thumbKey);
+        }
+        return new StoredFile(u.getKind(), key, thumbKey, u.getContentType(), u.getBytes(), u.getSha256(),
+                u.getWidth(), u.getHeight(), u.getDurationSec(), u.getOriginalName());
+    }
+
+    private Submission.SubmissionBuilder profile(SubmissionProfileRequest r, String clientIp,
+                                                 Map<String, StoredFile> files) {
+        Instant now = clock.instant();
+        List<StoredFile> photos = r.photoUploadIds() == null ? List.of()
+                : r.photoUploadIds().stream().map(files::get).toList();
+        List<SubmittedWork> works = r.works().stream().map(w -> new SubmittedWork(trim(w.title()), w.year(), w.type(),
+                blankToNull(w.url()), blankToNull(w.description()),
+                w.uploadId() == null ? null : files.get(w.uploadId()))).toList();
+        return Submission.builder()
+                .schemaVersion(Submission.PROFILE_SCHEMA)
+                .relation(r.relation()).kind(r.kind()).disciplines(List.copyOf(r.disciplines()))
+                .name(trim(r.name()))
+                .originPlaceId(trim(r.originPlaceId())).birthPlaceId(blankToNull(r.birthPlaceId()))
+                .birthYear(r.birthYear())
+                .summary(trim(r.summary())).biography(blankToNull(r.biography()))
+                .genres(r.genres() == null ? List.of() : r.genres().stream().map(String::trim).toList())
+                .portrait(files.get(r.portraitUploadId())).photos(photos).works(works)
+                .links(r.links().stream().map(SubmissionService::trim).toList())
+                .youtubeChannelUrl(blankToNull(r.youtubeChannelUrl()))
+                .wikipediaUrl(blankToNull(r.wikipediaUrl()))
+                .contactEmail(trim(r.contactEmail()))
+                .consentAt(now).rightsAt(now).consentVersion(trim(r.consentVersion()))
+                .ipHash(ipHasher.hash(clientIp))
+                .moderationLog(List.of());
     }
 
     private Submission.SubmissionBuilder base(SubmissionRequest r, String clientIp) {

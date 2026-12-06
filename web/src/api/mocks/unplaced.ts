@@ -38,5 +38,7 @@ export const UNPLACED: components['schemas']['MusicianDetails'][] = [
     biography: null,
     projects: [],
     products: [],
+    submitted: false,
+    submittedBy: null,
   },
 ]

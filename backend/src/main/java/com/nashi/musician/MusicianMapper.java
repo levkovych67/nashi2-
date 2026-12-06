@@ -8,6 +8,8 @@ import com.nashi.artist.LifeDates;
 import com.nashi.artist.Link;
 import com.nashi.artist.Origin;
 import com.nashi.artist.Video;
+import com.nashi.artist.Work;
+import com.nashi.artist.WorkImage;
 import com.nashi.audio.AudioPolicy;
 import com.nashi.enrichment.ArtistEnrichment;
 import com.nashi.enrichment.MusicEmbedIds;
@@ -61,7 +63,7 @@ public class MusicianMapper {
                 orEmpty(a.getGenres()),
                 new MusicianDetails.Materials(
                         audioPolicy.playableClips(a.getAudio()).stream().map(MusicianMapper::toClip).toList(),
-                        cap(e != null && !orEmpty(e.works()).isEmpty() ? e.works() : a.getWorks(), MAX_WORKS),
+                        works(a, e).stream().map(this::toWork).toList(),
                         cap(e != null && !orEmpty(e.videos()).isEmpty() ? e.videos() : videosOf(a)),
                         e == null ? List.of() : cap(orEmpty(e.music()).stream()
                                 .filter(m -> MusicEmbedIds.isValid(m.provider(), m.kind(), m.externalId())).toList())),
@@ -71,7 +73,35 @@ public class MusicianMapper {
                         .toList(),
                 a.getYoutubeChannelUrl(), a.getLikesCount(), audioPolicy.hasAudio(a), a.getUpdatedAt(),
                 e == null ? null : e.biography(),
-                e == null ? List.of() : cap(e.projects()), e == null ? List.of() : cap(e.products()));
+                e == null ? List.of() : cap(e.projects()), e == null ? List.of() : cap(e.products()),
+                a.getSource() != null && a.getSource().submitted(), a.getSubmittedBy());
+    }
+
+    /**
+     * The works uploaded with the submission first (D-165; nothing replaces them), then the enrichment's when it has
+     * any, else the artist's own; at most {@link #MAX_WORKS}.
+     */
+    private static List<Work> works(Artist a, ArtistEnrichment e) {
+        List<Work> own = orEmpty(a.getWorks());
+        List<Work> works = new ArrayList<>(own.stream().filter(Work::uploaded).toList());
+        if (e != null && !orEmpty(e.works()).isEmpty()) {
+            works.addAll(e.works());
+        } else {
+            own.stream().filter(w -> !w.uploaded()).forEach(works::add);
+        }
+        return cap(works, MAX_WORKS);
+    }
+
+    /** A stored work picture gets its public URLs (the keys stay on the server, {@code uploaded} says it is ours). */
+    private Work toWork(Work w) {
+        WorkImage image = w.image();
+        if (image == null || image.key() == null) {
+            return w;
+        }
+        String url = storage.publicUrl(image.key());
+        String thumb = image.thumbKey() == null ? url : storage.publicUrl(image.thumbKey());
+        return new Work(w.title(), w.year(), w.type(), w.url(),
+                new WorkImage(url, thumb, image.credit(), image.key(), image.thumbKey()), w.clipId());
     }
 
     /** Wikipedia photos first (the first stays the pin portrait), then enrichment photos without duplicates. */

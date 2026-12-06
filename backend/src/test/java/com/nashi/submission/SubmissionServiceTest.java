@@ -49,8 +49,9 @@ class SubmissionServiceTest {
         when(validator.validate(any(), any())).thenReturn(List.of());
         when(duplicates.findDuplicate(anyString())).thenReturn(Optional.empty());
         when(processor.process(any(), anyString())).thenReturn(new ProcessedImage(new byte[] {9}, new byte[] {8}, 1, 1));
-        service = new SubmissionService(new RateLimiter(Clock.systemUTC()), validator, processor, storage, repository,
-                duplicates, new IpHasher("s"), events, Clock.systemUTC());
+        service = new SubmissionService(new RateLimiter(Clock.systemUTC()), validator,
+                mock(SubmissionProfileValidator.class), mock(com.nashi.upload.UploadService.class), processor, storage,
+                repository, duplicates, new IpHasher("s"), events, Clock.systemUTC());
     }
 
     private void submit() {

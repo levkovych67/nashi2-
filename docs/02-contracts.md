@@ -257,7 +257,9 @@
   "products": [],
   "likesCount": 1234,
   "hasAudio": true,
-  "updatedAt": "2026-11-17T10:15:00Z"
+  "updatedAt": "2026-11-17T10:15:00Z",
+  "submitted": false,
+  "submittedBy": null
 }
 ```
 - `textSource` = `null` для тексту від заявника. `credit` = `null` для наших завантажень.
@@ -267,8 +269,14 @@
 - `origin.lat/lon` — координати **піна** (те, що на карті). `images` може бути порожнім.
 - `disciplines` — дисципліни, перша основна (D-137); `gender` — `FEMALE` | `MALE` | `null` (невідомо): з них профіль
   називає вид митця («Художниця», «Поет», «Актор і режисер», D-139).
-- `materials.works[]` — `{title, year?, type, url?, image?}`; роботи з Вікіданих за дисципліною (D-140), до 20.
-  `image` — `{url, thumbUrl?, credit}` зображення твору з Commons за посиланням (не зберігаємо) або `null`.
+- `materials.works[]` — `{title, year?, type, url?, image?, clipId}`; роботи з Вікіданих за дисципліною (D-140) або
+  із заявки (D-165), до 100. `image` — `{url, thumbUrl?, credit, uploaded}`: зображення твору з Commons за посиланням
+  (не зберігаємо, `credit` обов'язковий, `uploaded: false`) або завантажене заявником (`uploaded: true`, зберігаємо ми,
+  `credit = null`; сайт підписує «Надано митцем» / «Надано відвідувачем» за `submittedBy`), або `null`. `clipId` —
+  власний трек роботи з `materials.clips` (грає як фрагмент, 2.7), інакше `null`. Роботи із заявки йдуть першими, і ні
+  збагачення, ні Вікіпедія їх не замінюють.
+- `submitted` — митця додали люди (заявка чи форма V1), не скрейп: його пін жовтий (D-169). `submittedBy` — `SELF`
+  (запропонував сам митець), `OTHER` (відвідувач) або `null` (невідомо: стара заявка, форма V1; або не із заявки), D-170.
 - `videos` може бути порожнім (у фазі 1 заповнюється лише якщо налаштовано ключ YouTube Data API).
 - Поля збагачення (D-70…D-75): `biography` (`{paragraphs, sources[{title,url}], license, aiModel, updatedAt}` або `null`,
   якщо профіль не збагачено), `projects` (`{name, role?, years?, url?, musicianSlug?}`), `products`
@@ -321,10 +329,61 @@
 ]
 ```
 
-### 2.10 `POST /api/v2/submissions` — пропозиція музиканта
+### 2.10 `POST /api/v2/submissions` — пропозиція митця
 
-`multipart/form-data`: частина `data` (`application/json`, схема нижче), частини `images` (1..5 файлів:
-`image/jpeg`, `image/png`, `image/webp`; ≤ 10 МБ кожен; ≤ 55 МБ увесь запит).
+Два тіла на одному шляху (D-164); обидва мають той самий ліміт (5 заявок на годину з IP) і ту саму пастку `faxNumber`.
+
+**`application/json` — форма профілю (`SubmissionProfileRequest`, D-158, D-159).** Файли завантажено раніше (2.15), тут
+вони названі за `uploadId`.
+```json
+{
+  "relation": "SELF",
+  "kind": "PERSON",
+  "disciplines": ["PAINTING", "MUSIC"],
+  "name": "Марія Степова",
+  "originPlaceId": "Q36036",
+  "birthPlaceId": null,
+  "birthYear": 1994,
+  "summary": "Від 30 до 1000 символів",
+  "biography": "До 6000 символів, абзаци через порожній рядок",
+  "genres": ["пейзаж"],
+  "portraitUploadId": "Zm9vYmFyYmF6cXV4MTIzNA",
+  "photoUploadIds": [],
+  "works": [
+    { "type": "PAINTING", "title": "Степ", "year": 2021, "uploadId": "…", "url": null, "description": "олія, полотно" },
+    { "type": "SONG", "title": "Колискова", "year": 2022, "uploadId": "…", "url": null, "description": null },
+    { "type": "EXHIBITION", "title": "Море", "year": 2023, "uploadId": null, "url": "https://gallery.example/sea" }
+  ],
+  "links": ["https://www.instagram.com/…"],
+  "youtubeChannelUrl": null,
+  "wikipediaUrl": null,
+  "contactEmail": "maria@example.com",
+  "consentPublish": true,
+  "rightsConfirmed": true,
+  "consentVersion": "2026-12",
+  "faxNumber": ""
+}
+```
+Правила (сайт = сервер, ключі полів однакові): `relation` `SELF | OTHER` і `kind` обов'язкові; `disciplines` 1..3 без
+повторів, перша — основна; `name` 2..100; `originPlaceId` — існуючий `placeId`; `birthPlaceId` і `birthYear`
+(1900..поточний рік) — лише для `PERSON`; `summary` 30..1000; `biography` ≤ 6000; `genres` ≤ 5, кожен 2..40;
+`portraitUploadId` обов'язковий, `photoUploadIds` ≤ 4; `works` 1..12: `type` дозволений дисциплінами (MUSIC — SONG,
+SINGLE, ALBUM, COMPOSITION; PAINTING — PAINTING, EXHIBITION; SCULPTURE — SCULPTURE, EXHIBITION; ARCHITECTURE_DESIGN —
+BUILDING, OTHER; ACTING — ROLE, FILM, PLAY; DIRECTING — FILM, PLAY; LITERATURE — BOOK, POETRY, PLAY; DIGITAL_MEDIA —
+MEDIA_WORK; будь-яка — OTHER), `title` 1..200, `year` 1800..поточний рік, хоча б одне з `uploadId` і `url`
+(абсолютний `http(s)` ≤ 2048), `description` ≤ 300; `links` 1..10 абсолютних `http(s)` будь-яких платформ;
+`youtubeChannelUrl`, `wikipediaUrl` — як нижче; `contactEmail` ≤ 200; `consentPublish` і `rightsConfirmed` = `true`;
+`consentVersion` 1..32 `[A-Za-z0-9._-]`. Завантаження: існує, не старше 24 год, ще не забране, названо в заявці раз;
+портрет і фото — зображення; файл роботи — зображення для будь-якого типу, трек — лише для SONG, SINGLE, ALBUM,
+COMPOSITION; треків ≤ 5; усі файли разом ≤ 150 МБ. Помилки — `400` з полями `portraitUploadId`, `photoUploadIds[1]`,
+`works[3].uploadId` («застаріло», «уже використано», «не той вид файла»), `works[3].title` тощо. Прийнята заявка
+забирає кожне завантаження (лише раз), копіює файли в приватні `submissions/{sid}/` і видаляє з `uploads/`; пастка
+відповідає `202` і одразу видаляє названі завантаження. `contactEmail` не з'являється в жодній відповіді API (D-168).
+`description` роботи бачать лише модератори (у профілі його немає).
+
+**`multipart/form-data` — стара форма (застаріле, D-164, D-171):** частина `data` (`application/json`, схема нижче),
+частини `images` (1..5 файлів: `image/jpeg`, `image/png`, `image/webp`; ≤ 10 МБ кожен; ≤ 55 МБ увесь запит). Кожен
+такий запит пишеться в лог; гілку приберуть після 14 днів без них.
 
 ```json
 {
@@ -477,13 +536,14 @@
 | `genres` | string[] | українською |
 | `links` | `{platform, url}[]` | |
 | `youtubeChannelUrl` | string? | |
-| `works` | `{title, year?, type, url?, image?}[]` | `image` — `{url, thumbUrl?, credit}` з Commons (D-140) |
+| `works` | `{title, year?, type, url?, image?, clipId?}[]` | `image` — `{url, thumbUrl?, credit}` з Commons (D-140) або `{key, thumbKey}` завантаженого заявником (`artists/{id}/w-{sha8}.jpg`, D-165); `clipId` — кліп `UPLOAD` у `audio` (трек роботи) |
 | `videos` | `{youtubeId, title}[]` | |
 | `audio` | `{clipId, source, externalId?, key?, url?, title, durationSec, attribution, externalUrl?}[]` | |
 | `audioCheckedAt` | Instant? | коли востаннє шукали аудіо |
 | `enrichment` | object? | збагачення від скрейпера (D-70): `{contentHash, aiModel, biography?, images, works, videos, music, projects, products, links, updatedAt}`; замінюється цілком через адмін-API (2.13), поля Вікіпедії вище не змінює; `images` тут — `{key?, thumbKey?, url?, thumbUrl?, alt, credit?}` як у `images` артиста |
 | `likesCount` | long | лише `$inc` |
 | `submissionId` | string? | |
+| `submittedBy` | `SELF` \| `OTHER`? | хто запропонував (заявка v2, D-165); `null` у старих |
 | `createdAt`, `updatedAt`, `publishedAt` | Instant | |
 
 Індекси: `slug_unique`, `wikidataId_unique_sparse`, `legacyV1Id_unique_sparse` (внутрішній, для міграції з V1), `pin_2dsphere`, `status_1_origin.region_1`,
@@ -501,6 +561,17 @@
 (`{action: SENT|APPROVED|REJECTED|DUPLICATE_WARNING|FAILED, by?: {telegramUserId, username, displayName}, at, note?}`),
 `artistId?`, `createdAt`, `decidedAt?`. Заявка `DISCARDED` зберігає лише `status`, `createdAt`, `ipHash` і `name`
 (обрізане до 100 символів) — без опису, посилань та іншого вільного тексту.
+
+Заявка форми профілю (D-164) має `schemaVersion: 2` (документ без поля — стара форма, v1) і замість полів v1:
+`relation`, `kind`, `disciplines[]`, `name`, `originPlaceId`, `birthPlaceId?`, `birthYear?`, `summary`, `biography?`,
+`genres[]`, `links[]`, `youtubeChannelUrl?`, `wikipediaUrl?`, `portrait: StoredFile`, `photos: StoredFile[]`,
+`works[] {title, year?, type, url?, description?, file?: StoredFile}`, `contactEmail`, `consentAt`, `rightsAt`,
+`consentVersion`, `fileKeys[]` (усі приватні ключі — для прибирання). `StoredFile {kind, key, thumbKey?, contentType,
+bytes, sha256, width?, height?, durationSec?, originalName?}` — ключі `submissions/{sid}/{uploadId}.jpg|mp3|m4a`
+(+ `-thumb.jpg`). `contactEmail` ніколи не копіюється в митця й не логується; для `REJECTED` його прибирає нічне
+прибирання разом із файлами через 30 днів (D-168), для `APPROVED` він лишається. `telegram` заявки v2 має ще
+`mediaMessageIds[]` (усі надіслані повідомлення: фото, зображення робіт, треки, біографія) і `mediaSteps` (скільки
+кроків надсилання вже зроблено), щоб повтор дослав лише відсутнє (D-166).
 
 ### `uploads` — файли форми до заявки (D-163)
 `_id` = `uploadId` (128 випадкових біт, base64url), `purpose` (`UploadPurpose`), `kind` (`IMAGE` | `AUDIO`), `key`

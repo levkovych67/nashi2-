@@ -189,8 +189,11 @@ export const handlers = [
     const form = await request.formData()
     const file = form.get('file')
     const purpose = String(form.get('purpose') ?? '')
-    if (!(file instanceof Blob) || file.size === 0) return problem(400, 'VALIDATION_FAILED', 'Некоректні дані')
-    const name = file instanceof File ? file.name : ''
+    // not instanceof: in tests the request's File comes from another realm than the page's Blob
+    if (file === null || typeof file === 'string' || file.size === 0) {
+      return problem(400, 'VALIDATION_FAILED', 'Некоректні дані')
+    }
+    const name = file.name ?? ''
     if (name.includes('[msw:415]')) return problem(415, 'UNSUPPORTED_MEDIA_TYPE', 'Непідтримуваний формат')
     const audio = purpose === 'WORK_AUDIO'
     await delay(300)
@@ -208,11 +211,15 @@ export const handlers = [
   }),
   http.delete(url('/uploads/:uploadId'), () => new HttpResponse(null, { status: 204 })),
 
-  // Magic markers in the musician's name drive the e2e: `[msw:400]` answers a 400 with a field error on `summary`,
+  // Magic markers in the musician's name drive the e2e: `[msw:400]` answers a 400 with a field error on `summary`
+  // (on `works[0].title` for the profile form),
   // `[msw:abort]` drops the first request of that name (network failure) and accepts the retry.
+  // The profile form sends JSON (SubmissionProfileRequest, D-164); the same markers work there.
   http.post(url('/submissions'), async ({ request }) => {
-    const form = await request.formData()
-    const data = JSON.parse(await (form.get('data') as Blob).text()) as { name: string }
+    const json = request.headers.get('Content-Type')?.includes('application/json')
+    const data = json
+      ? ((await request.json()) as { name: string })
+      : (JSON.parse(await ((await request.formData()).get('data') as Blob).text()) as { name: string })
     if (data.name.includes('[msw:400]')) {
       return HttpResponse.json(
         {
@@ -220,7 +227,11 @@ export const handlers = [
           title: 'Некоректні дані',
           status: 400,
           code: 'VALIDATION_FAILED',
-          errors: [{ field: 'summary', message: 'Опис не пройшов перевірку редакції' }],
+          errors: [
+            json
+              ? { field: 'works[0].title', message: 'Назва не пройшла перевірку редакції' }
+              : { field: 'summary', message: 'Опис не пройшов перевірку редакції' },
+          ],
         },
         { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
       )

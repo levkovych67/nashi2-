@@ -40,7 +40,21 @@
   ],
   "materials": {
     "clips": [],
-    "works": [],
+    "works": [
+      {
+        "title": "Польові записи над Інгулом",
+        "year": 2023,
+        "type": "COMPOSITION",
+        "url": null,
+        "image": {
+          "url": "/fixtures/img/extra-2.svg",
+          "thumbUrl": "/fixtures/img/extra-2.svg",
+          "credit": null,
+          "uploaded": true
+        },
+        "clipId": null
+      }
+    ],
     "videos": [],
     "music": []
   },
@@ -51,5 +65,7 @@
   "updatedAt": "2026-11-08T18:35:57Z",
   "biography": null,
   "projects": [],
-  "products": []
+  "products": [],
+  "submitted": true,
+  "submittedBy": "OTHER"
 }

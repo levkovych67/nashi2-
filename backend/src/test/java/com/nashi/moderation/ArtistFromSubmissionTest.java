@@ -196,4 +196,93 @@ class ArtistFromSubmissionTest {
         verify(storage).delete(to + "1.jpg");
         verify(storage).delete(to + "1-thumb.jpg");
     }
+
+    // -- profile submissions (D-165) ----------------------------------------------------------------------------
+
+    @Test
+    void aProfileBringsDisciplinesBiographyBirthYearAndWhoSuggested() {
+        Artist a = factory.create(ProfileSubmissions.painter().build());
+
+        assertThat(a.getDisciplines()).containsExactly(Discipline.PAINTING, Discipline.MUSIC);
+        assertThat(a.getSource()).isEqualTo(ArtistSource.SUBMISSION);
+        assertThat(a.getSource().submitted()).as("a yellow pin").isTrue();
+        assertThat(a.getSubmittedBy()).isEqualTo(com.nashi.submission.SubmissionRelation.SELF);
+        assertThat(a.getDescription()).isEqualTo("Народилася у Бродах.\n\nВчилася у Львові.");
+        assertThat(a.getTextSource()).isNull();
+        assertThat(a.getDates()).isEqualTo(new com.nashi.artist.LifeDates("1994", null, null, null));
+        assertThat(a.getOrigin()).isEqualTo(new Origin("Q465104", "Броди", Region.LVIV, OriginBasis.BIRTH,
+                PinPrecision.SETTLEMENT, BRODY.point()));
+        assertThat(a.getLinks()).containsExactly(new Link(LinkPlatform.INSTAGRAM, "https://www.instagram.com/maria"));
+    }
+
+    @Test
+    void aProfileCopiesPortraitPhotosWorkPicturesAndTracks() {
+        Artist a = factory.create(ProfileSubmissions.painter().build());
+
+        String from = "submissions/" + ProfileSubmissions.SID + "/";
+        String to = "artists/" + a.getId() + "/";
+        InOrder order = inOrder(storage);
+        order.verify(storage).copy(from + "portrait.jpg", to + "0.jpg");
+        order.verify(storage).copy(from + "portrait-thumb.jpg", to + "0-thumb.jpg");
+        order.verify(storage).copy(from + "photo1.jpg", to + "1.jpg");
+        order.verify(storage).copy(from + "photo1-thumb.jpg", to + "1-thumb.jpg");
+        order.verify(storage).copy(from + "w1.jpg", to + "w-cc330000.jpg");
+        order.verify(storage).copy(from + "w1-thumb.jpg", to + "w-cc330000-thumb.jpg");
+        order.verify(storage).copy(from + "w2.mp3", to + "audio/up_dd440000.mp3");
+        assertThat(a.getImages()).extracting(ImageAsset::key).containsExactly(to + "0.jpg", to + "1.jpg");
+        assertThat(a.getWorks()).containsExactly(
+                new com.nashi.artist.Work("Степ", 2021, com.nashi.artist.WorkType.PAINTING, null,
+                        com.nashi.artist.WorkImage.stored(to + "w-cc330000.jpg", to + "w-cc330000-thumb.jpg"), null),
+                new com.nashi.artist.Work("Колискова", 2022, com.nashi.artist.WorkType.SONG, null, null, "up_dd440000"),
+                new com.nashi.artist.Work("Виставка «Море»", 2023, com.nashi.artist.WorkType.EXHIBITION,
+                        "https://gallery.example/sea", null, null));
+        assertThat(a.getAudio()).containsExactly(new com.nashi.artist.AudioClip("up_dd440000",
+                com.nashi.artist.AudioSource.UPLOAD, null, to + "audio/up_dd440000.mp3", null, "Колискова", 195,
+                "Завантажено виконавцем", null));
+    }
+
+    @Test
+    void aTrackAVisitorSentIsCreditedToThem() {
+        Artist a = factory.create(ProfileSubmissions.painter()
+                .relation(com.nashi.submission.SubmissionRelation.OTHER).build());
+
+        assertThat(a.getAudio()).extracting(com.nashi.artist.AudioClip::attribution)
+                .containsExactly("Надано користувачем");
+        assertThat(a.getSubmittedBy()).isEqualTo(com.nashi.submission.SubmissionRelation.OTHER);
+    }
+
+    @Test
+    void aProfileCopyFailureRemovesEveryCopyAndDiscardRemovesWorksAndTracks() {
+        AtomicInteger calls = new AtomicInteger();
+        doAnswer(inv -> {
+            if (calls.incrementAndGet() == 7) {
+                throw SdkClientException.create("S3 unavailable");
+            }
+            return null;
+        }).when(storage).copy(anyString(), anyString());
+
+        assertThatThrownBy(() -> factory.create(ProfileSubmissions.painter().build()))
+                .isInstanceOf(SdkClientException.class);
+        verify(storage).delete(matches("artists/[0-9a-f]{24}/0\\.jpg"));
+        verify(storage).delete(matches("artists/[0-9a-f]{24}/w-cc330000-thumb\\.jpg"));
+        verify(storage, never()).delete(matches(".*/audio/.*"));
+
+        org.mockito.Mockito.reset(storage);
+        Artist a = factory.create(ProfileSubmissions.painter().build());
+        factory.discard(a);
+        String to = "artists/" + a.getId() + "/";
+        for (String key : List.of("0.jpg", "0-thumb.jpg", "1.jpg", "1-thumb.jpg", "w-cc330000.jpg",
+                "w-cc330000-thumb.jpg", "audio/up_dd440000.mp3")) {
+            verify(storage).delete(to + key);
+        }
+    }
+
+    @Test
+    void anOldSubmissionStaysAMusicianWithoutWorks() {
+        Artist a = factory.create(submission(MusicianKind.BAND).build());
+
+        assertThat(a.getDisciplines()).containsExactly(Discipline.MUSIC);
+        assertThat(a.getSubmittedBy()).isNull();
+        assertThat(a.getWorks()).isNull();
+    }
 }

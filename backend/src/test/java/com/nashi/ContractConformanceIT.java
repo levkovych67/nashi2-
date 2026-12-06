@@ -57,12 +57,12 @@ class ContractConformanceIT extends MongoIT {
             "EnrichmentTargetsPage", "EnrichmentTarget", "EnrichmentStamp", "EnrichmentInput", "BiographyInput",
             "ImageInput", "LinkInput", "EnrichmentResult", "SkippedImage",
             "MapDots", "MapDetails", "WorkImage", "WikiImportRequest", "WikiImportStarted", "WikiImportStatus",
-            "WikiImportRun", "UploadAccepted");
+            "WikiImportRun", "UploadAccepted", "SubmissionProfileRequest", "SubmissionWorkRequest");
 
     private static final List<String> ENUMS = List.of(
             "Region", "MusicianKind", "OriginBasis", "PinPrecision", "AudioSource", "LinkPlatform", "LinkGroup",
             "PlaceType", "WorkType", "FilterType", "MusicProvider", "MusicEmbedKind", "ProductKind", "ArtistStatus",
-            "ArtistSource", "Discipline", "Gender", "UploadPurpose", "UploadKind");
+            "ArtistSource", "Discipline", "Gender", "UploadPurpose", "UploadKind", "SubmissionRelation");
 
     private static final String SERVER_PREFIX = "/api/v2";
 

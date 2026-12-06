@@ -399,7 +399,7 @@ paths:
                       durationSec: 184
                       externalUrl: https://commons.wikimedia.org/wiki/File:Krushelnytska-arioso.ogg
                   works:
-                    - { title: Збірка записів, year: 1995, type: ALBUM, url: 'https://example.org/album' }
+                    - { title: Збірка записів, year: 1995, type: ALBUM, url: 'https://example.org/album', image: null, clipId: null }
                   videos:
                     - { youtubeId: dQw4w9WgXcQ, title: Запис виступу }
                   music: []
@@ -412,6 +412,8 @@ paths:
                 biography: null
                 projects: []
                 products: []
+                submitted: false
+                submittedBy: null
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -521,19 +523,28 @@ paths:
     post:
       operationId: createSubmission
       tags: [submissions]
-      summary: Пропозиція музиканта
+      summary: Пропозиція митця
       description: |
-        `multipart/form-data`: частина `data` (`application/json`, схема `SubmissionRequest`) і частини `images`
-        (1..5 файлів: `image/jpeg`, `image/png`, `image/webp`; ≤ 10 МБ кожен; ≤ 55 МБ увесь запит).
+        Два тіла (D-164):
+        - `application/json`, схема `SubmissionProfileRequest` — форма профілю (D-158, D-159): митець будь-якої
+          дисципліни з роботами; файли завантажено раніше (`createUpload`), тут вони названі за `uploadId`. Кожне
+          завантаження заявка забирає один раз; застаріле, уже використане чи не того виду — `400` з полем
+          (`portraitUploadId`, `photoUploadIds[1]`, `works[3].uploadId`).
+        - `multipart/form-data` (застаріле, лише для старих вкладок, D-171): частина `data` (`application/json`,
+          схема `SubmissionRequest`) і частини `images` (1..5 файлів: `image/jpeg`, `image/png`, `image/webp`;
+          ≤ 10 МБ кожен; ≤ 55 МБ увесь запит). У `errors[].field` для файлів — `images[2]`.
 
-        `faxNumber` — пастка для ботів: має бути порожнім, інакше сервер відповідає `202`, але заявку мовчки
-        відкидає. У `errors[].field` для файлів — `images[2]`.
+        В обох `faxNumber` — пастка для ботів: має бути порожнім, інакше сервер відповідає `202`, але заявку мовчки
+        відкидає (і одразу видаляє названі в ній завантаження). Той самий ліміт: 5 заявок на годину з однієї IP.
       requestBody:
         required: true
         content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmissionProfileRequest' }
           multipart/form-data:
             schema:
               type: object
+              deprecated: true
               required: [data, images]
               properties:
                 data:
@@ -1362,18 +1373,35 @@ components:
         type: { $ref: '#/components/schemas/WorkType' }
         url: { type: [string, 'null'], format: uri }
         image:
-          description: Зображення твору з Wikimedia Commons (картина, скульптура, споруда) з авторством; може бути відсутнім.
+          description: |
+            Зображення твору: з Wikimedia Commons (картина, скульптура, споруда) з авторством або завантажене
+            заявником (`uploaded`); може бути відсутнім.
           anyOf:
             - $ref: '#/components/schemas/WorkImage'
             - type: 'null'
+        clipId:
+          type: [string, 'null']
+          description: |
+            Трек роботи, завантажений заявником (D-165): `clipId` з `materials.clips`, грає як фрагмент
+            (`getFragment`). У відповідях сервера є завжди (`null` — немає); у вхідних даних скрейпера ігнорується.
     WorkImage:
       type: object
-      description: Зображення твору за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією.
+      description: |
+        Зображення твору. Із Commons — за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією.
+        Завантажене заявником (`uploaded: true`, D-165) — у нашому сховищі; `credit` тоді `null`, а сайт пише
+        «Надано митцем» або «Надано відвідувачем» (за `MusicianDetails.submittedBy`). Для скрейпера `credit`
+        обов'язковий, адреси — `https://`.
       required: [url, thumbUrl, credit]
       properties:
-        url: { type: string, format: uri, pattern: '^https://', maxLength: 2048 }
-        thumbUrl: { type: [string, 'null'], format: uri, pattern: '^https://', maxLength: 2048 }
-        credit: { $ref: '#/components/schemas/ImageCredit' }
+        url: { type: string, format: uri, pattern: '^https?://', maxLength: 2048 }
+        thumbUrl: { type: [string, 'null'], format: uri, pattern: '^https?://', maxLength: 2048 }
+        credit:
+          anyOf:
+            - $ref: '#/components/schemas/ImageCredit'
+            - type: 'null'
+        uploaded:
+          type: boolean
+          description: '`true` — файл зберігаємо ми (завантажив заявник). У відповідях сервера є завжди.'
     Video:
       type: object
       required: [youtubeId, title]
@@ -1477,7 +1505,7 @@ components:
     MusicianDetails:
       type: object
       required: [id, slug, name, kind, summary, textSource, images, origin, dates, genres, materials, links,
-        likesCount, hasAudio, updatedAt, biography, projects, products, disciplines, gender]
+        likesCount, hasAudio, updatedAt, biography, projects, products, disciplines, gender, submitted, submittedBy]
       properties:
         id: { type: string }
         slug: { type: string }
@@ -1541,6 +1569,16 @@ components:
           type: array
           maxItems: 20
           items: { $ref: '#/components/schemas/Product' }
+        submitted:
+          type: boolean
+          description: Митця додали люди (заявка чи форма V1), а не скрейп; його пін жовтий (D-169, D-170).
+        submittedBy:
+          description: |
+            Хто запропонував (D-170): SELF — сам митець, OTHER — відвідувач; `null` — невідомо (стара заявка, форма V1)
+            або митець не з заявки.
+          anyOf:
+            - $ref: '#/components/schemas/SubmissionRelation'
+            - type: 'null'
 
     Fragment:
       type: object
@@ -1586,6 +1624,8 @@ components:
 
     SubmissionRequest:
       type: object
+      deprecated: true
+      description: Частина `data` старої multipart-заявки (лише музиканти, D-139); нова форма надсилає `SubmissionProfileRequest`.
       required: [name, kind, originPlaceId, summary, links, consent]
       properties:
         name: { type: string, minLength: 2, maxLength: 100 }
@@ -1625,6 +1665,112 @@ components:
         consent:
           type: boolean
           const: true
+        faxNumber:
+          type: string
+          maxLength: 0
+          description: Пастка для ботів. Має бути порожнім, інакше сервер відповідає `202`, але заявку відкидає.
+    SubmissionRelation:
+      type: string
+      description: SELF — людина пропонує себе (свій гурт чи колектив); OTHER — пропонує іншого митця (D-158).
+      enum: [SELF, OTHER]
+    SubmissionWorkRequest:
+      type: object
+      description: |
+        Робота заявки (D-159, D-161). `type` — дозволений обраними дисциплінами: MUSIC — SONG, SINGLE, ALBUM,
+        COMPOSITION; PAINTING — PAINTING, EXHIBITION; SCULPTURE — SCULPTURE, EXHIBITION; ARCHITECTURE_DESIGN —
+        BUILDING, OTHER; ACTING — ROLE, FILM, PLAY; DIRECTING — FILM, PLAY; LITERATURE — BOOK, POETRY, PLAY;
+        DIGITAL_MEDIA — MEDIA_WORK; будь-яка — OTHER. Потрібне хоча б одне з `uploadId` і `url`. Файл — щонайбільше
+        один: зображення (`IMAGE`) для будь-якого типу, трек (`AUDIO`) — лише для SONG, SINGLE, ALBUM, COMPOSITION.
+      required: [type, title]
+      properties:
+        type: { $ref: '#/components/schemas/WorkType' }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        year:
+          type: [integer, 'null']
+          minimum: 1800
+          description: Не пізніше за поточний рік.
+        uploadId: { type: [string, 'null'], maxLength: 64 }
+        url: { type: [string, 'null'], format: uri, pattern: '^https?://', maxLength: 2048 }
+        description:
+          type: [string, 'null']
+          maxLength: 300
+          description: Коротко про роботу («олія, полотно, 60×80»).
+    SubmissionProfileRequest:
+      type: object
+      description: |
+        Заявка форми профілю (D-158…D-168), `application/json`. Межі — з `/config/public` (`submission`), правила
+        сайту й сервера однакові (D-159), ключі полів у `errors[].field` — шляхи цієї схеми (`works[3].title`).
+        `birthPlaceId` і `birthYear` — лише для `PERSON`. `contactEmail` бачать лише модератори; він ніколи не
+        з'являється в жодній відповіді API (D-168). `consentVersion` — версія текстів згод, які показала форма.
+      required: [relation, kind, disciplines, name, originPlaceId, summary, portraitUploadId, works, links,
+        contactEmail, consentPublish, rightsConfirmed, consentVersion]
+      properties:
+        relation: { $ref: '#/components/schemas/SubmissionRelation' }
+        kind: { $ref: '#/components/schemas/MusicianKind' }
+        disciplines:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          description: Порядок вибору, перша — основна (D-137).
+          items: { $ref: '#/components/schemas/Discipline' }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        originPlaceId:
+          type: string
+          maxLength: 32
+          description: Існуючий `placeId` (з `searchPlaces`).
+        birthPlaceId: { type: [string, 'null'], maxLength: 32 }
+        birthYear:
+          type: [integer, 'null']
+          minimum: 1900
+          description: Не пізніше за поточний рік.
+        summary: { type: string, minLength: 30, maxLength: 1000 }
+        biography:
+          type: [string, 'null']
+          maxLength: 6000
+          description: Звичайний текст, абзаци через порожній рядок, без HTML і Markdown.
+        genres:
+          type: array
+          maxItems: 5
+          items: { type: string, minLength: 2, maxLength: 40 }
+        portraitUploadId:
+          type: string
+          maxLength: 64
+          description: '`uploadId` зображення.'
+        photoUploadIds:
+          type: array
+          maxItems: 4
+          items: { type: string, maxLength: 64 }
+        works:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: Треків — до `maxAudio` (5); усі файли заявки разом — до `maxTotalMb` (150 МБ).
+          items: { $ref: '#/components/schemas/SubmissionWorkRequest' }
+        links:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: Абсолютні `http(s)` URL будь-яких платформ (вимогу «музичне або відео» старої форми знято).
+          items: { type: string, format: uri, pattern: '^https?://', maxLength: 2048 }
+        youtubeChannelUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+          description: Домен `youtube.com` / `youtu.be`.
+        wikipediaUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+          description: Домен `uk.wikipedia.org` або `en.wikipedia.org`.
+        contactEmail: { type: string, format: email, maxLength: 200 }
+        consentPublish:
+          type: boolean
+          const: true
+        rightsConfirmed:
+          type: boolean
+          const: true
+        consentVersion: { type: string, minLength: 1, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$' }
         faxNumber:
           type: string
           maxLength: 0

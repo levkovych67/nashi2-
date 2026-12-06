@@ -185,6 +185,20 @@ class WikipediaEnrichmentServiceTest {
     }
 
     @Test
+    void worksUploadedWithTheSubmissionStayBeforeTheWikipediaOnes() {
+        Work uploaded = new Work("Колискова", 2022, WorkType.SONG, null, null, "up_dd440000");
+        Work linked = new Work("Посилання", 2020, WorkType.ALBUM, "https://example.org/a");
+        submitted.setWorks(List.of(uploaded, linked));
+
+        service().enrich(ID, URL);
+
+        ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
+        verify(mongo).updateFirst(any(Query.class), update.capture(), eq(Artist.class));
+        assertThat(set(update.getValue()).get("works")).isEqualTo(List.of(uploaded,
+                new Work("Там, де нас нема", 1998, WorkType.ALBUM, "https://uk.wikipedia.org/wiki/Tam")));
+    }
+
+    @Test
     void enrichSkipsWhenQidBelongsToAnotherArtist() {
         when(artists.findByWikidataId(QID)).thenReturn(Optional.of(Artist.builder().id("other").slug("okean-elzy-1994")
                 .name("Океан Ельзи").wikidataId(QID).build()));

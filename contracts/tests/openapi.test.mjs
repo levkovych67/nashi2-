@@ -43,7 +43,7 @@ test('all agreed schemas and enums exist', () => {
     'EnrichmentTargetsPage', 'EnrichmentTarget', 'EnrichmentStamp', 'EnrichmentInput', 'BiographyInput', 'ImageInput',
     'LinkInput', 'EnrichmentResult', 'SkippedImage', 'Discipline', 'Gender', 'WorkImage', 'MapDots', 'MapDetails',
     'WikiImportRequest', 'WikiImportStarted', 'WikiImportStatus', 'WikiImportRun', 'UploadPurpose', 'UploadKind',
-    'UploadAccepted'];
+    'UploadAccepted', 'SubmissionRelation', 'SubmissionProfileRequest', 'SubmissionWorkRequest'];
   for (const n of names) assert.ok(S[n], `missing schema ${n}`);
 });
 
@@ -247,13 +247,21 @@ test('MusicianDetails has all fields of 2.6 and getMusician is by slug', () => {
   assert.deepEqual(Object.keys(S.MusicianDetails.properties).sort(), [
     'dates', 'description', 'genres', 'hasAudio', 'id', 'images', 'kind', 'likesCount', 'links', 'materials',
     'name', 'origin', 'slug', 'summary', 'tagline', 'textSource', 'updatedAt', 'youtubeChannelUrl',
-    'biography', 'projects', 'products', 'disciplines', 'gender'].sort());
-  for (const f of ['disciplines', 'gender']) assert.ok(S.MusicianDetails.required.includes(f), `${f} required`);
+    'biography', 'projects', 'products', 'disciplines', 'gender', 'submitted', 'submittedBy'].sort());
+  for (const f of ['disciplines', 'gender', 'submitted', 'submittedBy']) {
+    assert.ok(S.MusicianDetails.required.includes(f), `${f} required`);
+  }
   assert.ok(S.MusicianDetails.properties.gender.anyOf.some((x) => x.type === 'null'), 'gender nullable');
-  assert.deepEqual(Object.keys(S.Work.properties).sort(), ['image', 'title', 'type', 'url', 'year']);
+  assert.equal(S.MusicianDetails.properties.submitted.type, 'boolean');
+  assert.ok(S.MusicianDetails.properties.submittedBy.anyOf.some((x) => x.type === 'null'), 'submittedBy nullable');
+  assert.deepEqual(Object.keys(S.Work.properties).sort(), ['clipId', 'image', 'title', 'type', 'url', 'year']);
   assert.ok(!S.Work.required.includes('image'), 'Work.image optional (the scraper may leave it out)');
+  assert.ok(!S.Work.required.includes('clipId'), 'Work.clipId optional (the scraper leaves it out)');
+  assert.ok(nullable(S.Work.properties.clipId), 'Work.clipId nullable');
   assert.ok(S.Work.properties.image.anyOf.some((x) => x.type === 'null'), 'Work.image nullable');
-  assert.deepEqual(Object.keys(S.WorkImage.properties).sort(), ['credit', 'thumbUrl', 'url']);
+  assert.deepEqual(Object.keys(S.WorkImage.properties).sort(), ['credit', 'thumbUrl', 'uploaded', 'url']);
+  assert.ok(S.WorkImage.properties.credit.anyOf.some((x) => x.type === 'null'), 'WorkImage.credit null for uploads');
+  assert.equal(S.WorkImage.properties.url.pattern, '^https?://', 'local MinIO serves over http');
   const p = spec.paths['/musicians/{slug}'].get.parameters[0];
   assert.equal(p.name, 'slug');
   assert.equal(p.in, 'path');
@@ -367,6 +375,8 @@ test('createSubmission is multipart with data (json) and images (1..5), responds
   const op = spec.paths['/submissions'].post;
   const mp = op.requestBody.content['multipart/form-data'];
   assert.ok(mp);
+  assert.equal(mp.schema.deprecated, true, 'the old body is deprecated (D-164)');
+  assert.equal(S.SubmissionRequest.deprecated, true);
   const data = mp.schema.properties.data;
   assert.equal(data.contentMediaType, 'application/json');
   assert.equal(data.contentSchema.$ref, '#/components/schemas/SubmissionRequest');
@@ -587,4 +597,39 @@ test('uploads (D-160…D-163, D-167): one file with its purpose, 201 UploadAccep
   assert.deepEqual(Object.keys(del.responses), ['204']);
   assert.equal(del.parameters[0].name, 'uploadId');
   assert.equal(del.parameters[0].in, 'path');
+});
+
+test('createSubmission also takes SubmissionProfileRequest as JSON (D-164) with the fields of D-159', () => {
+  const op = spec.paths['/submissions'].post;
+  assert.deepEqual(Object.keys(op.requestBody.content).sort(), ['application/json', 'multipart/form-data']);
+  assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/SubmissionProfileRequest');
+  const r = S.SubmissionProfileRequest;
+  assert.deepEqual(Object.keys(r.properties).sort(), ['biography', 'birthPlaceId', 'birthYear', 'consentPublish',
+    'consentVersion', 'contactEmail', 'disciplines', 'faxNumber', 'genres', 'kind', 'links', 'name', 'originPlaceId',
+    'photoUploadIds', 'portraitUploadId', 'relation', 'rightsConfirmed', 'summary', 'works', 'wikipediaUrl',
+    'youtubeChannelUrl'].sort());
+  assert.deepEqual([...r.required].sort(), ['consentPublish', 'consentVersion', 'contactEmail', 'disciplines', 'kind',
+    'links', 'name', 'originPlaceId', 'portraitUploadId', 'relation', 'rightsConfirmed', 'summary', 'works']);
+  const p = r.properties;
+  assert.deepEqual([p.disciplines.minItems, p.disciplines.maxItems, p.disciplines.uniqueItems], [1, 3, true]);
+  assert.deepEqual([p.name.minLength, p.name.maxLength], [2, 100]);
+  assert.deepEqual([p.summary.minLength, p.summary.maxLength], [30, 1000]);
+  assert.equal(p.biography.maxLength, 6000);
+  assert.equal(p.birthYear.minimum, 1900);
+  assert.equal(p.photoUploadIds.maxItems, 4);
+  assert.deepEqual([p.works.minItems, p.works.maxItems], [1, 12]);
+  assert.deepEqual([p.links.minItems, p.links.maxItems, p.links.items.maxLength], [1, 10, 2048]);
+  assert.equal(p.contactEmail.maxLength, 200);
+  for (const f of ['consentPublish', 'rightsConfirmed']) assert.equal(p[f].const, true, f);
+  assert.equal(p.faxNumber.maxLength, 0);
+  for (const f of ['birthPlaceId', 'birthYear', 'biography', 'youtubeChannelUrl', 'wikipediaUrl']) {
+    assert.ok(nullable(p[f]), `${f} nullable`);
+  }
+  assert.deepEqual(S.SubmissionRelation.enum, ['SELF', 'OTHER']);
+  const w = S.SubmissionWorkRequest;
+  assert.deepEqual([...w.required].sort(), ['title', 'type']);
+  assert.deepEqual(Object.keys(w.properties).sort(), ['description', 'title', 'type', 'uploadId', 'url', 'year']);
+  assert.deepEqual([w.properties.title.minLength, w.properties.title.maxLength], [1, 200]);
+  assert.equal(w.properties.year.minimum, 1800);
+  assert.equal(w.properties.description.maxLength, 300);
 });

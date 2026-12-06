@@ -2,24 +2,32 @@ package com.nashi.moderation;
 
 import com.nashi.artist.Artist;
 import com.nashi.artist.ArtistRepository;
+import com.nashi.artist.Discipline;
 import com.nashi.artist.LinkClassifier;
 import com.nashi.artist.MusicianKind;
+import com.nashi.artist.WorkType;
 import com.nashi.config.NashiProperties;
 import com.nashi.place.Place;
 import com.nashi.place.PlaceStore;
+import com.nashi.submission.StoredFile;
 import com.nashi.submission.Submission;
+import com.nashi.submission.SubmissionRelation;
+import com.nashi.submission.SubmittedWork;
 import com.nashi.telegram.CallbackData;
 import com.nashi.telegram.Html;
 import com.nashi.telegram.InlineButton;
 import com.nashi.telegram.Verdict;
+import com.nashi.upload.UploadKind;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The moderation card of a submission: Telegram HTML in the plan's template, with the «✅ Так» / «❌ Ні» buttons.
+ * The moderation card of a submission: Telegram HTML in the plan's template, with the «✅ Так» / «❌ Ні» buttons. A
+ * profile submission (D-164) gets the card of D-166 ({@link #formatProfile}); an old one keeps its card.
  * Every value from the applicant is escaped and clipped (URLs to {@value #URL_MAX} characters, the summary to
  * {@value #SUMMARY_MAX} at a word boundary). The summary also gives way when the card would exceed {@code maxLength}:
  * without it a card is at most about 3.4K characters, so it always fits Telegram's 4096 with room for the line that
@@ -37,6 +45,11 @@ public class SubmissionCardFormatter {
     private static final int GENRES_MAX = 200;
     private static final int CONTACT_MAX = 250;
     private static final String NONE = "—";
+    /** The least of the summary a profile card keeps before it leaves works out. */
+    static final int SUMMARY_FLOOR = 200;
+    static final int WORK_TITLE_MAX = 120;
+    private static final int FILE_NAME_MAX = 60;
+    private static final int WORK_DESCRIPTION_MAX = 100;
     private static final String ELLIPSIS = "…";
 
     private final PlaceStore places;
@@ -67,8 +80,15 @@ public class SubmissionCardFormatter {
         return format(s, origin, birthPlace, duplicate, siteBaseUrl, MAX_LENGTH);
     }
 
+    /** The card of either shape: {@link #formatProfile} for a profile submission, the old card otherwise. */
     public static String format(Submission s, @Nullable Place origin, @Nullable Place birthPlace,
                                 @Nullable Artist duplicate, String siteBaseUrl, int maxLength) {
+        return s.isProfile() ? formatProfile(s, origin, birthPlace, duplicate, siteBaseUrl, maxLength)
+                : formatOld(s, origin, birthPlace, duplicate, siteBaseUrl, maxLength);
+    }
+
+    private static String formatOld(Submission s, @Nullable Place origin, @Nullable Place birthPlace,
+                                    @Nullable Artist duplicate, String siteBaseUrl, int maxLength) {
         String head = "🆕 <b>Нова заявка</b> · " + (s.getKind() == MusicianKind.BAND ? "Гурт" : "Музикант") + "\n"
                 + "<b>" + clip(s.getName(), NAME_MAX) + "</b>\n"
                 + "📍 Походження: " + origin(s, origin, birthPlace) + "\n"
@@ -82,6 +102,122 @@ public class SubmissionCardFormatter {
                         + Html.escape(siteBaseUrl + "/m/" + duplicate.getSlug()) + "\">"
                         + clip(duplicate.getName(), NAME_MAX) + "</a>");
         return head + summary(s.getSummary(), maxLength - head.length() - tail.length()) + tail;
+    }
+
+    /**
+     * The card of a profile submission (D-166): who suggests, the kind, the disciplines, the origin, the birth year,
+     * the genres, the summary, the length of the biography (sent as its own messages), the works one per line with
+     * their file or link, the links, the contact e-mail (only the moderators see it, D-168) and a possible duplicate.
+     * When the card would exceed {@code maxLength}, the summary gives way first (down to {@value #SUMMARY_FLOOR}
+     * characters), then works are left out from the end («… і ще N»).
+     */
+    public static String formatProfile(Submission s, @Nullable Place origin, @Nullable Place birthPlace,
+                                       @Nullable Artist duplicate, String siteBaseUrl, int maxLength) {
+        String head = "🆕 <b>Нова заявка</b> · "
+                + (s.getRelation() == SubmissionRelation.SELF ? "Сам(а) про себе" : "Пропозиція митця") + "\n"
+                + "<b>" + clip(s.getName(), NAME_MAX) + "</b> · "
+                + (s.getKind() == MusicianKind.BAND ? "Гурт або колектив" : "Людина") + "\n"
+                + "🎨 Види: " + disciplines(s.getDisciplines()) + "\n"
+                + "📍 Походження: " + origin(s, origin, birthPlace) + "\n"
+                + (s.getBirthYear() == null ? "" : "🎂 Рік народження: " + s.getBirthYear() + "\n")
+                + "🏷 Жанри: " + genres(s.getGenres()) + "\n"
+                + "📝 ";
+        String biography = "\n📚 Біографія: " + (isBlank(s.getBiography()) ? NONE
+                : s.getBiography().length() + " симв. (окремим повідомленням)");
+        List<String> works = workLines(s.getWorks());
+        String tail = "\n" + links(s.getLinks()) + "\n"
+                + "▶️ YouTube-канал: " + url(s.getYoutubeChannelUrl())
+                + " · 📖 Вікіпедія: " + url(s.getWikipediaUrl()) + "\n"
+                + "✉️ " + (isBlank(s.getContactEmail()) ? NONE : clip(s.getContactEmail(), CONTACT_MAX))
+                + " (бачать лише модератори)"
+                + (duplicate == null ? "" : "\n⚠️ Можливий дублікат: <a href=\""
+                        + Html.escape(siteBaseUrl + "/m/" + duplicate.getSlug()) + "\">"
+                        + clip(duplicate.getName(), NAME_MAX) + "</a>");
+        int shown = works.size();
+        String rest = biography + worksBlock(works, shown) + tail;
+        while (shown > 0 && head.length() + rest.length() > maxLength - SUMMARY_FLOOR) {
+            shown--;
+            rest = biography + worksBlock(works, shown) + tail;
+        }
+        return head + summary(s.getSummary(), maxLength - head.length() - rest.length()) + rest;
+    }
+
+    /** «🖼 Роботи (n):» and the first {@code shown} lines, then «… і ще k» for the rest. */
+    private static String worksBlock(List<String> lines, int shown) {
+        StringBuilder out = new StringBuilder("\n🖼 Роботи (" + lines.size() + "):");
+        for (int i = 0; i < shown; i++) {
+            out.append('\n').append(lines.get(i));
+        }
+        if (shown < lines.size()) {
+            out.append("\n… і ще ").append(lines.size() - shown);
+        }
+        return out.toString();
+    }
+
+    /** «1. Назва (2021) · Картина · 📎 фото / 🎧 3:15 / 🔗 адреса», each value escaped and clipped. */
+    static List<String> workLines(@Nullable List<SubmittedWork> works) {
+        List<String> lines = new ArrayList<>();
+        if (works == null) {
+            return lines;
+        }
+        for (int i = 0; i < works.size(); i++) {
+            SubmittedWork w = works.get(i);
+            StringBuilder line = new StringBuilder().append(i + 1).append(". ").append(clip(w.title(), WORK_TITLE_MAX));
+            if (w.year() != null) {
+                line.append(" (").append(w.year()).append(')');
+            }
+            line.append(" · ").append(workType(w.type()));
+            StoredFile file = w.file();
+            if (file != null) {
+                line.append(" · ").append(file.kind() == UploadKind.AUDIO
+                        ? "🎧 " + duration(file.durationSec()) : "📎 фото");
+                if (!isBlank(file.originalName())) {
+                    line.append(" «").append(clip(file.originalName(), FILE_NAME_MAX)).append('»');
+                }
+            }
+            if (!isBlank(w.url())) {
+                line.append(" · 🔗 ").append(url(w.url()));
+            }
+            if (!isBlank(w.description())) {
+                line.append(" — ").append(clip(w.description(), WORK_DESCRIPTION_MAX));
+            }
+            lines.add(line.toString());
+        }
+        return lines;
+    }
+
+    /** {@code m:ss}; «—» when unknown. */
+    static String duration(@Nullable Integer seconds) {
+        return seconds == null ? NONE : seconds / 60 + ":" + String.format("%02d", seconds % 60);
+    }
+
+    /** The Ukrainian name of a work type, as the moderators read it. */
+    public static String workType(@Nullable WorkType type) {
+        if (type == null) {
+            return NONE;
+        }
+        return switch (type) {
+            case ALBUM -> "Альбом";
+            case SINGLE -> "Сингл";
+            case SONG -> "Пісня";
+            case COMPOSITION -> "Композиція";
+            case OTHER -> "Інше";
+            case PAINTING -> "Картина";
+            case SCULPTURE -> "Скульптура";
+            case BUILDING -> "Споруда";
+            case BOOK -> "Книжка";
+            case POETRY -> "Поезія";
+            case PLAY -> "П'єса";
+            case FILM -> "Фільм";
+            case ROLE -> "Роль";
+            case EXHIBITION -> "Виставка";
+            case MEDIA_WORK -> "Медіатвір";
+        };
+    }
+
+    private static String disciplines(@Nullable List<Discipline> disciplines) {
+        return disciplines == null || disciplines.isEmpty() ? NONE
+                : disciplines.stream().map(Discipline::uaName).collect(Collectors.joining(", "));
     }
 
     /** One row: «✅ Так» and «❌ Ні» for this submission. */

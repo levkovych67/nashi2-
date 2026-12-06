@@ -7,6 +7,7 @@ import com.nashi.artist.ImageAsset;
 import com.nashi.artist.LifeDates;
 import com.nashi.artist.Link;
 import com.nashi.artist.MusicianKind;
+import com.nashi.artist.Work;
 import com.nashi.config.NashiProperties;
 import com.nashi.telegram.Html;
 import com.nashi.telegram.TelegramGateway;
@@ -48,8 +49,8 @@ import java.util.Set;
  * Fills an approved musician from the Wikipedia article the submitter named (D-43): the article's Wikidata item
  * (MediaWiki {@code pageprops}) goes through the import's collector, then {@code wikidataId}, {@code wikiTitle},
  * {@code tagline}, {@code summary}, {@code description}, {@code textSource}, {@code dates}, {@code genres} and
- * {@code works} take what Wikipedia has, missing {@code links} and the YouTube channel are added, and the Commons
- * portrait goes after the submitter's photos. The name, origin and pin the moderators approved never change. When the
+ * {@code works} take what Wikipedia has (after the works uploaded with the submission, which stay), missing
+ * {@code links} and the YouTube channel are added, and the Commons portrait goes after the submitter's photos. The name, origin and pin the moderators approved never change. When the
  * item already belongs to another musician nothing changes and the group is told.
  * <p>
  * Only uk.wikipedia.org and en.wikipedia.org articles; every request goes through {@link WikiHttp}. The update is a
@@ -176,7 +177,8 @@ public class WikipediaEnrichmentService {
         }
         setIfChanged(update, "dates", artist.getDates(), filled(artist.getDates(), WikiMusicianMapper.dates(data)));
         setIfChanged(update, "genres", artist.getGenres(), nonEmpty(data.genres()));
-        setIfChanged(update, "works", artist.getWorks(), nonEmpty(WikiMusicianMapper.works(data)));
+        setIfChanged(update, "works", artist.getWorks(), withUploadedWorks(artist.getWorks(),
+                nonEmpty(WikiMusicianMapper.works(data))));
         setIfChanged(update, "links", artist.getLinks(), withMissingLinks(artist.getLinks(), WikiMusicianMapper.links(data)));
         if (artist.getYoutubeChannelUrl() == null) {
             setIfChanged(update, "youtubeChannelUrl", null, data.youtubeChannelUrl());
@@ -203,6 +205,19 @@ public class WikipediaEnrichmentService {
 
     private static String first(String own, String wiki) {
         return own != null ? own : wiki;
+    }
+
+    /**
+     * The works Wikipedia names after the ones uploaded with the submission (D-165), which Wikipedia never replaces;
+     * null when Wikipedia names none.
+     */
+    private static List<Work> withUploadedWorks(List<Work> own, List<Work> wiki) {
+        if (wiki == null) {
+            return null;
+        }
+        List<Work> works = new ArrayList<>(own == null ? List.of() : own.stream().filter(Work::uploaded).toList());
+        works.addAll(wiki);
+        return List.copyOf(works);
     }
 
     private static <T> List<T> nonEmpty(List<T> list) {

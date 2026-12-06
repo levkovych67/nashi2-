@@ -51,6 +51,8 @@ class BotApiTelegramGatewayTest {
         gateway.editControl(1, "x");
         gateway.answerCallback("q", "ok");
         gateway.sendText("x");
+        assertThat(gateway.sendAudio(photo("a.mp3"), 5)).isEqualTo(-1);
+        assertThat(gateway.sendReply("x", 5)).isEqualTo(-1);
         assertThat(gateway.chatAdminIds()).isEmpty();
 
         verifyNoInteractions(client);
@@ -130,5 +132,52 @@ class BotApiTelegramGatewayTest {
         when(client.execute(any(SendMessage.class))).thenThrow(new TelegramApiException("bad"));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> gateway(true, null).sendText("x"))
                 .isInstanceOf(TelegramGatewayException.class);
+    }
+
+    @Test
+    void captionsGoWithThePhotos() throws TelegramApiException {
+        when(client.execute(any(SendMediaGroup.class))).thenReturn(List.of(sent(30), sent(31)));
+        when(client.execute(any(SendPhoto.class))).thenReturn(sent(32));
+
+        gateway(true, null).sendAlbum(List.of(new NamedBytes("a.jpg", new byte[] {1}, "Портрет"),
+                new NamedBytes("b.jpg", new byte[] {2}, null)));
+        gateway(true, null).sendAlbum(List.of(new NamedBytes("c.jpg", new byte[] {3}, "1. Степ")));
+
+        ArgumentCaptor<SendMediaGroup> group = ArgumentCaptor.forClass(SendMediaGroup.class);
+        verify(client).execute(group.capture());
+        assertThat(group.getValue().getMedias()).extracting("caption").containsExactly("Портрет", null);
+        ArgumentCaptor<SendPhoto> photo = ArgumentCaptor.forClass(SendPhoto.class);
+        verify(client).execute(photo.capture());
+        assertThat(photo.getValue().getCaption()).isEqualTo("1. Степ");
+    }
+
+    @Test
+    void aTrackIsUploadedAsAudioReplyingToTheAlbum() throws TelegramApiException {
+        when(client.execute(any(org.telegram.telegrambots.meta.api.methods.send.SendAudio.class))).thenReturn(sent(40));
+
+        int id = gateway(true, 42).sendAudio(new NamedBytes("2. Колискова.mp3", new byte[] {1}, "2. Колискова · 3:15"),
+                601);
+
+        assertThat(id).isEqualTo(40);
+        ArgumentCaptor<org.telegram.telegrambots.meta.api.methods.send.SendAudio> captor =
+                ArgumentCaptor.forClass(org.telegram.telegrambots.meta.api.methods.send.SendAudio.class);
+        verify(client).execute(captor.capture());
+        assertThat(captor.getValue().getAudio().getMediaName()).isEqualTo("2. Колискова.mp3");
+        assertThat(captor.getValue().getCaption()).isEqualTo("2. Колискова · 3:15");
+        assertThat(captor.getValue().getReplyParameters().getMessageId()).isEqualTo(601);
+        assertThat(captor.getValue().getMessageThreadId()).isEqualTo(42);
+    }
+
+    @Test
+    void aReplyIsAnHtmlMessageToTheAlbum() throws TelegramApiException {
+        when(client.execute(any(SendMessage.class))).thenReturn(sent(50));
+
+        assertThat(gateway(true, null).sendReply("📚 <b>Біографія</b>", 601)).isEqualTo(50);
+
+        ArgumentCaptor<SendMessage> captor = ArgumentCaptor.forClass(SendMessage.class);
+        verify(client).execute(captor.capture());
+        assertThat(captor.getValue().getReplyParameters().getMessageId()).isEqualTo(601);
+        assertThat(captor.getValue().getParseMode()).isEqualTo("HTML");
+        assertThat(captor.getValue().getReplyMarkup()).isNull();
     }
 }

@@ -16,10 +16,12 @@ import com.nashi.submission.IpHasher;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,6 +40,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -173,6 +178,54 @@ public class UploadService {
         if (removed != null) {
             deleteQuietly(removed.getKeys());
             log.info("Upload {} deleted by its form", uploadId);
+        }
+    }
+
+    /** The uploads with these ids that exist, by id (malformed ids are not looked up). */
+    public Map<String, Upload> find(Collection<String> ids) {
+        List<String> valid = ids.stream().filter(id -> id != null && ID.matcher(id).matches()).distinct().toList();
+        if (valid.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Upload> found = new HashMap<>();
+        mongo.find(Query.query(Criteria.where("_id").in(valid)), Upload.class).forEach(u -> found.put(u.getId(), u));
+        return found;
+    }
+
+    /**
+     * Takes an upload for a submission, once (D-163): atomically, only while it is unclaimed and younger than
+     * {@code ttl}.
+     *
+     * @return the claimed upload, or {@code null} when it is gone, too old or already taken
+     */
+    public Upload claim(String uploadId, String submissionId) {
+        Instant now = clock.instant();
+        return mongo.findAndModify(
+                Query.query(Criteria.where("_id").is(uploadId).and("claimedBy").is(null)
+                        .and("createdAt").gt(now.minus(uploads.ttl()))),
+                new Update().set("claimedBy", submissionId).set("claimedAt", now),
+                FindAndModifyOptions.options().returnNew(true), Upload.class);
+    }
+
+    /** Gives back every upload {@code submissionId} claimed (its submission was not saved). */
+    public void release(String submissionId) {
+        try {
+            mongo.updateMulti(Query.query(Criteria.where("claimedBy").is(submissionId)),
+                    new Update().unset("claimedBy").unset("claimedAt"), Upload.class);
+        } catch (RuntimeException e) {
+            log.warn("Could not give back the uploads of submission {}: {}", submissionId, e.getMessage());
+        }
+    }
+
+    /** Deletes the files of a claimed upload once they are copied; its record stays until the cleanup job. */
+    public void deleteFiles(Upload upload) {
+        deleteQuietly(upload.getKeys());
+    }
+
+    /** Deletes these uploads now if nobody claimed them (the bot trap fired on their submission, D-167). */
+    public void discard(Collection<String> ids) {
+        for (String id : ids) {
+            delete(id);
         }
     }
 

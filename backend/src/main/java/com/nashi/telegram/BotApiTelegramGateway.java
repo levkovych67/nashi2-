@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatAdministrators;
+import org.telegram.telegrambots.meta.api.methods.send.SendAudio;
 import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
@@ -64,13 +65,16 @@ public class BotApiTelegramGateway implements TelegramGateway {
                     .chatId(chatId)
                     .messageThreadId(props.moderation().threadId())
                     .photo(new InputFile(new ByteArrayInputStream(photo.bytes()), photo.filename()))
+                    .caption(photo.caption())
                     .build()));
             return List.of(sent.getMessageId());
         }
         List<Message> sent = call("sendMediaGroup", () -> {
             List<InputMedia> medias = new ArrayList<>();
             for (NamedBytes photo : photos) {
-                medias.add(new InputMediaPhoto(new ByteArrayInputStream(photo.bytes()), photo.filename()));
+                InputMediaPhoto media = new InputMediaPhoto(new ByteArrayInputStream(photo.bytes()), photo.filename());
+                media.setCaption(photo.caption());
+                medias.add(media);
             }
             return client.execute(SendMediaGroup.builder()
                     .chatId(chatId)
@@ -79,6 +83,39 @@ public class BotApiTelegramGateway implements TelegramGateway {
                     .build());
         });
         return sent.stream().map(Message::getMessageId).toList();
+    }
+
+    @Override
+    public int sendAudio(NamedBytes audio, Integer replyTo) {
+        if (disabled("send a track")) {
+            return -1;
+        }
+        String chatId = chatId();
+        // A request is built per attempt: an uploaded stream is spent after the first try.
+        return call("sendAudio", () -> {
+            SendAudio request = SendAudio.builder()
+                    .chatId(chatId)
+                    .messageThreadId(props.moderation().threadId())
+                    .audio(new InputFile(new ByteArrayInputStream(audio.bytes()), audio.filename()))
+                    .caption(audio.caption())
+                    .build();
+            if (replyTo != null) {
+                request.setReplyParameters(new ReplyParameters(replyTo));
+            }
+            return client.execute(request);
+        }).getMessageId();
+    }
+
+    @Override
+    public int sendReply(String html, Integer replyTo) {
+        if (disabled("send a message")) {
+            return -1;
+        }
+        SendMessage request = message(html);
+        if (replyTo != null) {
+            request.setReplyParameters(new ReplyParameters(replyTo));
+        }
+        return call("sendMessage", () -> client.execute(request)).getMessageId();
     }
 
     @Override

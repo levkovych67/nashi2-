@@ -22,7 +22,7 @@ class OpenApiContractTest {
                  "dates": {"birth": "1872-09-23", "death": null, "activeFrom": null, "activeTo": null},
                  "genres": [], "materials": {"clips": [], "works": [], "videos": [], "music": []}, "links": [],
                  "youtubeChannelUrl": null, "likesCount": 3, "hasAudio": false, "updatedAt": %s,
-                 "biography": null, "projects": [], "products": []}
+                 "biography": null, "projects": [], "products": [], "submitted": false, "submittedBy": null}
                 """.formatted(summary, credit, updatedAt);
     }
 

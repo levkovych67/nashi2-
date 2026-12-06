@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { buildFixtures } from './lib/fixtures.mjs';
 import { hasDeezerTrack, withEnrichment, withTrack } from './lib/enrichment.mjs';
 import { demoImages, portraitSvg, withDisciplinesDemo, workSvg } from './lib/disciplines-demo.mjs';
+import { withSubmission } from './lib/submitted-demo.mjs';
 import { encodeMapData, independenceBorn } from './lib/map-data.mjs';
 import { synthClip, writeWav } from './lib/wav.mjs';
 
@@ -42,7 +43,11 @@ function withIndependence(set) {
     ...(born.has(pin.slug) && {independenceBorn:true}),
     ...((submitted.has(pin.name) || V1_FORM_DEMO.includes(pin.slug)) && {submitted:true}),
   }));
-  return {...set, pins:{version:createHash('sha256').update(JSON.stringify(pins)).digest('hex').slice(0,8), pins}};
+  const yellow = new Set(pins.filter(pin => pin.submitted).map(pin => pin.slug));
+  // every profile says whether people added it and who (MusicianDetails.submitted, submittedBy; D-170, D-165)
+  const details = Object.fromEntries(Object.entries(set.details)
+    .map(([slug,profile]) => [slug,withSubmission(profile,yellow.has(slug))]));
+  return {...set, details, pins:{version:createHash('sha256').update(JSON.stringify(pins)).digest('hex').slice(0,8), pins}};
 }
 /** The demo portraits and work pictures of disciplines-demo.json. */
 function writeDemoImages(dir) {

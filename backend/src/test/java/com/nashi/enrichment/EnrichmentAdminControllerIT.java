@@ -329,6 +329,30 @@ class EnrichmentAdminControllerIT extends MongoIT {
     }
 
     @Test
+    void theScraperCannotSetATrackOrStoredKeysOfAWork() {
+        Artist artist = save("hurt", ArtistStatus.PUBLISHED);
+        String works = """
+                "works":[{"title":"Картина","year":1905,"type":"PAINTING","url":null,"clipId":"c1",
+                 "image":{"url":"https://upload.wikimedia.org/w.jpg","thumbUrl":null,"key":"artists/x/w.jpg",
+                 "thumbKey":"artists/x/w-thumb.jpg","uploaded":true,"credit":{"author":"Автор","license":"CC0",
+                 "licenseUrl":null,"sourceUrl":"https://commons.wikimedia.org/wiki/File:W.jpg"}}}]""";
+        String body = JSON.writeValueAsString(input()).replaceFirst("\"works\":\\[[^\\]]*\\]",
+                java.util.regex.Matcher.quoteReplacement(works.strip()));
+        assertThat(body).contains("\"clipId\":\"c1\"").contains("artists/x/w.jpg");
+
+        var result = put(artist.getId(), body, "Bearer " + TOKEN);
+
+        assertThat(result.getStatus()).as(new String(result.getResponseBody())).isEqualTo(HttpStatus.OK);
+        List<Work> stored = artists.findById(artist.getId()).orElseThrow().getEnrichment().works();
+        assertThat(stored).singleElement().satisfies(w -> {
+            assertThat(w.clipId()).isNull();
+            assertThat(w.image().key()).isNull();
+            assertThat(w.image().thumbKey()).isNull();
+            assertThat(w.image().url()).isEqualTo("https://upload.wikimedia.org/w.jpg");
+        });
+    }
+
+    @Test
     void putReplacesTheWholeEnrichment() {
         Artist artist = save("hurt", ArtistStatus.PUBLISHED);
         put(artist.getId(), input());

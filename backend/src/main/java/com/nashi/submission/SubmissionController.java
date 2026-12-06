@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -16,9 +17,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * {@code POST /api/v2/submissions} ({@code docs/02-contracts.md} 2.10): the {@code data} part as JSON and the
- * {@code images} parts. Validation happens in {@link SubmissionService} after the rate limit, not through
- * {@code @Valid}, which would run first.
+ * {@code POST /api/v2/submissions} ({@code docs/02-contracts.md} 2.10), two bodies on one path (D-164): JSON
+ * ({@link SubmissionProfileRequest}, the profile form; its files were uploaded before) and the old multipart (the
+ * {@code data} part as JSON and the {@code images} parts; deprecated). Validation happens in
+ * {@link SubmissionService} after the rate limit, not through {@code @Valid}, which would run first.
  */
 @RestController
 @RequestMapping("/api/v2/submissions")
@@ -30,7 +32,15 @@ public class SubmissionController {
         this.service = service;
     }
 
-    @Operation(operationId = "createSubmission", summary = "Пропозиція музиканта")
+    @Operation(operationId = "createSubmission", summary = "Пропозиція митця")
+    @ApiResponse(responseCode = "202", description = "Заявку прийнято на модерацію")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public SubmissionAccepted createProfile(@RequestBody SubmissionProfileRequest data, HttpServletRequest request) {
+        return service.submitProfile(data, ClientIp.of(request));
+    }
+
+    @Operation(operationId = "createSubmission", summary = "Пропозиція митця")
     @ApiResponse(responseCode = "202", description = "Заявку прийнято на модерацію")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)

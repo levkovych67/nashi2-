@@ -16,8 +16,14 @@ export function worksByType(works: readonly Work[]): [Work['type'], Work[]][] {
 /** An address an <img> may load: http(s), or a path of this site (the mocks' fixture pictures). */
 const loadable = (url: string | null | undefined): url is string => isSafeHttpUrl(url) || (!!url && /^\/[^/]/.test(url))
 
-/** The picture of a work, when it can be shown with its credit. */
-const credited = (w: Work) => (w.image && loadable(w.image.url) && w.image.credit ? w.image : null)
+type CreditedImage = components['schemas']['WorkImage'] & { credit: components['schemas']['ImageCredit'] }
+
+/**
+ * The picture of a work, when it can be shown with its credit. An uploaded picture (`uploaded`, no credit, D-165)
+ * gets its own caption with the profile form (stage D1); until then it is listed like a work without one.
+ */
+const credited = (w: Work): CreditedImage | null =>
+  w.image && loadable(w.image.url) && w.image.credit ? (w.image as CreditedImage) : null
 
 /**
  * The artist's works in blocks by type (D-140): a heading per type; a work with a picture from Commons (a painting, a

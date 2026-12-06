@@ -201,4 +201,119 @@ class SubmissionNotifierTest {
         verify(gateway, never()).editControl(anyInt(), anyString());
         verify(submissions, never()).save(any());
     }
+
+    // -- profile submissions (D-166) ----------------------------------------------------------------------------
+
+    private void storedProfile(Submission s) {
+        when(submissions.findById(ProfileSubmissions.SID)).thenReturn(Optional.of(s));
+        String p = "submissions/" + ProfileSubmissions.SID + "/";
+        when(storage.get(p + "portrait.jpg")).thenReturn(PHOTO0);
+        when(storage.get(p + "photo1.jpg")).thenReturn(PHOTO1);
+        when(storage.get(p + "w1.jpg")).thenReturn(new byte[] {7});
+        when(storage.get(p + "w2.mp3")).thenReturn(new byte[] {8});
+    }
+
+    private Submission savedProfile() {
+        ArgumentCaptor<Submission> saved = ArgumentCaptor.forClass(Submission.class);
+        verify(submissions, org.mockito.Mockito.atLeastOnce()).save(saved.capture());
+        return saved.getValue();
+    }
+
+    @Test
+    void profileSendsPhotosWorkPicturesTracksAndBiographyThenTheCard() {
+        storedProfile(ProfileSubmissions.painter().build());
+        when(gateway.sendAlbum(anyList())).thenReturn(List.of(601, 602), List.of(603));
+        when(gateway.sendAudio(any(), any())).thenReturn(604);
+        when(gateway.sendReply(anyString(), any())).thenReturn(605);
+        when(gateway.sendControl(anyString(), anyList(), any())).thenReturn(606);
+
+        notifier(true).send(ProfileSubmissions.SID);
+
+        ArgumentCaptor<List<NamedBytes>> albums = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<NamedBytes> track = ArgumentCaptor.forClass(NamedBytes.class);
+        ArgumentCaptor<String> bio = ArgumentCaptor.forClass(String.class);
+        InOrder order = inOrder(gateway);
+        order.verify(gateway, org.mockito.Mockito.times(2)).sendAlbum(albums.capture());
+        order.verify(gateway).sendAudio(track.capture(), eq(601));
+        order.verify(gateway).sendReply(bio.capture(), eq(601));
+        order.verify(gateway).sendControl(eq("CARD"), anyList(), eq(601));
+        assertThat(albums.getAllValues().get(0)).extracting(NamedBytes::caption).containsExactly("Портрет", "Фото 2");
+        assertThat(albums.getAllValues().get(0)).extracting(NamedBytes::bytes).containsExactly(PHOTO0, PHOTO1);
+        assertThat(albums.getAllValues().get(1)).extracting(NamedBytes::caption).containsExactly("1. Степ (2021)");
+        assertThat(track.getValue().filename()).isEqualTo("2. Колискова.mp3");
+        assertThat(track.getValue().caption()).isEqualTo("2. Колискова (2022) · 3:15");
+        assertThat(bio.getValue()).isEqualTo("📚 <b>Біографія</b>\nНародилася у Бродах.\n\nВчилася у Львові.");
+        // the e-mail is only in the card
+        for (List<NamedBytes> album : albums.getAllValues()) {
+            assertThat(album).extracting(NamedBytes::caption).noneMatch(c -> c.contains(ProfileSubmissions.EMAIL));
+        }
+        assertThat(bio.getValue()).doesNotContain(ProfileSubmissions.EMAIL);
+
+        Submission s = savedProfile();
+        assertThat(s.getTelegram()).isEqualTo(new TelegramRefs(CHAT, THREAD, List.of(601, 602), 606,
+                List.of(601, 602, 603, 604, 605), 4));
+        assertThat(s.getModerationLog()).extracting(ModerationEntry::action).containsExactly(ModerationAction.SENT);
+    }
+
+    @Test
+    void aFailureInTheMiddleKeepsWhatWasSentAndTheRetrySendsOnlyTheRest() {
+        storedProfile(ProfileSubmissions.painter().build());
+        when(gateway.sendAlbum(anyList())).thenReturn(List.of(601, 602), List.of(603));
+        when(gateway.sendAudio(any(), any())).thenThrow(new TelegramGatewayException("Telegram sendAudio failed", null));
+
+        notifier(true).send(ProfileSubmissions.SID);
+
+        Submission failed = savedProfile();
+        assertThat(failed.getTelegram()).isEqualTo(new TelegramRefs(CHAT, THREAD, List.of(601, 602), null,
+                List.of(601, 602, 603), 2));
+        assertThat(failed.getModerationLog()).extracting(ModerationEntry::action)
+                .containsExactly(ModerationAction.FAILED);
+        verify(gateway, never()).sendControl(anyString(), anyList(), any());
+
+        org.mockito.Mockito.clearInvocations(gateway, submissions);
+        storedProfile(failed);
+        org.mockito.Mockito.reset(gateway);
+        when(gateway.sendAudio(any(), any())).thenReturn(604);
+        when(gateway.sendReply(anyString(), any())).thenReturn(605);
+        when(gateway.sendControl(anyString(), anyList(), any())).thenReturn(606);
+
+        notifier(true).send(ProfileSubmissions.SID);
+
+        verify(gateway, never()).sendAlbum(anyList());
+        verify(gateway).sendAudio(any(), eq(601));
+        verify(gateway).sendReply(anyString(), eq(601));
+        verify(gateway).sendControl(eq("CARD"), anyList(), eq(601));
+        Submission sent = savedProfile();
+        assertThat(sent.getTelegram()).isEqualTo(new TelegramRefs(CHAT, THREAD, List.of(601, 602), 606,
+                List.of(601, 602, 603, 604, 605), 4));
+        assertThat(sent.getModerationLog()).extracting(ModerationEntry::action)
+                .containsExactly(ModerationAction.FAILED, ModerationAction.SENT);
+    }
+
+    @Test
+    void workPicturesGoInAlbumsOfTenAndALongBiographyInParts() {
+        List<com.nashi.submission.SubmittedWork> works = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            works.add(new com.nashi.submission.SubmittedWork("Картина " + i, null, com.nashi.artist.WorkType.PAINTING,
+                    null, null, ProfileSubmissions.image("w" + i, "ab")));
+        }
+        String biography = ("Абзац про митця & його роботи. ".repeat(60) + "\n\n").repeat(4).strip();
+        storedProfile(ProfileSubmissions.painter().works(works).biography(biography).build());
+        when(storage.get(org.mockito.ArgumentMatchers.startsWith("submissions/"))).thenReturn(new byte[] {1});
+        when(gateway.sendAlbum(anyList())).thenReturn(List.of(601, 602), List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+                List.of(11, 12));
+        when(gateway.sendReply(anyString(), any())).thenReturn(20, 21, 22, 23);
+        when(gateway.sendControl(anyString(), anyList(), any())).thenReturn(30);
+
+        notifier(true).send(ProfileSubmissions.SID);
+
+        ArgumentCaptor<List<NamedBytes>> albums = ArgumentCaptor.forClass(List.class);
+        verify(gateway, org.mockito.Mockito.times(3)).sendAlbum(albums.capture());
+        assertThat(albums.getAllValues()).extracting(List::size).containsExactly(2, 10, 2);
+        List<String> parts = SubmissionNotifier.biographyMessages(biography);
+        assertThat(parts).hasSizeGreaterThan(1).allSatisfy(p -> assertThat(p.length()).isLessThan(4096));
+        assertThat(parts.getFirst()).startsWith("📚 <b>Біографія</b> (1/" + parts.size() + ")");
+        assertThat(String.join("", parts)).contains("&amp;");
+        verify(gateway, org.mockito.Mockito.times(parts.size())).sendReply(anyString(), eq(601));
+    }
 }

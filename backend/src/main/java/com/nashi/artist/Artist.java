@@ -60,6 +60,8 @@ public class Artist {
     private ArtistEnrichment enrichment;
     private long likesCount;
     private String submissionId;
+    /** Who suggested the artist ({@code SELF}: the artist, {@code OTHER}: a visitor; D-165); {@code null} otherwise. */
+    private com.nashi.submission.SubmissionRelation submittedBy;
     private String legacyV1Id;
 
     @CreatedDate

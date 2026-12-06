@@ -1,5 +1,7 @@
 package com.nashi.enrichment;
 
+import com.nashi.artist.Work;
+
 import com.nashi.api.NotFoundException;
 import com.nashi.api.UnavailableException;
 import com.nashi.artist.Artist;
@@ -150,7 +152,7 @@ public class EnrichmentService {
                 : new Biography(List.copyOf(in.biography().paragraphs()), List.copyOf(in.biography().sources()),
                         in.biography().license(), in.aiModel(), now);
         return new ArtistEnrichment(in.contentHash(), in.aiModel(), biography, photos,
-                List.copyOf(in.works()), List.copyOf(in.videos()), List.copyOf(in.music()),
+                in.works().stream().map(Work::withoutClip).toList(), List.copyOf(in.videos()), List.copyOf(in.music()),
                 List.copyOf(in.projects()), List.copyOf(in.products()),
                 in.links().stream().map(l -> new Link(l.platform(), l.url())).toList(),
                 now);

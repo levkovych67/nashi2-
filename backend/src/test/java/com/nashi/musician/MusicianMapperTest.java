@@ -298,4 +298,38 @@ class MusicianMapperTest {
         assertThat(d.projects()).hasSize(1);
         assertThat(d.products()).hasSize(1);
     }
+
+    @Test
+    void uploadedWorksGetPublicUrlsAndComeBeforeTheEnrichmentOnes() {
+        Work painting = new Work("Степ", 2021, WorkType.PAINTING, null,
+                com.nashi.artist.WorkImage.stored("artists/1/w-cc330000.jpg", "artists/1/w-cc330000-thumb.jpg"), null);
+        Work song = new Work("Колискова", 2022, WorkType.SONG, null, null, "up_dd440000");
+        Work scraped = new Work("Зі збагачення", 2010, WorkType.PAINTING, null);
+        Artist a = base().works(List.of(painting, song))
+                .enrichment(enrichment(List.of(), List.of(scraped), List.of(), List.of(), List.of())).build();
+
+        List<Work> works = mapper.toDetails(a).materials().works();
+
+        assertThat(works).extracting(Work::title).containsExactly("Степ", "Колискова", "Зі збагачення");
+        Work shown = works.get(0);
+        assertThat(shown.image().url()).isEqualTo("https://cdn.test/artists/1/w-cc330000.jpg");
+        assertThat(shown.image().thumbUrl()).isEqualTo("https://cdn.test/artists/1/w-cc330000-thumb.jpg");
+        assertThat(shown.image().uploaded()).isTrue();
+        assertThat(shown.image().credit()).isNull();
+        assertThat(works.get(1).clipId()).isEqualTo("up_dd440000");
+        assertThat(works.get(2).image()).isNull();
+    }
+
+    @Test
+    void submittedAndWhoSuggested() {
+        assertThat(mapper.toDetails(base().source(com.nashi.artist.ArtistSource.SUBMISSION)
+                .submittedBy(com.nashi.submission.SubmissionRelation.OTHER).build()))
+                .extracting(MusicianDetails::submitted, MusicianDetails::submittedBy)
+                .containsExactly(true, com.nashi.submission.SubmissionRelation.OTHER);
+        assertThat(mapper.toDetails(base().source(com.nashi.artist.ArtistSource.V1_MIGRATION).build()))
+                .extracting(MusicianDetails::submitted, MusicianDetails::submittedBy).containsExactly(true, null);
+        assertThat(mapper.toDetails(base().source(com.nashi.artist.ArtistSource.WIKIPEDIA).build()).submitted())
+                .isFalse();
+        assertThat(mapper.toDetails(base().build()).submitted()).isFalse();
+    }
 }

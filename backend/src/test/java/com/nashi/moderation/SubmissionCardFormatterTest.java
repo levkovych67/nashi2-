@@ -2,11 +2,14 @@ package com.nashi.moderation;
 
 import com.nashi.artist.Artist;
 import com.nashi.artist.MusicianKind;
+import com.nashi.artist.WorkType;
 import com.nashi.geo.Region;
 import com.nashi.place.Place;
 import com.nashi.place.PlaceType;
 import com.nashi.submission.Submission;
+import com.nashi.submission.SubmissionRelation;
 import com.nashi.submission.SubmissionStatus;
+import com.nashi.submission.SubmittedWork;
 import com.nashi.telegram.InlineButton;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
@@ -147,5 +150,69 @@ class SubmissionCardFormatterTest {
         assertThat(SubmissionCardFormatter.buttons(ID)).containsExactly(List.of(
                 new InlineButton("✅ Так", "sub:" + ID + ":y"),
                 new InlineButton("❌ Ні", "sub:" + ID + ":n")));
+    }
+
+    // -- profile submissions (D-166) ----------------------------------------------------------------------------
+
+    @Test
+    void profileCardSaysWhoSuggestsAndListsTheWorks() {
+        String card = SubmissionCardFormatter.format(ProfileSubmissions.painter().build(), LVIV, BRODY, null, SITE);
+
+        assertThat(card).isEqualTo("""
+                🆕 <b>Нова заявка</b> · Сам(а) про себе
+                <b>Марія Степова</b> · Людина
+                🎨 Види: Живопис і графіка, Музика
+                📍 Походження: Львів, Львівська область · народження: Броди
+                🎂 Рік народження: 1994
+                🏷 Жанри: пейзаж
+                📝 Художниця пише великі полотна про степ і море.
+                📚 Біографія: 39 симв. (окремим повідомленням)
+                🖼 Роботи (3):
+                1. Степ (2021) · Картина · 📎 фото «w1.png» — олія, полотно
+                2. Колискова (2022) · Пісня · 🎧 3:15 «song.mp3»
+                3. Виставка «Море» (2023) · Виставка · 🔗 https://gallery.example/sea
+                🔗 Instagram: https://www.instagram.com/maria
+                ▶️ YouTube-канал: — · 📖 Вікіпедія: —
+                ✉️ maria@example.com (бачать лише модератори)""");
+    }
+
+    @Test
+    void profileCardOfAVisitorsSuggestionOfABand() {
+        Submission s = ProfileSubmissions.painter().relation(SubmissionRelation.OTHER).kind(MusicianKind.BAND)
+                .birthPlaceId(null).birthYear(null).biography(null).build();
+
+        String card = SubmissionCardFormatter.format(s, LVIV, null, null, SITE);
+
+        assertThat(card).startsWith("🆕 <b>Нова заявка</b> · Пропозиція митця\n<b>Марія Степова</b> · Гурт або колектив")
+                .contains("📚 Біографія: —").doesNotContain("🎂");
+    }
+
+    @Test
+    void aLongProfileCardFitsTelegramAndLeavesWorksOutLast() {
+        List<SubmittedWork> works = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            works.add(new SubmittedWork("Робота " + i + " " + "д".repeat(200), 2020, WorkType.PAINTING,
+                    "https://gallery.example/" + "x".repeat(300), "о".repeat(300), ProfileSubmissions.image("u" + i, "ee")));
+        }
+        List<String> links = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            links.add("https://example.org/" + i + "/" + "п".repeat(400));
+        }
+        Submission s = ProfileSubmissions.painter().works(works).links(links).summary("с".repeat(1000)).build();
+
+        String card = SubmissionCardFormatter.format(s, LVIV, BRODY, null, SITE, SubmissionCardFormatter.MAX_LENGTH);
+
+        assertThat(card.length()).isLessThanOrEqualTo(SubmissionCardFormatter.MAX_LENGTH);
+        assertThat(card).contains("🖼 Роботи (12):").containsPattern("… і ще \\d+").contains("1. Робота 0")
+                .contains("✉️ maria@example.com");
+        String withRoom = SubmissionCardFormatter.format(s, LVIV, BRODY, null, SITE,
+                SubmissionCardFormatter.MAX_LENGTH - 120);
+        assertThat(withRoom.length()).isLessThanOrEqualTo(SubmissionCardFormatter.MAX_LENGTH - 120);
+    }
+
+    @Test
+    void anOldSubmissionKeepsItsCard() {
+        assertThat(SubmissionCardFormatter.format(submission().build(), LVIV, null, null, SITE))
+                .startsWith("🆕 <b>Нова заявка</b> · Гурт\n").doesNotContain("✉️");
     }
 }

@@ -246,12 +246,18 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Пропозиція музиканта
-         * @description `multipart/form-data`: частина `data` (`application/json`, схема `SubmissionRequest`) і частини `images`
-         *     (1..5 файлів: `image/jpeg`, `image/png`, `image/webp`; ≤ 10 МБ кожен; ≤ 55 МБ увесь запит).
+         * Пропозиція митця
+         * @description Два тіла (D-164):
+         *     - `application/json`, схема `SubmissionProfileRequest` — форма профілю (D-158, D-159): митець будь-якої
+         *       дисципліни з роботами; файли завантажено раніше (`createUpload`), тут вони названі за `uploadId`. Кожне
+         *       завантаження заявка забирає один раз; застаріле, уже використане чи не того виду — `400` з полем
+         *       (`portraitUploadId`, `photoUploadIds[1]`, `works[3].uploadId`).
+         *     - `multipart/form-data` (застаріле, лише для старих вкладок, D-171): частина `data` (`application/json`,
+         *       схема `SubmissionRequest`) і частини `images` (1..5 файлів: `image/jpeg`, `image/png`, `image/webp`;
+         *       ≤ 10 МБ кожен; ≤ 55 МБ увесь запит). У `errors[].field` для файлів — `images[2]`.
          *
-         *     `faxNumber` — пастка для ботів: має бути порожнім, інакше сервер відповідає `202`, але заявку мовчки
-         *     відкидає. У `errors[].field` для файлів — `images[2]`.
+         *     В обох `faxNumber` — пастка для ботів: має бути порожнім, інакше сервер відповідає `202`, але заявку мовчки
+         *     відкидає (і одразу видаляє названі в ній завантаження). Той самий ліміт: 5 заявок на годину з однієї IP.
          */
         post: operations["createSubmission"];
         delete?: never;
@@ -693,16 +699,31 @@ export interface components {
             type: components["schemas"]["WorkType"];
             /** Format: uri */
             url?: string | null;
-            /** @description Зображення твору з Wikimedia Commons (картина, скульптура, споруда) з авторством; може бути відсутнім. */
+            /**
+             * @description Зображення твору: з Wikimedia Commons (картина, скульптура, споруда) з авторством або завантажене
+             *     заявником (`uploaded`); може бути відсутнім.
+             */
             image?: components["schemas"]["WorkImage"] | null;
+            /**
+             * @description Трек роботи, завантажений заявником (D-165): `clipId` з `materials.clips`, грає як фрагмент
+             *     (`getFragment`). У відповідях сервера є завжди (`null` — немає); у вхідних даних скрейпера ігнорується.
+             */
+            clipId?: string | null;
         };
-        /** @description Зображення твору за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією. */
+        /**
+         * @description Зображення твору. Із Commons — за посиланням на оригінал (ми його не зберігаємо), з авторством і ліцензією.
+         *     Завантажене заявником (`uploaded: true`, D-165) — у нашому сховищі; `credit` тоді `null`, а сайт пише
+         *     «Надано митцем» або «Надано відвідувачем» (за `MusicianDetails.submittedBy`). Для скрейпера `credit`
+         *     обов'язковий, адреси — `https://`.
+         */
         WorkImage: {
             /** Format: uri */
             url: string;
             /** Format: uri */
             thumbUrl: string | null;
-            credit: components["schemas"]["ImageCredit"];
+            credit: components["schemas"]["ImageCredit"] | null;
+            /** @description `true` — файл зберігаємо ми (завантажив заявник). У відповідях сервера є завжди. */
+            uploaded?: boolean;
         };
         Video: {
             youtubeId: string;
@@ -810,6 +831,13 @@ export interface components {
             biography: components["schemas"]["Biography"] | null;
             projects: components["schemas"]["Project"][];
             products: components["schemas"]["Product"][];
+            /** @description Митця додали люди (заявка чи форма V1), а не скрейп; його пін жовтий (D-169, D-170). */
+            submitted: boolean;
+            /**
+             * @description Хто запропонував (D-170): SELF — сам митець, OTHER — відвідувач; `null` — невідомо (стара заявка, форма V1)
+             *     або митець не з заявки.
+             */
+            submittedBy: components["schemas"]["SubmissionRelation"] | null;
         };
         Fragment: {
             clipId: string;
@@ -848,6 +876,10 @@ export interface components {
             /** Format: double */
             lon: number;
         };
+        /**
+         * @deprecated
+         * @description Частина `data` старої multipart-заявки (лише музиканти, D-139); нова форма надсилає `SubmissionProfileRequest`.
+         */
         SubmissionRequest: {
             name: string;
             kind: components["schemas"]["MusicianKind"];
@@ -875,6 +907,77 @@ export interface components {
             contact?: string;
             /** @constant */
             consent: true;
+            /** @description Пастка для ботів. Має бути порожнім, інакше сервер відповідає `202`, але заявку відкидає. */
+            faxNumber?: string;
+        };
+        /**
+         * @description SELF — людина пропонує себе (свій гурт чи колектив); OTHER — пропонує іншого митця (D-158).
+         * @enum {string}
+         */
+        SubmissionRelation: "SELF" | "OTHER";
+        /**
+         * @description Робота заявки (D-159, D-161). `type` — дозволений обраними дисциплінами: MUSIC — SONG, SINGLE, ALBUM,
+         *     COMPOSITION; PAINTING — PAINTING, EXHIBITION; SCULPTURE — SCULPTURE, EXHIBITION; ARCHITECTURE_DESIGN —
+         *     BUILDING, OTHER; ACTING — ROLE, FILM, PLAY; DIRECTING — FILM, PLAY; LITERATURE — BOOK, POETRY, PLAY;
+         *     DIGITAL_MEDIA — MEDIA_WORK; будь-яка — OTHER. Потрібне хоча б одне з `uploadId` і `url`. Файл — щонайбільше
+         *     один: зображення (`IMAGE`) для будь-якого типу, трек (`AUDIO`) — лише для SONG, SINGLE, ALBUM, COMPOSITION.
+         */
+        SubmissionWorkRequest: {
+            type: components["schemas"]["WorkType"];
+            title: string;
+            /** @description Не пізніше за поточний рік. */
+            year?: number | null;
+            uploadId?: string | null;
+            /** Format: uri */
+            url?: string | null;
+            /** @description Коротко про роботу («олія, полотно, 60×80»). */
+            description?: string | null;
+        };
+        /**
+         * @description Заявка форми профілю (D-158…D-168), `application/json`. Межі — з `/config/public` (`submission`), правила
+         *     сайту й сервера однакові (D-159), ключі полів у `errors[].field` — шляхи цієї схеми (`works[3].title`).
+         *     `birthPlaceId` і `birthYear` — лише для `PERSON`. `contactEmail` бачать лише модератори; він ніколи не
+         *     з'являється в жодній відповіді API (D-168). `consentVersion` — версія текстів згод, які показала форма.
+         */
+        SubmissionProfileRequest: {
+            relation: components["schemas"]["SubmissionRelation"];
+            kind: components["schemas"]["MusicianKind"];
+            /** @description Порядок вибору, перша — основна (D-137). */
+            disciplines: components["schemas"]["Discipline"][];
+            name: string;
+            /** @description Існуючий `placeId` (з `searchPlaces`). */
+            originPlaceId: string;
+            birthPlaceId?: string | null;
+            /** @description Не пізніше за поточний рік. */
+            birthYear?: number | null;
+            summary: string;
+            /** @description Звичайний текст, абзаци через порожній рядок, без HTML і Markdown. */
+            biography?: string | null;
+            genres?: string[];
+            /** @description `uploadId` зображення. */
+            portraitUploadId: string;
+            photoUploadIds?: string[];
+            /** @description Треків — до `maxAudio` (5); усі файли заявки разом — до `maxTotalMb` (150 МБ). */
+            works: components["schemas"]["SubmissionWorkRequest"][];
+            /** @description Абсолютні `http(s)` URL будь-яких платформ (вимогу «музичне або відео» старої форми знято). */
+            links: string[];
+            /**
+             * Format: uri
+             * @description Домен `youtube.com` / `youtu.be`.
+             */
+            youtubeChannelUrl?: string | null;
+            /**
+             * Format: uri
+             * @description Домен `uk.wikipedia.org` або `en.wikipedia.org`.
+             */
+            wikipediaUrl?: string | null;
+            /** Format: email */
+            contactEmail: string;
+            /** @constant */
+            consentPublish: true;
+            /** @constant */
+            rightsConfirmed: true;
+            consentVersion: string;
             /** @description Пастка для ботів. Має бути порожнім, інакше сервер відповідає `202`, але заявку відкидає. */
             faxNumber?: string;
         };
@@ -2141,7 +2244,9 @@ export interface operations {
                      *             "title": "Збірка записів",
                      *             "year": 1995,
                      *             "type": "ALBUM",
-                     *             "url": "https://example.org/album"
+                     *             "url": "https://example.org/album",
+                     *             "image": null,
+                     *             "clipId": null
                      *           }
                      *         ],
                      *         "videos": [
@@ -2165,7 +2270,9 @@ export interface operations {
                      *       "updatedAt": "2026-11-17T10:15:00Z",
                      *       "biography": null,
                      *       "projects": [],
-                     *       "products": []
+                     *       "products": [],
+                     *       "submitted": false,
+                     *       "submittedBy": null
                      *     }
                      */
                     "application/json": components["schemas"]["MusicianDetails"];
@@ -2313,6 +2420,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["SubmissionProfileRequest"];
                 "multipart/form-data": {
                     data: string;
                     images: string[];

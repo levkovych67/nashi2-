@@ -31,8 +31,8 @@ import java.util.Set;
 @Component
 public class SubmissionValidator {
 
-    private static final Set<String> WIKIPEDIA_HOSTS = Set.of("uk.wikipedia.org", "en.wikipedia.org");
-    private static final Set<String> YOUTUBE_HOSTS = Set.of("youtube.com", "www.youtube.com", "m.youtube.com",
+    static final Set<String> WIKIPEDIA_HOSTS = Set.of("uk.wikipedia.org", "en.wikipedia.org");
+    static final Set<String> YOUTUBE_HOSTS = Set.of("youtube.com", "www.youtube.com", "m.youtube.com",
             "youtu.be", "www.youtu.be");
     private static final long MB = 1024L * 1024L;
 
@@ -127,7 +127,7 @@ public class SubmissionValidator {
     }
 
     /** The lower-case host of an absolute {@code http(s)} URL, or {@code null} for anything else. */
-    private static String hostOf(String url) {
+    static String hostOf(String url) {
         try {
             URI uri = new URI(url.trim());
             String scheme = uri.getScheme();
@@ -145,11 +145,11 @@ public class SubmissionValidator {
         return placeId.length() <= SubmissionRequest.MAX_PLACE_ID;
     }
 
-    private static boolean notBlank(String s) {
+    static boolean notBlank(String s) {
         return s != null && !s.isBlank();
     }
 
-    private static FieldViolation toViolation(ConstraintViolation<?> v) {
+    static FieldViolation toViolation(ConstraintViolation<?> v) {
         String field = v.getPropertyPath().toString().replace(".<list element>", "");
         var annotation = v.getConstraintDescriptor().getAnnotation();
         String message;
@@ -162,7 +162,8 @@ public class SubmissionValidator {
         } else if (annotation instanceof AssertTrue) {
             message = "Потрібна згода";
         } else if (annotation instanceof NotBlank || annotation instanceof NotNull) {
-            message = field.equals("consent") ? "Потрібна згода" : "Обов'язкове поле";
+            message = field.equals("consent") || field.equals("consentPublish") || field.equals("rightsConfirmed")
+                    ? "Потрібна згода" : "Обов'язкове поле";
         } else {
             message = "Некоректне значення";
         }
