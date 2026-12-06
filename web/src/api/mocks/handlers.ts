@@ -155,9 +155,17 @@ export const handlers = [
     return m ? HttpResponse.json({ ...m, likesCount: likesOf(m) }) : problem(404, 'NOT_FOUND', 'Не знайдено')
   }),
 
-  http.get(url('/musicians/:id/fragment'), async ({ params }) => {
+  // The fixture's fragment; with `exclude`, the musician's clip after the excluded one (the same sound, its title), so
+  // the e2e reaches every clip of an artist with several (a work's own track, D-165) in a fixed order.
+  http.get(url('/musicians/:id/fragment'), async ({ params, request }) => {
     const load = fragments[`../../../../contracts/fixtures/fragments/${params.id}.json`]
-    return load ? HttpResponse.json(await load()) : new HttpResponse(null, { status: 204 })
+    if (!load) return new HttpResponse(null, { status: 204 })
+    const fragment = await load()
+    const exclude = new URL(request.url).searchParams.get('exclude')
+    const clips = musicians.find((m) => m.id === params.id)?.materials.clips ?? []
+    const at = clips.findIndex((c) => c.clipId === exclude)
+    const other = at >= 0 && clips.length > 1 ? clips[(at + 1) % clips.length] : undefined
+    return HttpResponse.json(other ? { ...fragment, clipId: other.clipId, title: other.title } : fragment)
   }),
 
   http.post(url('/musicians/:id/likes'), async ({ params, request }) => {

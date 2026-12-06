@@ -93,3 +93,23 @@ test('a pin opens the same profile in a window; «Показати на карт
   await expect(mapEl(page)).toBeVisible()
   await expect(page.getByTestId('musician-preview').getByRole('heading', { name: 'Океан Ельзи', level: 1 })).toBeVisible()
 })
+
+test('a profile people suggested: who suggested it, uploaded pictures captioned, a work’s own track plays (D-165, D-170)', async ({ page }) => {
+  await page.goto('/m/midnyi-papir')
+  await expect(page.getByTestId('musician-submitted')).toHaveText(text('musician.submitted.SELF'))
+  const album = page.getByTestId('works-ALBUM')
+  await expect(album.getByRole('img', { name: text('musician.workImage').replace('{title}', 'Мідний папір (EP)') })).toBeVisible()
+  await expect(album.getByTestId('work-credit')).toHaveText(text('musician.workUploaded.SELF'))
+  const songs = page.getByTestId('works-SONG')
+  await page.mouse.click(5, 5) // a user activation opens the browser's autoplay gate
+  await songs.getByRole('button', { name: text('musician.workPlay').replace('{title}', 'Демоетюд 4') }).click()
+  await expect.poll(() => page.evaluate(() => window.__nashiAudioState?.clipId)).toBe('c_6c616a827657ce10c9bfa3b4_2')
+  const stop = songs.getByRole('button', { name: text('musician.workStop').replace('{title}', 'Демоетюд 4') })
+  await expect(stop).toBeVisible()
+  await stop.click()
+  await expect(songs.getByRole('button', { name: text('musician.workPlay').replace('{title}', 'Демоетюд 4') })).toBeVisible()
+
+  await page.goto('/m/tykha-liniia')
+  await expect(page.getByTestId('musician-submitted')).toHaveText(text('musician.submitted.OTHER'))
+  await expect(page.getByTestId('works-COMPOSITION').getByTestId('work-credit')).toHaveText(text('musician.workUploaded.OTHER'))
+})

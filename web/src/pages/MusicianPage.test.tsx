@@ -15,6 +15,8 @@ import okean from '../../../contracts/fixtures/musicians/okean-elzy.json'
 import noImages from '../../../contracts/fixtures/musicians/999.json'
 import painter from '../../../contracts/fixtures/musicians/oksana-verbytska.json'
 import bare from '../../../contracts/fixtures/musicians/halyna-tkachuk.json'
+import midnyi from '../../../contracts/fixtures/musicians/midnyi-papir.json'
+import tykha from '../../../contracts/fixtures/musicians/tykha-liniia.json'
 import MusicianPage from './MusicianPage'
 import NotFoundPage from './NotFoundPage'
 
@@ -434,5 +436,87 @@ describe('MusicianPage', () => {
     fireEvent.click(screen.getByRole('button', { name: t('errors.retry') }))
     expect(await screen.findByTestId('musician-name')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('MusicianPage: a profile people suggested (D-165, D-170)', () => {
+  const SELF = midnyi as Musician
+  const OTHER = tykha as Musician
+
+  it('says who suggested it under the icon rows; a scraped profile says nothing', async () => {
+    serve(SELF)
+    renderPage(SELF.slug)
+    expect((await screen.findByTestId('musician-submitted')).textContent).toBe(t('musician.submitted.SELF'))
+    cleanup()
+    serve(OTHER)
+    renderPage(OTHER.slug)
+    expect((await screen.findByTestId('musician-submitted')).textContent).toBe(t('musician.submitted.OTHER'))
+    cleanup()
+    serve({ ...OTHER, submittedBy: null })
+    renderPage(OTHER.slug)
+    expect((await screen.findByTestId('musician-submitted')).textContent).toBe(t('musician.submitted.unknown'))
+    cleanup()
+    serve(FULL)
+    renderPage(FULL.slug)
+    await screen.findByTestId('musician-name')
+    expect(screen.queryByTestId('musician-submitted')).toBeNull()
+  })
+
+  it('the line comes after the platform icons and before the biography (the order of D-170)', async () => {
+    serve({ ...SELF, links: FULL.links })
+    renderPage(SELF.slug)
+    const line = await screen.findByTestId('musician-submitted')
+    const after = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(screen.getByTestId('like-button'), line)).toBe(true)
+    expect(after(screen.getByTestId('musician-social-links'), line)).toBe(true)
+    expect(after(screen.getByTestId('musician-platform-links'), line)).toBe(true)
+    expect(after(line, screen.getByTestId('musician-summary'))).toBe(true)
+  })
+
+  it('an uploaded picture is a figure captioned by who gave it, without a licence', async () => {
+    serve(SELF)
+    renderPage(SELF.slug)
+    const album = await screen.findByTestId('works-ALBUM')
+    expect(within(album).getByRole('img', { name: t('musician.workImage', { title: 'Мідний папір (EP)' }) })).toBeTruthy()
+    expect(within(album).getByTestId('work-credit').textContent).toBe(t('musician.workUploaded.SELF'))
+    cleanup()
+    serve(OTHER)
+    renderPage(OTHER.slug)
+    const piece = await screen.findByTestId('works-COMPOSITION')
+    expect(within(piece).getByTestId('work-credit').textContent).toBe(t('musician.workUploaded.OTHER'))
+    expect(within(piece).queryByTestId('work-play')).toBeNull()
+  })
+
+  it('▶ of a work with its own track plays that clip (the fragment API asked past the others) and ■ stops it', async () => {
+    let state: EngineState = { status: 'idle', musicianId: null, clipId: null }
+    const subs = new Set<(s: EngineState) => void>()
+    const set = (s: EngineState) => ((state = s), subs.forEach((l) => l(s)))
+    const clips: string[] = []
+    const engine: AudioEngine = {
+      async play(id, f) {
+        clips.push(f.clipId)
+        set({ status: 'playing', musicianId: id, clipId: f.clipId })
+      },
+      unlock: async () => true,
+      stop: () => set({ status: 'idle', musicianId: null, clipId: null }),
+      getState: () => state,
+      subscribe: (l) => (subs.add(l), () => subs.delete(l)),
+    }
+    renderPage(SELF.slug, engine) // the default mock: `exclude` gives the next clip of the artist
+    const songs = await screen.findByTestId('works-SONG')
+    const buttons = within(songs).getAllByTestId('work-play')
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      t('musician.workPlay', { title: 'Демоетюд 3' }),
+      t('musician.workPlay', { title: 'Демоетюд 4' }),
+    ])
+    // the album has a cover but no track: no ▶
+    expect(within(screen.getByTestId('works-ALBUM')).queryByTestId('work-play')).toBeNull()
+    fireEvent.click(buttons[1])
+    await waitFor(() => expect(clips).toEqual(['c_6c616a827657ce10c9bfa3b4_2']))
+    const stopButton = await within(songs).findByRole('button', { name: t('musician.workStop', { title: 'Демоетюд 4' }) })
+    expect(within(songs).getByRole('button', { name: t('musician.workPlay', { title: 'Демоетюд 3' }) })).toBeTruthy()
+    fireEvent.click(stopButton)
+    await waitFor(() => expect(state.status).toBe('idle'))
+    expect(within(songs).getByRole('button', { name: t('musician.workPlay', { title: 'Демоетюд 4' }) })).toBeTruthy()
   })
 })

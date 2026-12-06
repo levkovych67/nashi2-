@@ -12,6 +12,8 @@ import { reducePinGesture, type MobileTrigger, type PinGesture } from './mobileT
 type Fragment = components['schemas']['Fragment']
 
 const HOVER_INTENT_MS = 250
+/** How many more times a play of one clip asks the fragment API past another clip. */
+const CLIP_SEEKS = 6
 const IDLE: EngineState = { status: 'idle', musicianId: null, clipId: null }
 
 /**
@@ -93,15 +95,22 @@ export function useFragmentPlayer() {
     [engine, hover, session],
   )
 
+  /**
+   * Plays a fragment of the musician. With `clip` (a work's own track, `Work.clipId`, D-165) it wants that clip: the
+   * fragment API picks at random and can only leave one clip out (`exclude`), so it asks again past each other clip, a
+   * few times, and then plays what came (another track of the same artist) rather than nothing.
+   */
   const playMusician = useCallback(
-    async (id: string) => {
+    async (id: string, clip?: string) => {
       if (!engine || !session) return
       const my = ++token.current
       const epoch = ++session.epoch
       const live = () => my === token.current && epoch === session.epoch
-      let exclude = session.lastClip.get(id)
+      let exclude = clip ? undefined : session.lastClip.get(id)
+      let seeks = clip ? CLIP_SEEKS : 0
+      let retries = 1
       try {
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (;;) {
           session.pending = { id, epoch, owner }
           let f: Fragment | null
           try {
@@ -117,12 +126,16 @@ export function useFragmentPlayer() {
             setNoAudio((prev) => (prev.has(id) ? prev : new Set(prev).add(id)))
             return
           }
+          if (clip && f.clipId !== clip && seeks-- > 0) {
+            exclude = f.clipId
+            continue
+          }
           session.lastClip.set(id, f.clipId)
           session.played.set(f.clipId, f)
           await engine.play(id, f)
           if (!live()) return
           const s = engine.getState()
-          if (s.status !== 'error' || s.clipId !== f.clipId) return
+          if (s.status !== 'error' || s.clipId !== f.clipId || retries-- <= 0) return
           exclude = f.clipId // one retry with a different clip
         }
       } finally {
@@ -191,5 +204,5 @@ export function useFragmentPlayer() {
     [cancelOwn, engine, hover],
   )
 
-  return { state, fragment, previewId, noAudio, pointerEnter, pointerLeave, gesture, playMusician: (id: string) => void playMusician(id), stop: () => stop({ fade: true }) }
+  return { state, fragment, previewId, noAudio, pointerEnter, pointerLeave, gesture, playMusician: (id: string, clip?: string) => void playMusician(id, clip), stop: () => stop({ fade: true }) }
 }

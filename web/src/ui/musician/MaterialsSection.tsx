@@ -36,7 +36,9 @@ export function MaterialsSection({ musician }: { musician: Musician }) {
           ))}
         </ul>
       )}
-      {works.length > 0 && <WorksList works={works} />}
+      {works.length > 0 && (
+        <WorksList works={works} musicianId={musician.id} clipIds={clips.map((c) => c.clipId)} submittedBy={musician.submittedBy} />
+      )}
       {videos.length > 0 && (
         <div data-testid="musician-youtube">
           <h3>{t('musician.videos')}</h3>

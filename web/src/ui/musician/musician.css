@@ -826,3 +826,36 @@
 .n-musician__work-credit a {
   color: inherit;
 }
+
+/* D-170: who suggested the profile, under the icon rows; the dot is the yellow of the pin (D-169) */
+.n-musician__submitted {
+  display: flex;
+  align-items: baseline;
+  gap: var(--n-space-2);
+}
+
+.n-musician__submitted-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-pin-submitted, #ffc107);
+  box-shadow: 0 0 0 1px var(--n-color-pin-submitted-ring, #6b4e00);
+}
+
+/* a work with its own track (D-165): ▶ before the title */
+.n-musician__work-title,
+.n-musician__work-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--n-space-2);
+}
+
+.n-musician__work-play {
+  flex: none;
+}
+
+.n-musician__work-play[data-playing] {
+  color: var(--n-color-accent);
+}

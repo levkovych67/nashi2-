@@ -316,5 +316,13 @@ export const DEFAULT_COPY = {
   "musician.works.EXHIBITION": "Виставки",
   "musician.works.MEDIA_WORK": "Медіатвори",
   "musician.workImage": "Зображення твору «{title}»",
+  "musician.workUploaded.SELF": "Надано митцем",
+  "musician.workUploaded.OTHER": "Надано відвідувачем",
+  "musician.workUploaded.unknown": "Надано через пропозицію",
+  "musician.workPlay": "Слухати «{title}»",
+  "musician.workStop": "Зупинити «{title}»",
+  "musician.submitted.SELF": "Профіль запропонував сам митець",
+  "musician.submitted.OTHER": "Профіль запропоновано відвідувачем, перевірено модераторами",
+  "musician.submitted.unknown": "Профіль запропонували відвідувачі, перевірено модераторами",
   "musician.noWorks.textOther": "Ми шукали твори, зображення й записи цього митця, але не знайшли їх в інтернеті. Багато що свого часу не оцифрували й не показали світові — тож від цього не лишилося доступного сліду. Сучасним митцям варто викладати свої роботи в мережу, щоб їх могли побачити й через багато років.",
 } as const
