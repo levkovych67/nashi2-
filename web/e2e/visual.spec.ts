@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { useRegionPlaceDefaults, bubble, mapEl, openFilters, openLvivPins, settled, text } from './helpers/map'
+import { useRegionPlaceDefaults, bubble, mapEl, openFilters, openLvivPins, settled, text, withOldForm } from './helpers/map'
 
 // Visual baselines of the key screens on phone and desktop. MSW fixtures and the blank map style keep them deterministic.
 // Remote photos (Wikimedia, a band's own site) are answered locally with a flat SVG, animations are frozen, the top
@@ -156,12 +156,14 @@ test('musician page top', async ({ page }) => {
 })
 
 test('suggestion form: step 1', async ({ page }) => {
+  await withOldForm(page)
   await page.goto('/suggest')
   await expect(page.getByTestId('step-title')).toHaveText(text('submit.step.who'))
   await shot(page, 'suggest-step1.png')
 })
 
 test('suggestion form: review step', async ({ page }) => {
+  await withOldForm(page)
   const next = () => page.getByRole('button', { name: text('submit.next') }).click()
   const title = (id: string) => expect(page.getByTestId('step-title')).toHaveText(text(`submit.step.${id}` as 'submit.step.who'))
   await page.goto('/suggest')
@@ -187,6 +189,7 @@ test('suggestion form: review step', async ({ page }) => {
 })
 
 test('suggestion window: sent, the two ways on (stacked on a phone, a centred pair on a desktop)', async ({ page }) => {
+  await withOldForm(page)
   const next = () => page.getByRole('button', { name: text('submit.next') }).click()
   const title = (id: string) => expect(page.getByTestId('step-title')).toHaveText(text(`submit.step.${id}` as 'submit.step.who'))
   await page.goto('/suggest')
@@ -318,6 +321,7 @@ test.describe('dark theme (evening)', () => {
   })
 
   test('suggestion form: step 1 with an error', async ({ page }) => {
+    await withOldForm(page)
     await page.goto('/suggest')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.getByRole('button', { name: text('submit.next') }).click()

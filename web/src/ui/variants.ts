@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import type { DecisionId, DesignConfig } from '../core/design/types'
 import { FilterSheet } from './map/FilterSheet'
 import { TopBarMenu } from './layout/variants/TopBarMenu'
@@ -8,8 +8,10 @@ import { BubbleCount } from './map/variants/BubbleCount'
 import { InCardPlayer } from './musician/variants/InCardPlayer'
 import { EditorialPage } from './musician/variants/EditorialPage'
 import { ProfileDialog } from './musician/variants/ProfileDialog'
-import { SuggestForm } from './suggest/SuggestForm'
 import { HeartBurst } from './musician/variants/HeartBurst'
+
+// The suggestion form loads with its window (/suggest), not with the map and the profile that use this registry.
+const SuggestForm = lazy(() => import('./suggest/SuggestForm').then((m) => ({ default: m.SuggestForm })))
 
 // Registry of IMPLEMENTED variants per decision (one per decision: the customer's selection), filled in by the UI
 // tasks. Decisions that are core configuration (not components) never appear here.

@@ -1,0 +1,241 @@
+/*
+ * The profile form (D-158, D-159), on top of ../suggest.css. Colours, fonts and sizes come only from the --n-* tokens.
+ */
+
+/* The line under the window's title: who the form is for */
+.n-suggest__intro {
+  margin: calc(-1 * var(--n-space-3)) 0 var(--n-space-5);
+  color: var(--n-color-text-muted);
+  font-weight: var(--n-font-weight-light);
+}
+
+/* The choice (D-158): two large option cards, stacked on a phone, side by side from 640 px */
+.n-profile-choice {
+  display: grid;
+  gap: var(--n-space-3);
+}
+
+@media (min-width: 640px) {
+  .n-profile-choice {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.n-profile-choice__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--n-space-2);
+  box-sizing: border-box;
+  min-height: 132px;
+  padding: var(--n-space-5);
+  border: 1px solid var(--n-color-card-edge);
+  border-radius: var(--n-radius-lg);
+  background: var(--n-color-surface);
+  box-shadow: var(--n-shadow-md);
+  color: var(--n-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--n-motion-duration-fast) ease-in-out;
+}
+
+.n-profile-choice__option:hover {
+  border-color: var(--n-color-text);
+}
+
+.n-profile-choice__option:focus-visible {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}
+
+.n-profile-choice__option strong {
+  font: var(--n-font-weight-heading) var(--n-font-size-xl) / 1.2 var(--n-font-family-display);
+}
+
+.n-profile-choice__option span {
+  color: var(--n-color-text-muted);
+  font-weight: var(--n-font-weight-light);
+}
+
+/* The kinds of art: eight checkbox pills with the pin glyphs, then the chosen ones in order */
+.n-disciplines__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--n-space-2);
+  margin-top: var(--n-space-2);
+}
+
+.n-disciplines__item {
+  display: flex;
+  align-items: center;
+  gap: var(--n-space-2);
+  box-sizing: border-box;
+  min-height: var(--n-size-touch-min);
+  padding: var(--n-space-2) var(--n-space-3);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-md);
+  background: var(--n-color-surface);
+  cursor: pointer;
+  font-size: var(--n-font-size-sm);
+}
+
+.n-disciplines__item[data-selected='true'] {
+  border-color: var(--n-color-text);
+  background: var(--n-color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--n-color-text);
+}
+
+.n-disciplines__item:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.n-disciplines__order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-2);
+  margin: var(--n-space-3) 0 0;
+  padding-left: var(--n-space-5);
+}
+
+.n-disciplines__order li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--n-space-3);
+}
+
+.n-disciplines__main {
+  padding: 2px var(--n-space-2);
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-surface-raised);
+  font-size: var(--n-font-size-xs);
+}
+
+.n-profile__year {
+  max-width: 8em;
+}
+
+/* A file: thumbnail, name and size with its state, the progress bar, and the buttons */
+.n-upload__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-2);
+  margin: var(--n-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.n-upload {
+  display: flex;
+  align-items: center;
+  gap: var(--n-space-3);
+  padding: var(--n-space-2);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-md);
+  background: var(--n-color-surface);
+}
+
+.n-upload[data-status='error'] {
+  border-color: var(--n-color-danger);
+}
+
+.n-upload__thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--n-radius-sm);
+  object-fit: cover;
+  background: var(--n-color-surface-raised);
+}
+
+.n-upload__thumb--empty {
+  display: grid;
+  place-items: center;
+  color: var(--n-color-text-muted);
+  font-size: var(--n-font-size-xl);
+}
+
+.n-upload__meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--n-space-1);
+  min-width: 0;
+}
+
+.n-upload__name {
+  overflow: hidden;
+  font-weight: var(--n-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.n-upload__meta small {
+  color: var(--n-color-text-muted);
+  font-size: var(--n-font-size-xs);
+}
+
+.n-upload__progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--n-color-text);
+}
+
+.n-upload__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--n-space-2);
+}
+
+/* The works: a box per work, type / title / year in a row on a desktop */
+.n-works__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--n-space-4);
+  margin: var(--n-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.n-work__box {
+  margin: 0;
+  padding: var(--n-space-4);
+  border: 1px solid var(--n-color-field-border);
+  border-radius: var(--n-radius-lg);
+  min-width: 0;
+}
+
+.n-work__box > legend {
+  padding: 0 var(--n-space-2);
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-work__grid {
+  display: grid;
+  gap: 0 var(--n-space-3);
+}
+
+@media (min-width: 640px) {
+  .n-work__grid {
+    grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(0, 10em);
+  }
+}
+
+.n-work__label {
+  margin: 0;
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-work__remove {
+  margin-top: var(--n-space-2);
+}
+
+/* the review lists one work per line */
+.n-profile .n-suggest__review dd span {
+  display: block;
+}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { LVIV, mapEl, openFilters, openLvivPins, tapDots, text } from './helpers/map'
+import { LVIV, mapEl, openFilters, openLvivPins, ptext, tapDots, text, withOldForm } from './helpers/map'
 
 async function violations(page: Page) {
   const result = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -16,6 +16,7 @@ async function violations(page: Page) {
 }
 
 test('map, musician page and suggest form have no serious or critical violations', async ({ page, isMobile }) => {
+  await withOldForm(page)
   await page.route('https://widget.deezer.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Deezer</title></html>' }),
   )
@@ -114,6 +115,7 @@ test('reduced motion makes camera moves instant and the pins appear without popp
 })
 
 test('the honeypot is never both aria-hidden and focusable', async ({ page }) => {
+  await withOldForm(page)
   await page.goto('/suggest')
   const honeypot = page.locator('input[name="faxNumber"]')
   await expect(honeypot).toHaveCount(1)
@@ -131,6 +133,7 @@ test('the honeypot is never both aria-hidden and focusable', async ({ page }) =>
 })
 
 test('the focus stays on the submit control while a suggestion is being sent', async ({ page }) => {
+  await withOldForm(page)
   const photo = new URL('./files/photo1.jpg', import.meta.url).pathname
   const next = () => page.getByRole('button', { name: text('submit.next') }).click()
   await page.goto('/suggest')
@@ -157,4 +160,54 @@ test('the focus stays on the submit control while a suggestion is being sent', a
   await expect(submit).toBeFocused()
   await expect(submit).toHaveAttribute('aria-disabled', 'true')
   await expect(page.getByRole('heading', { name: text('submit.success') })).toBeVisible({ timeout: 10_000 })
+})
+
+test('the profile form: the choice and every step have no serious or critical violations (D-158, D-159)', async ({ page }) => {
+  const photo = new URL('./files/photo1.jpg', import.meta.url).pathname
+  const next = () => page.getByRole('button', { name: text('submit.next') }).click()
+  const step = (id: string) => expect(page.getByTestId('step-title')).toHaveAttribute('data-step', id)
+  await page.goto('/suggest')
+  await expect(page.getByTestId('suggest-choice')).toBeVisible()
+  expect(await violations(page), 'choice').toEqual([])
+  await page.getByTestId('suggest-choice').getByRole('button').first().click()
+  await step('who')
+  expect(await violations(page), 'who').toEqual([])
+  await next()
+  await step('disciplines')
+  await page.getByTestId('suggest-form').getByRole('checkbox', { name: text('discipline.PAINTING') }).check()
+  await page.getByTestId('suggest-form').getByRole('checkbox', { name: text('discipline.MUSIC') }).check()
+  expect(await violations(page), 'disciplines').toEqual([])
+  await next()
+  await step('name')
+  // the step's errors are announced at their fields
+  await next()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  expect(await violations(page), 'name with errors').toEqual([])
+  await page.getByLabel(ptext('profile.field.name.label.SELF')).fill('Марія Степова')
+  await page.getByRole('combobox', { name: ptext('profile.field.originPlaceId.label') }).fill('Бро')
+  await page.getByRole('option', { name: 'Броди, Львівська область' }).click()
+  await next()
+  await step('about')
+  await page.getByLabel(ptext('profile.field.summary.label')).fill('Художниця пише великі полотна про степ і море.')
+  expect(await violations(page), 'about').toEqual([])
+  await next()
+  await step('photos')
+  await page.getByLabel(ptext('profile.field.portrait.label')).setInputFiles(photo)
+  await expect(page.locator('[data-testid="upload-row"][data-status="done"]')).toHaveCount(1)
+  expect(await violations(page), 'photos').toEqual([])
+  await next()
+  await step('works')
+  await page.getByTestId('work-row').first().getByLabel(ptext('profile.work.title')).fill('Степ')
+  await page.getByTestId('work-row').first().getByLabel(ptext('profile.work.url')).fill('https://gallery.example/step')
+  await page.getByRole('button', { name: ptext('profile.work.add') }).click()
+  expect(await violations(page), 'works').toEqual([])
+  await page.getByRole('button', { name: ptext('profile.work.remove', { n: 2 }) }).click()
+  await next()
+  await step('links')
+  await page.getByRole('textbox', { name: text('submit.link.n').replace('{n}', '1'), exact: true }).fill('https://www.instagram.com/maria')
+  expect(await violations(page), 'links').toEqual([])
+  await next()
+  await step('review')
+  await page.getByLabel(ptext('profile.field.contactEmail.label')).fill('maria@example.com')
+  expect(await violations(page), 'review').toEqual([])
 })

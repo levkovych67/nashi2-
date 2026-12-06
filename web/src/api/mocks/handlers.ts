@@ -45,7 +45,8 @@ const publicConfig: Schemas['PublicConfig'] = {
     maxAudioMb: 20,
     maxTotalMb: 150,
     biographyMax: 6000,
-    profileFlow: false,
+    // the mocks show the profile form (D-171); a test of the old form turns it off with __nashiMockProfileFlow = false
+    profileFlow: true,
   },
   turnstileSiteKey: null,
 }
@@ -88,6 +89,9 @@ declare global {
   // e2e switch, set by a test in the page: `{ '/map/dots': 500 }` answers that status, `'network'` drops the request.
   // eslint-disable-next-line no-var
   var __nashiMockFail: Record<string, number | 'network'> | undefined
+  // e2e switch: false answers /config/public with submission.profileFlow off (the old form)
+  // eslint-disable-next-line no-var
+  var __nashiMockProfileFlow: boolean | undefined
 }
 
 /** The response a test asked for instead of the fixture, while the switch for `path` is set. */
@@ -108,7 +112,9 @@ export const handlers = [
   http.get(url('/map/regions'), () => failure('/map/regions') ?? HttpResponse.json(mapRegions)),
   http.get(url('/map/places'), () => failure('/map/places') ?? HttpResponse.json(mapPlaces)),
   http.get(url('/filters'), () => failure('/filters') ?? HttpResponse.json(filters)),
-  http.get(url('/config/public'), () => failure('/config/public') ?? HttpResponse.json(publicConfig)),
+  http.get(url('/config/public'), () =>
+    failure('/config/public') ??
+    HttpResponse.json({ ...publicConfig, submission: { ...publicConfig.submission, profileFlow: globalThis.__nashiMockProfileFlow ?? true } })),
   http.get(url('/health'), () => HttpResponse.json({ status: 'UP' })),
 
   http.get(url('/musicians'), ({ request }) => {
@@ -193,7 +199,7 @@ export const handlers = [
   }),
 
   // One file of the profile form (02-contracts 2.15): its kind from the purpose, a fixed size, 24 h to use it.
-  // A file named `*[msw:415]*` is refused as the wrong kind.
+  // A file named `*[msw:415]*` is refused as the wrong kind; `*[msw:slow]*` takes 8 s (a file still on its way).
   http.post(url('/uploads'), async ({ request }) => {
     const { file, fields } = await readUpload(request)
     const purpose = fields.purpose ?? ''
@@ -201,7 +207,7 @@ export const handlers = [
     const name = file.name
     if (name.includes('[msw:415]')) return problem(415, 'UNSUPPORTED_MEDIA_TYPE', 'Непідтримуваний формат')
     const audio = purpose === 'WORK_AUDIO'
-    await delay(300)
+    await delay(name.includes('[msw:slow]') ? 8000 : 300)
     const accepted: Schemas['UploadAccepted'] = {
       uploadId: `mock${String(++uploadSeq).padStart(18, '0')}`,
       kind: audio ? 'AUDIO' : 'IMAGE',

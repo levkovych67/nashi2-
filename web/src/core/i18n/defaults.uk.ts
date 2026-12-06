@@ -197,6 +197,7 @@ export const DEFAULT_COPY = {
   "submit.close": "Закрити пропозицію",
   "submit.closeConfirm.title": "Закрити пропозицію?",
   "submit.closeConfirm.photos": "Додані фото не збережуться. Текст лишиться в чернетці, доки відкрита ця вкладка.",
+  "submit.closeConfirm.uploading": "Файли, які ще завантажуються, не збережуться. Решта лишиться в чернетці, доки відкрита ця вкладка.",
   "submit.closeConfirm.sending": "Пропозиція ще надсилається. Якщо закрити вікно зараз, її не буде надіслано.",
   "submit.closeConfirm.stay": "Повернутися до форми",
   "submit.closeConfirm.leave": "Закрити",

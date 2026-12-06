@@ -8,8 +8,8 @@ import { requestSuggestClose } from './suggestClose'
  * do (D-122); with no window around the form (a test, another layout) it goes to the map. Stacked full width on a
  * phone, a centred pair from 640 px.
  */
-export const SuggestSuccess = forwardRef<HTMLHeadingElement, { name: string; onAnother: () => void }>(function SuggestSuccess(
-  { name, onAnother },
+export const SuggestSuccess = forwardRef<HTMLHeadingElement, { name: string; text?: string; onAnother: () => void }>(function SuggestSuccess(
+  { name, text, onAnother },
   ref,
 ) {
   const t = useCopy()
@@ -19,7 +19,7 @@ export const SuggestSuccess = forwardRef<HTMLHeadingElement, { name: string; onA
       <h2 ref={ref} tabIndex={-1}>
         {t('submit.success')}
       </h2>
-      <p>{t('submit.successText', { name })}</p>
+      <p>{text ?? t('submit.successText', { name })}</p>
       <div className="n-suggest__actions n-suggest__actions--done">
         <button type="button" className="n-button" data-testid="suggest-back-to-map" onClick={() => requestSuggestClose() || navigate('/')}>
           {t('errors.backToMap')}

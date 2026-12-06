@@ -22,10 +22,11 @@ const LAST = STEPS.length - 1
 const MAX_GENRES = 5
 
 /**
- * What closing the form now would lose (D-122): the text fields live on in the session draft, but not the photos, and a
- * sending stops. Null when nothing would be lost.
+ * What closing the form now would lose (D-122): the text fields live on in the session draft, but not the photos (of
+ * the old form) or a file still uploading (of the profile form, D-159), and a sending stops. Null when nothing would be
+ * lost.
  */
-export type UnsavedSuggestion = 'photos' | 'sending' | null
+export type UnsavedSuggestion = 'photos' | 'uploading' | 'sending' | null
 
 /** Six-step wizard (submission.form = WIZARD): each step checks its own fields before «Далі»; the last one reviews, takes consent and sends. */
 export function SuggestForm({ onUnsavedChange }: { onUnsavedChange?(unsaved: UnsavedSuggestion): void } = {}) {

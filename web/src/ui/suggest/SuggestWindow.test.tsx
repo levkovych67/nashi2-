@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UnsavedSuggestion } from './SuggestForm'
 import { requestSuggestClose } from './suggestClose'
-import { SuggestWindow } from './SuggestWindow'
+import { SuggestWindow, type SuggestWindowProps } from './SuggestWindow'
 
 // The form itself is covered by SuggestForm.test; here a stand-in reports what closing would lose.
 vi.mock('../variants', () => ({
@@ -12,13 +12,14 @@ vi.mock('../variants', () => ({
         <div data-testid="fake-form">
           <button type="button" onClick={() => onUnsavedChange('photos')}>add a photo</button>
           <button type="button" onClick={() => onUnsavedChange('sending')}>send</button>
+          <button type="button" onClick={() => onUnsavedChange('uploading')}>upload</button>
           <button type="button" onClick={() => onUnsavedChange(null)}>clear</button>
         </div>
       )
     },
 }))
 
-function setup() {
+function setup(props: Partial<SuggestWindowProps> = {}) {
   const onClose = vi.fn()
   const plus = document.createElement('a')
   plus.dataset.testid = 'suggest-open'
@@ -27,7 +28,7 @@ function setup() {
   const main = document.createElement('main')
   main.className = 'n-main'
   document.body.appendChild(main)
-  const view = render(<SuggestWindow onClose={onClose} />)
+  const view = render(<SuggestWindow onClose={onClose} {...props} />)
   return { ...view, onClose, plus, main }
 }
 
@@ -116,5 +117,30 @@ describe('SuggestWindow (D-122)', () => {
     expect(document.activeElement).toBe(plus)
     expect(main.hasAttribute('inert')).toBe(false)
     expect(requestSuggestClose()).toBe(false)
+  })
+
+  it('a file still uploading (the profile form): the question says that file would be lost', () => {
+    setup()
+    fireEvent.click(screen.getByText('upload'))
+    act(() => void requestSuggestClose())
+    expect(screen.getByRole('alertdialog').textContent).toContain('Файли, які ще завантажуються, не збережуться')
+  })
+
+  it('with config.submission.profileFlow it holds the profile form, lazily: the choice first (D-158, D-171)', async () => {
+    setup({ profileFlow: true })
+    expect(screen.getByRole('dialog', { name: 'Запропонувати музиканта' })).toBeTruthy()
+    const choice = await screen.findByTestId('suggest-choice')
+    expect(within(choice).getAllByRole('button').map((b) => b.querySelector('strong')?.textContent)).toEqual(['Запропонувати себе', 'Запропонувати митця'])
+    expect(screen.queryByTestId('fake-form')).toBeNull()
+    // the old form's musician intro is not shown
+    expect(screen.queryByText('Додайте виконавця до музичної карти України.')).toBeNull()
+  })
+
+  it('while the config loads it says so; then the old form when the flag is off', () => {
+    setup({ profileFlow: null })
+    expect(screen.getByRole('status').textContent).toBe('Завантаження…')
+    cleanup()
+    setup({ profileFlow: false })
+    expect(screen.getByTestId('fake-form')).toBeTruthy()
   })
 })

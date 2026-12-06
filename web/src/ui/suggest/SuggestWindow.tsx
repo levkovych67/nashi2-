@@ -1,26 +1,44 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useDesign } from '../../core/design/config'
 import { useCopy } from '../../core/i18n/copy'
 import { CloseButton } from '../layout/CloseButton'
 import { useFloatingWindow } from '../layout/useFloatingWindow'
 import { resolveVariant } from '../variants'
+import type { Relation } from '../../core/submission/profileDraft'
 import type { UnsavedSuggestion } from './SuggestForm'
 import { registerSuggestClose, SUGGEST_WINDOW_ID } from './suggestClose'
 import '../musician/musician.css'
 import './suggest.css'
 
+// The profile form (D-159) in its own chunk: neither the map nor the old form loads it (the bundle budget).
+const ProfileFlow = lazy(() => import('./profile/ProfileFlow'))
+
+const CONFIRM_TEXT = { photos: 'submit.closeConfirm.photos', uploading: 'submit.closeConfirm.uploading', sending: 'submit.closeConfirm.sending' } as const
+
 /** The «+» of the top bar: focus goes back to it when the window closes. */
 const plusButton = () => document.querySelector<HTMLElement>('[data-testid="suggest-open"]')
 
+export interface SuggestWindowProps {
+  onClose(): void
+  /**
+   * config.submission.profileFlow (D-171): true shows the profile form (the choice of self or another artist first,
+   * D-158), false the old form; null while the config loads.
+   */
+  profileFlow?: boolean | null
+  /** `?who=self|other`: the profile form skips the choice. */
+  who?: Relation | null
+}
+
 /**
- * «Запропонувати музиканта» as a window over the map (D-122), like the profile window: a Diia pane over the blurred
+ * «Запропонувати митця» (D-158) as a window over the map (D-122), like the profile window: a Diia pane over the blurred
  * map, below the top bar, which stays usable (its «+» is a «−» meanwhile); 8 px in on a phone, centred on a desktop,
  * the form scrolling inside. The multi-step form is the user's work, so a click on the backdrop does nothing; only ×,
- * Escape and the bar's «−» close it. The text fields live on in the form's session draft; photos and a sending in
- * progress would be lost, so then it asks first. Focus moves in and returns to the «+».
+ * Escape and the bar's «−» close it. The text fields (and the profile form's finished uploads) live on in the form's
+ * session draft; the old form's photos, a file still uploading and a sending in progress would be lost, so then it asks
+ * first. Focus moves in and returns to the «+». Both forms load lazily, with the window.
  */
-export function SuggestWindow({ onClose }: { onClose(): void }) {
+export function SuggestWindow({ onClose, profileFlow = false, who = null }: SuggestWindowProps) {
   const t = useCopy()
   const Form = resolveVariant<{ onUnsavedChange?(u: UnsavedSuggestion): void }>('submission.form', useDesign())
   const headingId = useId()
@@ -89,9 +107,17 @@ export function SuggestWindow({ onClose }: { onClose(): void }) {
           <div className="n-suggest__page">
             <header className="n-suggest__header">
               <h1 id={headingId}>{t('submit.title')}</h1>
-              <p>{t('submit.intro')}</p>
+              {profileFlow === false && <p>{t('submit.intro')}</p>}
             </header>
-            {Form && <Form onUnsavedChange={onUnsavedChange} />}
+            <Suspense fallback={<Loading />}>
+              {profileFlow === null ? (
+                <Loading />
+              ) : profileFlow ? (
+                <ProfileFlow who={who} onUnsavedChange={onUnsavedChange} />
+              ) : (
+                Form && <Form onUnsavedChange={onUnsavedChange} />
+              )}
+            </Suspense>
           </div>
         </div>
         {asking && (
@@ -105,7 +131,7 @@ export function SuggestWindow({ onClose }: { onClose(): void }) {
               data-testid="suggest-close-confirm"
             >
               <h2 id={confirmTitle}>{t('submit.closeConfirm.title')}</h2>
-              <p id={confirmText}>{t(asking === 'sending' ? 'submit.closeConfirm.sending' : 'submit.closeConfirm.photos')}</p>
+              <p id={confirmText}>{t(CONFIRM_TEXT[asking])}</p>
               <div className="n-suggest-confirm__actions">
                 <button ref={stay} type="button" className="n-button n-button--primary" onClick={keep}>
                   {t('submit.closeConfirm.stay')}
@@ -120,5 +146,14 @@ export function SuggestWindow({ onClose }: { onClose(): void }) {
       </section>
     </div>,
     document.body,
+  )
+}
+
+function Loading() {
+  const t = useCopy()
+  return (
+    <p className="n-suggest__status" role="status">
+      {t('common.loading')}
+    </p>
   )
 }

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import copy from '../../src/design/copy.uk.json' with { type: 'json' }
 import { DEFAULT_COPY as defaults } from '../../src/core/i18n/defaults.uk'
+import { PROFILE_COPY } from '../../src/ui/suggest/profile/copy.uk'
 
 export const originNoticeText = copy['map.originNotice']
 
@@ -109,6 +110,16 @@ export async function activatePin(pin: Locator, isMobile: boolean) {
 
 /** UI copy as the app shows it: studio overrides over the defaults. */
 export const text = (key: keyof typeof defaults) => ({ ...defaults, ...copy })[key as keyof typeof copy] ?? defaults[key]
+
+/** A text of the profile form (its own chunk's copy, D-159), `{name}` filled. */
+export const ptext = (key: keyof typeof PROFILE_COPY, vars: Record<string, string | number> = {}) =>
+  PROFILE_COPY[key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`))
+
+/** The mock config with submission.profileFlow off: the old suggestion form (D-171), set before the app loads. */
+export const withOldForm = (page: Page) =>
+  page.addInitScript(() => {
+    ;(globalThis as { __nashiMockProfileFlow?: boolean }).__nashiMockProfileFlow = false
+  })
 
 /** How many dots the map draws (the musicians matching the filters, DOTS_PIN); there is no count on screen (D-95). */
 export async function dotsCount(page: Page): Promise<number> {
