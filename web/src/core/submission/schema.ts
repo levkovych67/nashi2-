@@ -132,7 +132,7 @@ export function createSubmissionSchema(limits: SubmissionLimits): z.ZodType<Subm
 export const submissionSchema = createSubmissionSchema(DEFAULT_LIMITS)
 
 /** First message per field for every violation, keyed `summary`, `links[0]`, `images[2]`; `{}` when valid. */
-export function fieldErrors(schema: z.ZodType<SubmissionFormValues>, value: unknown): Record<string, string> {
+export function fieldErrors<T = SubmissionFormValues>(schema: z.ZodType<T>, value: unknown): Record<string, string> {
   const result = schema.safeParse(value)
   const out: Record<string, string> = {}
   if (result.success) return out
