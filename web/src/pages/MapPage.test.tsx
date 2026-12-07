@@ -32,7 +32,6 @@ const controller: Record<string, unknown> & { selectedDisciplines: string[] } = 
   dotScale: null,
   dotPins: [],
   fillOpacity: {},
-  muted: false,
   blocked: false,
   toast: null,
   loading: false,
@@ -75,7 +74,7 @@ describe('MapPage', () => {
     renderPage()
     expect(screen.queryByTestId('origin-notice')).toBeNull()
     expect(document.querySelector('.n-origin-notice, .n-legend-bar')).toBeNull()
-    const sound = screen.getByTestId('sound-toggle').parentElement!
+    const sound = screen.getByTestId('radio-play').parentElement!
     const info = within(sound).getByRole('button', { name: DEFAULT_COPY['map.originInfo'] })
     fireEvent.click(info)
     expect(within(sound).getByTestId('origin-hint-notice').textContent).toBe(DEFAULT_COPY['map.originNotice'])
@@ -83,6 +82,13 @@ describe('MapPage', () => {
     expect(within(sound).getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
     fireEvent.pointerDown(screen.getByTestId('map'))
     expect(screen.queryByTestId('origin-hint')).toBeNull()
+  })
+
+  it('has no sound on/off button beside ▶ (owner, 2026-12-07)', () => {
+    renderPage()
+    expect(screen.queryByTestId('sound-toggle')).toBeNull()
+    expect(screen.queryByRole('button', { name: /звук/i })).toBeNull()
+    expect(screen.getByTestId('radio-play')).toBeTruthy()
   })
 
   it('another map.origin-notice (the design admin) brings the bar back and has no «i»', () => {

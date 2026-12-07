@@ -81,8 +81,8 @@ async function radioShot(page: Page, name: string) {
   await expect(player.locator('img')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   const stage = (await page.locator('.n-map-stage').boundingBox())!
-  const sound = (await page.getByTestId('sound-toggle').boundingBox())!
-  const clip = { x: stage.x, y: stage.y, width: stage.width, height: sound.y + sound.height + 16 - stage.y }
+  const button = (await page.getByTestId('radio-play').boundingBox())!
+  const clip = { x: stage.x, y: stage.y, width: stage.width, height: button.y + button.height + 16 - stage.y }
   await expect(page).toHaveScreenshot(name, { ...SHOT, clip })
 }
 

@@ -35,8 +35,8 @@ test('▶ plays a random musician of the pool in the official Deezer widget; × 
 
   // the controls move under the player (D-103)
   const card = (await player(page).boundingBox())!
-  const sound = (await page.getByTestId('sound-toggle').boundingBox())!
-  expect(sound.y).toBeGreaterThanOrEqual(card.y + card.height)
+  const button = (await play(page).boundingBox())!
+  expect(button.y).toBeGreaterThanOrEqual(card.y + card.height)
 
   await page.getByTestId('radio-close').click()
   await expect(player(page)).toHaveCount(0)
@@ -87,20 +87,6 @@ test('📍 brings the map to the musician’s pin, which shows as playing; the p
   const pin = page.locator('[data-testid="pin"][data-slug="zhadan-i-sobaky"]')
   await expect(pin).toHaveAttribute('data-playing', 'true')
   await expect(page.getByTestId('musician-preview')).toHaveCount(0)
-})
-
-test('muting stops and closes the player; muted, ▶ turns the sound on first (D-96, D-97)', async ({ page }) => {
-  await page.goto('/')
-  const sound = page.getByTestId('sound-toggle')
-  await play(page).click()
-  await playing(page)
-  await sound.click()
-  await expect(sound).toHaveAttribute('aria-pressed', 'true')
-  await expect(player(page)).toHaveCount(0)
-
-  await play(page).click()
-  await expect(sound).toHaveAttribute('aria-pressed', 'false')
-  await playing(page)
 })
 
 test('a filter without music says so and opens no player', async ({ page }) => {

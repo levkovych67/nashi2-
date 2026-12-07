@@ -120,34 +120,17 @@ describe('useMapController', () => {
   })
 
   describe('sound', () => {
-    it('muted: hover and tap do not start audio, a tap only opens the preview', async () => {
-      const { result } = setup()
-      act(() => result.current.handlers.toggleSound())
-      expect(result.current.muted).toBe(true)
-      expect(player.stop).toHaveBeenCalled()
-      result.current.handlers.onHoverStart('x')
-      expect(player.pointerEnter).not.toHaveBeenCalled()
-      act(() => result.current.handlers.onPin(okeanElzy, 'tap'))
-      expect(player.gesture).not.toHaveBeenCalled()
-      await waitFor(() => expect(result.current.previewPin?.slug).toBe('okean-elzy'))
-    })
+    afterEach(() => window.localStorage.removeItem('nashi.soundMuted'))
 
-    it('unmuting lets hover through again', () => {
+    it('is always on: a «sound off» stored by the old button no longer silences hover or tap (owner, 2026-12-07)', () => {
+      window.localStorage.setItem('nashi.soundMuted', '1')
       const { result } = setup()
-      act(() => result.current.handlers.toggleSound())
-      act(() => result.current.handlers.toggleSound())
-      expect(result.current.muted).toBe(false)
+      expect(result.current).not.toHaveProperty('muted')
+      expect(result.current.handlers).not.toHaveProperty('toggleSound')
       result.current.handlers.onHoverStart('x')
       expect(player.pointerEnter).toHaveBeenCalledWith('x')
-    })
-
-    it('while the browser blocks sound, the press clears the blocked state instead of muting', () => {
-      player.state = { status: 'blocked', musicianId: okeanElzy.id, clipId: 'c1' }
-      const { result } = setup()
-      expect(result.current.blocked).toBe(true)
-      act(() => result.current.handlers.toggleSound())
-      expect(player.stop).toHaveBeenCalled()
-      expect(result.current.muted).toBe(false)
+      act(() => result.current.handlers.onPin(okeanElzy, 'tap'))
+      expect(player.gesture).toHaveBeenCalledWith({ type: 'tap', musicianId: okeanElzy.id })
     })
   })
 
@@ -440,19 +423,6 @@ describe('useMapController', () => {
       await waitFor(() => expect(result.current.dotPins.every((p) => p.region === 'VOLYN')).toBe(true))
       act(() => result.current.handlers.playRadio())
       await waitFor(() => expect(result.current.toast).toBe('Немає музики для цих фільтрів'))
-      expect(result.current.radio.status).toBe('closed')
-    })
-
-    it('muted, ▶ turns the sound on first; muting stops and closes the player', async () => {
-      const { result } = setup()
-      await waitFor(() => expect(result.current.dotPins.length).toBeGreaterThan(0))
-      act(() => result.current.handlers.toggleSound())
-      expect(result.current.muted).toBe(true)
-      act(() => result.current.handlers.playRadio())
-      expect(result.current.muted).toBe(false)
-      await waitFor(() => expect(result.current.radio.status).toBe('playing'))
-      act(() => result.current.handlers.toggleSound())
-      expect(result.current.muted).toBe(true)
       expect(result.current.radio.status).toBe('closed')
     })
 

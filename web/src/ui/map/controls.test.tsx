@@ -5,8 +5,8 @@ import { Toast, useToast } from '../layout/Toast'
 import { FilterSheet } from './FilterSheet'
 import { MapStatus } from './MapStatus'
 import { RegionFilter } from './RegionFilter'
-import { SoundToggle } from './SoundToggle'
 import { EqualizerBadge } from './variants/EqualizerBadge'
+import { SoundHint } from './SoundHint'
 
 const options = [
   { value: 'LVIV', label: 'Львівська область', count: 484 },
@@ -99,31 +99,13 @@ describe('BottomSheet', () => {
   })
 })
 
-describe('SoundToggle', () => {
-  it('is a round icon button: the speaker, crossed out while muted; its name says what a press does (D-96)', () => {
-    const onToggle = vi.fn()
-    const { rerender } = render(<SoundToggle muted={false} blocked={false} onToggle={onToggle} />)
-    const button = screen.getByTestId('sound-toggle')
-    expect(button).toBe(screen.getByRole('button', { name: 'Вимкнути звук' }))
-    expect(button.getAttribute('aria-pressed')).toBe('false')
-    expect(button.dataset.muted).toBe('false')
-    expect(button.textContent).toBe('')
-    expect(button.querySelectorAll('svg path')).toHaveLength(3)
-    fireEvent.click(button)
-    expect(onToggle).toHaveBeenCalledTimes(1)
-    rerender(<SoundToggle muted blocked={false} onToggle={onToggle} />)
-    expect(button).toBe(screen.getByRole('button', { name: 'Увімкнути звук' }))
-    expect(button.getAttribute('aria-pressed')).toBe('true')
-    expect(button.dataset.muted).toBe('true')
-    // the crossed-out speaker has the slash
-    expect(button.querySelector('path[d="M3 3l18 18"]')).not.toBeNull()
-  })
-
-  it('shows the hint only while the browser blocks sound', () => {
-    const { rerender } = render(<SoundToggle muted={false} blocked={false} onToggle={() => {}} />)
+describe('SoundHint', () => {
+  it('says what to do only while the browser blocks sound; it is a status line, not a button (D-23, owner 2026-12-07)', () => {
+    const { rerender } = render(<SoundHint blocked={false} />)
     expect(screen.queryByText('Натисніть, щоб увімкнути звук')).toBeNull()
-    rerender(<SoundToggle muted={false} blocked onToggle={() => {}} />)
-    expect(screen.getByText('Натисніть, щоб увімкнути звук')).toBeTruthy()
+    rerender(<SoundHint blocked />)
+    expect(screen.getByRole('status').textContent).toBe('Натисніть, щоб увімкнути звук')
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })
 

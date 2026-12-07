@@ -79,8 +79,6 @@ test('the map controls, the pins and their clusters are reachable by keyboard an
 
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
-  expect(await tabTo(['sound-toggle']), 'Tab reaches the sound button').toBe(true)
-  expect(await focusRing()).toBe(true)
   expect(await tabTo(['radio-play']), 'Tab reaches ▶').toBe(true)
   expect(await focusRing()).toBe(true)
 

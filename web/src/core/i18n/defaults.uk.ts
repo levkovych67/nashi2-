@@ -232,8 +232,6 @@ export const DEFAULT_COPY = {
   // Not in the contract list (section 8): product texts the studio may still override.
   "common.loading": "Завантаження…",
   "map.loading": "Завантажуємо карту…",
-  "map.soundMute": "Вимкнути звук",
-  "map.soundUnmute": "Увімкнути звук",
   // the «i» by the sound that shows map.originNotice (map.origin-notice = INFO_BUTTON, D-152)
   "map.originInfo": "Що означають позначки",
   "map.suggestSelf": "Запропонувати себе →",

@@ -27,7 +27,7 @@ test.describe('desktop hover', () => {
     await expect(page.getByTestId('playing-badge')).toHaveCount(0)
   })
 
-  test('before any click the browser blocks sound and the hint shows', async ({ page }) => {
+  test('before any click the browser blocks sound and the hint shows; once it lets sound through, the next hover plays', async ({ page }) => {
     // Reaching a pin takes clicks, and a click is a user activation that opens the autoplay gate for good. So the
     // block the browser applies before any gesture is emulated: play() rejects with NotAllowedError.
     await page.addInitScript(() => {
@@ -41,24 +41,24 @@ test.describe('desktop hover', () => {
     })
     await openAudioPin(page)
     await page.evaluate(() => ((window as unknown as { __blockAudio?: boolean }).__blockAudio = true))
-    await audioPin(page).hover()
+    const pin = audioPin(page)
+    await pin.hover()
     await expect.poll(() => audioStatus(page), { timeout: 2_000 }).toBe('blocked')
-    await expect(page.getByText(text('map.soundBlockedHint'))).toBeVisible()
+    await expect(page.getByTestId('sound-hint')).toHaveText(text('map.soundBlockedHint'))
+    await page.mouse.move(700, 300)
+    await page.evaluate(() => ((window as unknown as { __blockAudio?: boolean }).__blockAudio = false))
+    await pin.hover()
+    await expect.poll(() => audioStatus(page), { timeout: 2_000 }).toBe('playing')
+    await expect(page.getByTestId('sound-hint')).toHaveCount(0)
   })
 
-  test('muted: hover does not start audio', async ({ page }) => {
+  test('no sound button; a «sound off» stored by the old one no longer silences hover (owner, 2026-12-07)', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('nashi.soundMuted', '1'))
     await openAudioPin(page)
+    await expect(page.getByTestId('sound-toggle')).toHaveCount(0)
     await page.mouse.click(5, 300)
-    const sound = page.getByTestId('sound-toggle')
-    await sound.click()
-    await expect(sound).toHaveAttribute('aria-pressed', 'true')
-    await expect(sound).toHaveAccessibleName(text('map.soundUnmute'))
     await audioPin(page).hover()
-    await page.waitForTimeout(800)
-    expect(await audioStatus(page)).toBe('idle')
-    await sound.click()
-    await expect(sound).toHaveAttribute('aria-pressed', 'false')
-    await expect(sound).toHaveAccessibleName(text('map.soundMute'))
+    await expect.poll(() => audioStatus(page), { timeout: 1_000 }).toBe('playing')
   })
 })
 

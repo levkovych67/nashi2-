@@ -37,9 +37,9 @@ test('the message of a type and the notes stand just above the artist types, cle
   await expect(toast).toHaveText('Вибрано: художники')
   const t = (await toast.boundingBox())!
   const row = (await bar.getByRole('group').boundingBox())!
-  const sound = (await page.getByTestId('sound-toggle').boundingBox())!
+  const play = (await page.getByTestId('radio-play').boundingBox())!
   expect(t.y + t.height).toBeLessThanOrEqual(row.y)
-  expect(t.y).toBeGreaterThan(sound.y + sound.height)
+  expect(t.y).toBeGreaterThan(play.y + play.height)
   const credits = page.getByTestId('map-credits')
   if (await credits.isVisible()) {
     const c = (await credits.boundingBox())!

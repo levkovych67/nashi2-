@@ -114,7 +114,7 @@ test('touch targets are at least 44px on mobile', async ({ page, isMobile }) => 
   test.skip(!isMobile, 'touch targets are a phone requirement')
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
-  for (const id of ['filters-open', 'sound-toggle', 'radio-play']) {
+  for (const id of ['filters-open', 'radio-play']) {
     const box = (await page.getByTestId(id).boundingBox())!
     expect(box.width, id).toBeGreaterThanOrEqual(44)
     expect(box.height, id).toBeGreaterThanOrEqual(44)

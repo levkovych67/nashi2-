@@ -21,8 +21,8 @@ import { DOTS_LAYER_ID, PinDots } from '../ui/map/PinDots'
 import { PinStackList } from '../ui/map/PinStackList'
 import { RadioButton } from '../ui/map/RadioButton'
 import { RadioPlayer } from '../ui/map/RadioPlayer'
+import { SoundHint } from '../ui/map/SoundHint'
 import { MusicianPreview } from '../ui/musician/MusicianPreview'
-import { SoundToggle } from '../ui/map/SoundToggle'
 import { useMapController } from '../ui/map/useMapController'
 
 export default function MapPage() {
@@ -94,8 +94,8 @@ export default function MapPage() {
           <MapControls
             sound={
               <>
-                <SoundToggle muted={map.muted} blocked={map.blocked} onToggle={handlers.toggleSound} />
                 <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
+                <SoundHint blocked={map.blocked} />
                 {originInfo && <OriginInfo selected={map.selectedDisciplines} suggestSelf={profileFlow} />}
               </>
             }

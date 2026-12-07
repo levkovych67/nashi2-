@@ -733,7 +733,7 @@
   padding: calc(var(--n-map-player-h, 0px) + var(--n-space-3)) var(--n-space-3) var(--n-space-3);
 }
 
-/* the sound and the random music side by side at the top right, the blocked-sound hint under them */
+/* the random music (▶/⏭) and the «i» side by side at the top right, the blocked-sound hint and the «i»'s under them */
 .n-map-ui__sound {
   position: absolute;
   top: calc(var(--n-map-player-h, 0px) + var(--n-space-3));
@@ -761,7 +761,7 @@
   margin: 0;
 }
 
-/* the legend in a smaller size, and a little more width for it than the sound hint has, so it stays short on a phone */
+/* the legend in a smaller size, and a little more width for it, so it stays short on a phone */
 .n-map-ui__sound:has(> .n-origin-info__hint) {
   max-width: min(280px, calc(100% - 2 * var(--n-space-3)));
 }

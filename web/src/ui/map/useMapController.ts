@@ -26,7 +26,6 @@ import type { Viewport } from './MapView'
 import { capMarkers, clusterNames, isUnsplittableStack, itemKey, MAX_DOM_MARKERS, stackPins } from './markers'
 import { readPinMetrics } from './pinMetrics'
 import { createPointIndex } from './pointIndex'
-import { readMuted, writeMuted } from './soundPref'
 import { MAX_ZOOM, moveCamera, prefersReducedMotion } from './viewport'
 
 type MapPin = components['schemas']['MapPin']
@@ -43,7 +42,7 @@ export interface MapHandlers extends MarkerHandlers {
   showPin(pin: MapPin): void
   /** 📍 of the random music's player: flies to the pin at zoom 15, where it stands alone; no profile opens (D-100). */
   showOnMap(pin: MapPin): void
-  /** ▶ / ⏭: a random musician with a track among the filtered pins; muted, it turns the sound on first (D-97). */
+  /** ▶ / ⏭: a random musician with a track among the filtered pins (D-97). */
   playRadio(): void
   /** × of the player: stops the random music. */
   closeRadio(): void
@@ -59,7 +58,6 @@ export interface MapHandlers extends MarkerHandlers {
    * as they are.
    */
   toggleDiscipline(discipline: string): void
-  toggleSound(): void
   /**
    * A tap on the dots (DOTS_PIN) eases toward it at any zoom (D-93, D-106): two zooms closer, at least half a zoom past
    * the place threshold, where its pins have room to flow out of their dots.
@@ -138,7 +136,6 @@ export function useMapController() {
   const [slugPreview, setSlugPreview] = useState<PreviewTarget | null>(() =>
     restored?.previewSlug ? slugTarget(queryClient, restored.previewSlug) : null,
   )
-  const [muted, setMuted] = useState(readMuted)
   const radio = useRadio({
     onEmpty: () => toast.show(t('radio.empty')),
     onError: (problem) => toast.show(t(loadErrorKey(problem))),
@@ -207,11 +204,12 @@ export function useMapController() {
 
   const previewPin = previewId ? pinById.get(previewId) : undefined
 
-  // while the random music plays, the fragments keep quiet (they would play over it), as when muted
+  // while the random music plays, the fragments keep quiet (they would play over it); the sound itself is always on:
+  // its on/off button is gone (owner, 2026-12-07)
   const radioOn = radio.state.status !== 'closed'
-  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: false, retry, showToast: toast.show })
+  const latest = useRef({ indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, radioOn, radio, retry, showToast: toast.show })
   useLayoutEffect(() => {
-    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, muted, radioOn, radio, blocked: audio.status === 'blocked', retry, showToast: toast.show }
+    latest.current = { indexes, viewport, regions, filters, setFilters, regionMaxZoom, placeMaxZoom, names, visiblePins, t, tapPreview, gesture, pointerEnter, pointerLeave, stop, radioOn, radio, retry, showToast: toast.show }
   })
 
   const handlers = useMemo<MapHandlers>(() => {
@@ -242,11 +240,7 @@ export function useMapController() {
         camera({ ...placeCamera(pin.lon, pin.lat, prefersReducedMotion()), zoom: RADIO_PIN_ZOOM })
       },
       playRadio() {
-        const { muted: wasMuted, stop: stopFragment, radio: music, visiblePins: visible } = now()
-        if (wasMuted) {
-          setMuted(false)
-          writeMuted(false)
-        }
+        const { stop: stopFragment, radio: music, visiblePins: visible } = now()
         stopFragment()
         music.next(visible)
       },
@@ -277,7 +271,7 @@ export function useMapController() {
           setMousePreview(pin.id)
           return
         }
-        if (now().muted || now().radioOn) {
+        if (now().radioOn) {
           setMousePreview(pin.id)
           return
         }
@@ -285,7 +279,7 @@ export function useMapController() {
         now().gesture({ type: 'tap', musicianId: pin.id })
       },
       onHoverStart(id) {
-        if (!now().muted && !now().radioOn) now().pointerEnter(id)
+        if (!now().radioOn) now().pointerEnter(id)
       },
       onHoverEnd: (id) => now().pointerLeave(id),
       backToUkraine() {
@@ -309,20 +303,6 @@ export function useMapController() {
         write({ ...current, discipline: on.includes(discipline) ? on.filter((d) => d !== discipline) : [...on, discipline] })
         // D-155: what changed, just above the buttons
         showToast(disciplineToggleMessage(on, discipline, copy))
-      },
-      toggleSound() {
-        const { muted: wasMuted, blocked, stop: stopAudio } = now()
-        if (blocked && !wasMuted) {
-          // the press itself is the gesture that lets the browser play; clear the blocked state
-          stopAudio()
-          return
-        }
-        setMuted(!wasMuted)
-        writeMuted(!wasMuted)
-        if (!wasMuted) {
-          stopAudio()
-          now().radio.close() // muting also stops and closes the random music (D-96)
-        }
       },
       onDots(center) {
         closeSheets()
@@ -418,7 +398,7 @@ export function useMapController() {
     dotPins: visiblePoints,
     placeMaxZoom,
     fillOpacity,
-    muted,
+    /** The browser blocks sound until a press on the page (D-23): the map says so under the buttons. */
     blocked: audio.status === 'blocked',
     toast: toast.message,
     /** Map data is still on its way (also again after a retry). */

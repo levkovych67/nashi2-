@@ -24,8 +24,8 @@ test('approved DOTS_PIN: the overview is dots without markers; a tap on a city e
 test('approved UKRAINE: no «Біля мене», no count, no legend and no zoom buttons over the map (D-95)', async ({ page }) => {
   await page.goto('/')
   await expect(mapEl(page)).toHaveAttribute('data-level', 'DOTS')
-  await expect(page.getByTestId('sound-toggle')).toBeVisible()
-  for (const id of ['near-me', 'near-me-hint', 'results-count', 'choropleth-legend', 'zoom']) {
+  await expect(page.getByTestId('radio-play')).toBeVisible()
+  for (const id of ['sound-toggle', 'near-me', 'near-me-hint', 'results-count', 'choropleth-legend', 'zoom']) {
     await expect(page.getByTestId(id)).toHaveCount(0)
   }
   await expect(page.locator('.maplibregl-ctrl-attrib, .maplibregl-ctrl-zoom-in')).toHaveCount(0)
