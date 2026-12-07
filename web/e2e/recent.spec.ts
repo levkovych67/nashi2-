@@ -28,6 +28,28 @@ test('«Останні» shows the news and the new musicians; a musician opens 
   await expect(page.getByTestId('recent-open')).toHaveAttribute('aria-label', text('nav.recent'))
 })
 
+test('the round links of a musician sit under its name, in a new tab each; touch-sized on a phone (D-173)', async ({ page, isMobile }) => {
+  await page.goto('/about')
+  await page.getByTestId('recent-open').click()
+  await expect(panel(page).getByTestId('recent-links').first()).toBeVisible()
+  // measured once the panel's opening (a slight scale) is over
+  await panel(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const item = panel(page).getByRole('listitem').filter({ has: page.getByTestId('recent-links') }).first()
+  const name = (await item.getByTestId('recent-musician').locator('.n-recent__name').boundingBox())!
+  const first = item.getByTestId('recent-links').getByRole('link').first()
+  const box = (await first.boundingBox())!
+  // under the name and in line with it
+  expect(box.y).toBeGreaterThan(name.y + name.height)
+  expect(Math.abs(box.x - name.x)).toBeLessThan(2)
+  expect(box.width).toBeGreaterThanOrEqual(isMobile ? 44 : 36)
+  expect(box.height).toBe(box.width)
+  await expect(first).toHaveAttribute('target', '_blank')
+  await expect(first).toHaveAttribute('href', /^https:\/\//)
+  // nothing sticks out of the panel
+  const scroll = panel(page).locator('.n-recent__scroll')
+  expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
 test('on the map a musician row opens the window directly; Esc on the panel gives the focus back', async ({ page }) => {
   await page.goto('/')
   const open = page.getByTestId('recent-open')

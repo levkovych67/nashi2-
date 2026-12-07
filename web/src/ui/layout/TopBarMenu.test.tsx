@@ -9,6 +9,10 @@ import { UPDATES } from '../../content/updates'
 import { SEEN_KEY } from '../../core/recent/recent'
 import { registerSuggestClose } from '../suggest/suggestClose'
 import { TopBarMenu } from './variants/TopBarMenu'
+import type { components } from '../../api/types.gen'
+import { socialLinks, workPlatformLinks } from '../../core/musician/platforms'
+import dakhabrakha from '../../../../contracts/fixtures/musicians/dakhabrakha.json'
+import noLinks from '../../../../contracts/fixtures/musicians/andrii-lytvynenko.json'
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -226,3 +230,79 @@ describe('«Останні»', () => {
     expect(screen.getByTestId('where').textContent).toMatch(/^\/\?region=LVIV&musician=[\w-]+$/)
   })
 })
+
+describe('«Останні»: links of a musician (D-173)', () => {
+  type Details = components['schemas']['MusicianDetails']
+  const listItem = (m: Details, day: number): components['schemas']['MusicianListItem'] => ({
+    id: m.id,
+    slug: m.slug,
+    name: m.name,
+    kind: m.kind,
+    placeName: m.origin?.placeName ?? null,
+    region: m.origin?.region ?? null,
+    likesCount: 0,
+    hasAudio: m.hasAudio,
+    publishedAt: `2026-11-${day}T09:00:00.000Z`,
+    disciplines: m.disciplines,
+  })
+
+  beforeEach(() => {
+    server.use(
+      http.get(`${API_BASE}/musicians`, () =>
+        HttpResponse.json({
+          items: [listItem(dakhabrakha as Details, 28), listItem(noLinks as Details, 27)],
+          page: 0,
+          size: 10,
+          totalItems: 2,
+          totalPages: 1,
+        }),
+      ),
+    )
+  })
+
+  const rowOf = async (name: string) => {
+    fireEvent.click(recentButton())
+    const button = (await within(panel()).findAllByTestId('recent-musician')).find((b) => b.textContent?.includes(name))!
+    return { button, item: button.closest('li')! }
+  }
+
+  it('under the name: round links to the pages of the musician, the same and in the same order as its profile', async () => {
+    renderBar()
+    const { item } = await rowOf(dakhabrakha.name)
+    const row = await within(item).findByTestId('recent-links')
+    const expected = [...socialLinks(dakhabrakha as Details), ...workPlatformLinks(dakhabrakha as Details)]
+    expect(expected.length).toBeGreaterThan(3)
+    const links = within(row).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(expected.map((l) => l.url))
+    expect(links.map((a) => a.getAttribute('aria-label'))).toContain('Вікіпедія')
+    for (const a of links) {
+      expect(a.getAttribute('target')).toBe('_blank')
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer')
+      expect(a.textContent).toBe('')
+    }
+    // the links are not inside the button that opens the profile
+    expect(within(item).getByTestId('recent-musician').contains(row)).toBe(false)
+    expect(row.getAttribute('aria-label')).toBe(`Посилання: ${dakhabrakha.name}`)
+  })
+
+  it('a musician without links has no row of them; the news rows have none either', async () => {
+    renderBar()
+    const { item } = await rowOf(noLinks.name)
+    await within(panel()).findAllByTestId('recent-links')
+    expect(within(item).queryByTestId('recent-links')).toBeNull()
+    expect(within(panel()).getAllByTestId('recent-links')).toHaveLength(1)
+  })
+
+  it('a press on a link leaves the panel open and the address as it was; the name still opens the profile', async () => {
+    renderBar('/about')
+    const { button, item } = await rowOf(dakhabrakha.name)
+    const [first] = within(await within(item).findByTestId('recent-links')).getAllByRole('link')
+    first.addEventListener('click', (e) => e.preventDefault()) // jsdom does not open tabs
+    fireEvent.click(first)
+    expect(screen.getByTestId('recent-panel')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/about')
+    fireEvent.click(button)
+    expect(screen.getByTestId('where').textContent).toBe(`/?musician=${dakhabrakha.slug}`)
+  })
+})
+

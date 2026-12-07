@@ -211,6 +211,7 @@ export const DEFAULT_COPY = {
   "recent.title": "Останні додані",
   "recent.empty": "Поки що нічого нового",
   "recent.musiciansError": "Нових митців зараз не видно",
+  "recent.links": "Посилання: {name}",
   "navSlot.tsybulia": "Цибуля — слухати радіо",
   "navSlot.moto": "Грати в Дріл Мото",
   "navSlot.galychyna": "Галичина — сайт компанії",

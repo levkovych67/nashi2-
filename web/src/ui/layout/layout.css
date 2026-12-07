@@ -324,6 +324,38 @@ a.n-recent__row:active {
   font: var(--n-font-weight-light) var(--n-font-size-sm) / 1.35 var(--n-font-family-body);
 }
 
+/* D-173: the round links of a musician's pages under its row, in line with its name; a little smaller than the
+   profile's where a mouse points, the full touch size on a phone */
+.n-recent__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--n-space-2);
+  margin: calc(-1 * var(--n-space-1)) 0 0;
+  padding: 0 var(--n-space-5) var(--n-space-3) calc(var(--n-space-5) + var(--n-space-8) + var(--n-space-3));
+  list-style: none;
+}
+
+.n-recent__link.n-button--icon {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+}
+
+.n-recent__link > svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (pointer: coarse) {
+  .n-recent__link.n-button--icon {
+    width: var(--n-size-touch-min);
+    min-width: var(--n-size-touch-min);
+    height: var(--n-size-touch-min);
+    min-height: var(--n-size-touch-min);
+  }
+}
+
 /* the musicians could not be loaded (or nothing is there): a quiet line under the rows */
 .n-recent__note {
   display: flex;

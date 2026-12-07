@@ -7,6 +7,7 @@ import { formatDay, type RecentKind, type RecentRow } from '../../core/recent/re
 import { DisciplineGlyph } from '../map/disciplineIcons'
 import { CloseButton } from './CloseButton'
 import { MusicianIcon, NewsIcon, SectionIcon, ThemeIcon, UpdateIcon } from './navIcons'
+import { RecentLinks } from './RecentLinks'
 
 const KIND_ICON: Record<RecentKind, () => ReactNode> = {
   NEWS: NewsIcon,
@@ -68,10 +69,14 @@ export const RecentPanel = forwardRef<HTMLDivElement, RecentPanelProps>(function
     )
     if (r.musician) {
       const slug = r.musician.slug
+      // the links of the musician's pages go under the row, outside the button that opens the profile (D-173)
       return (
-        <button type="button" className="n-recent__row" data-testid="recent-musician" onClick={() => onMusician(slug)}>
-          {content}
-        </button>
+        <>
+          <button type="button" className="n-recent__row" data-testid="recent-musician" onClick={() => onMusician(slug)}>
+            {content}
+          </button>
+          <RecentLinks slug={slug} name={r.title} />
+        </>
       )
     }
     if (r.href && isExternal(r.href)) {
