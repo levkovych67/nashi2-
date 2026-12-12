@@ -27,10 +27,26 @@ record() {
   echo "$1" > .last-good-tag
 }
 
+# Each deploy pulls a new backend and web image and nothing removed the old ones: on 2026-12-09 they filled the
+# server's 20 GB disk and Mongo stopped (D-174). After a good deploy this keeps the images of <tag> and of the previous
+# good tag (the rollback target) and removes the other backend and web images. Other services' images stay; an image
+# that cannot be removed is skipped, and this never fails the deploy.
+prune() {
+  local ref removed=0
+  while read -r ref; do
+    case "${ref##*:}" in "$1" | "$2" | "<none>") continue ;; esac
+    if docker image rm "$ref" > /dev/null 2>&1; then removed=$((removed + 1)); fi
+  done < <(compose "$1" config --images 2>/dev/null | grep -F ":$1" | sed 's/:[^:/]*$//' | sort -u |
+    while read -r repo; do docker image ls "$repo" --format '{{.Repository}}:{{.Tag}}'; done)
+  docker image prune -f > /dev/null 2>&1 || true
+  echo "Removed $removed old images"
+}
+
 previous="$(cat .last-good-tag 2>/dev/null || true)"
 if start "$tag"; then
   record "$tag"
   echo "Deployed $tag"
+  prune "$tag" "$previous" || true
   exit 0
 fi
 echo "Deploy of $tag failed" >&2

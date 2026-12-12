@@ -48,6 +48,7 @@ jobs:
       - run: npm run typecheck -w web
       - run: npm test -w web
       - run: npm run test:scripts -w web
+      - run: bash infra/scripts/deploy.test.sh
       - run: npm run build -w web
       - run: npm run check:bundle -w web
 
