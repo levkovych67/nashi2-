@@ -19,7 +19,13 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwind(),
       viteStaticCopy({
-        targets: [...(mock ? fixtures : []), { src: '../contracts/geo/*.{json,geojson}', dest: 'geo' }],
+        targets: [
+          ...(mock ? fixtures : []),
+          { src: '../contracts/geo/*.{json,geojson}', dest: 'geo' },
+          // Share previews at fixed, unhashed addresses (og:image is absolute): /og/*.jpg. Not in public/, which only
+          // the dev server and mock builds get. Rendered by scripts/og-render.mjs.
+          { src: 'static/og/*.jpg', dest: 'og' },
+        ],
       }),
     ],
     publicDir: mock ? 'public' : false,

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { usePublicConfig } from '../api/queries'
 import { useCopy } from '../core/i18n/copy'
 import { ExternalLink } from '../ui/musician/ExternalLink'
+import aboutHero from '../ui/musician/about-hero.webp'
 import '../ui/musician/musician.css'
 
 /** e-Ukraine font by Мінцифри, CC BY 4.0: the attribution links to the official page of the fonts. */
@@ -23,6 +24,8 @@ export default function AboutPage() {
   return (
     <div className="n-musician" data-testid="about-page">
       <div className="n-musician__page n-musician__page--doc">
+        {/* decorative: the night map as an atlas of sources (web/scripts/og-render.mjs), not content */}
+        <img className="n-about-hero" src={aboutHero} alt="" width={1200} height={675} decoding="async" />
         <header className="n-musician__header">
           <h1 className="n-musician__name">{t('about.title')}</h1>
           <p className="n-musician__tagline">{t('app.tagline')}</p>

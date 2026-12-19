@@ -563,6 +563,15 @@ a.n-recent__row:active {
   color: var(--n-color-text-muted);
 }
 
+/* 404 illustration above the title; transparent, so it sits on the card in both themes */
+.n-route-error__art {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+}
+
 .n-route-error__title {
   margin: 0;
   font: var(--n-font-weight-heading) var(--n-font-size-2xl) / 1.15 var(--n-font-family-display);

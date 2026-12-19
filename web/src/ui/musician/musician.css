@@ -27,6 +27,18 @@
   max-width: 760px;
 }
 
+/* About: the decorative hero above the title, the column's width at 16:9 (width/height attributes reserve the space) */
+.n-about-hero {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--n-color-card-edge);
+  border-radius: var(--n-radius-lg);
+  background: var(--n-color-surface);
+}
+
 /* Loading and load-error note in place of the page */
 .n-musician__page.n-musician__status {
   align-items: flex-start;
