@@ -33,10 +33,10 @@ public final class Descriptions {
         if (lastSpace >= 0) {
             head = head.substring(0, lastSpace);
         }
-        head = TRAILING.matcher(head).replaceAll("");
         if (!head.isEmpty() && Character.isHighSurrogate(head.charAt(head.length() - 1))) {
             head = head.substring(0, head.length() - 1);
         }
+        head = TRAILING.matcher(head).replaceAll("");
         return head + "\u2026";
     }
 

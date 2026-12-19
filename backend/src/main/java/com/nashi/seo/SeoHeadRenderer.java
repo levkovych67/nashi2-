@@ -2,12 +2,15 @@ package com.nashi.seo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
 /** Renders a {@link SeoHead} as the HTML fragment nginx includes into the page head; every tag has {@code data-seo}. */
 @Component
 public class SeoHeadRenderer {
+
+    private static final Pattern LINE_BREAKS = Pattern.compile("[\\r\\n]+");
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -56,7 +59,9 @@ public class SeoHeadRenderer {
         return "<meta data-seo " + attribute + "=\"" + key + "\" content=\"" + escape(content) + "\">";
     }
 
-    private static String escape(String s) {
+    /** Line breaks become one space (a tag stays on one line carrying data-seo), then {@code & < > " '} are escaped. */
+    private static String escape(String text) {
+        String s = LINE_BREAKS.matcher(text).replaceAll(" ");
         StringBuilder out = new StringBuilder(s.length() + 16);
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);

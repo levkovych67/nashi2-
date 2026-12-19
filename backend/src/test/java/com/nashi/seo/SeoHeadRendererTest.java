@@ -120,7 +120,7 @@ class SeoHeadRendererTest {
 
         String html = renderer.render(h);
 
-        assertThat(html).doesNotContain("og:");
+        assertThat(html).doesNotContain("og:").doesNotContain("twitter:card");
         assertThat(html).contains("<title data-seo>Т</title>").contains("rel=\"canonical\"");
     }
 
@@ -141,5 +141,15 @@ class SeoHeadRendererTest {
             assertThat(line).contains("data-seo");
         }
         assertThat(html).contains("\"Line\\nBreak\"");
+    }
+
+    @Test
+    void lineBreaksInTextBecomeASingleSpaceSoEveryTagStaysOnOneLine() {
+        String html = renderer.render(head("Т", "line one\nline two\r\nline three", null));
+
+        assertThat(html).contains("<meta data-seo name=\"description\" content=\"line one line two line three\">");
+        for (String line : html.split("\n")) {
+            assertThat(line).contains("data-seo");
+        }
     }
 }
