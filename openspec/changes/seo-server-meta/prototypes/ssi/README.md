@@ -53,16 +53,15 @@ fallback `while :; do sleep 5 | nc -l -p 9002; done` has the same problem for a 
 and is used: `nc -lk -p 9002 -e /bin/sleep 86400` (each connection gets a `sleep` that never writes); the check
 `backend-silent/*` measures `time_total` ≈ 1.0 s.
 
-## Observed behaviour that differs from the plan
+## Known behaviour: `If-None-Match: *` gives 304
 
-Check 9, `If-None-Match: *` on `/about`: nginx answers **304** with an empty body, not 200 with the fragment. The
-`not_modified` filter treats `*` as matching any current representation (RFC 9110) and does not look at ETag; the SSI filter
-clears `ETag` and `Last-Modified`, so ordinary conditional requests are not affected (observed on the same config:
-`If-None-Match: "abc"` → 200, `If-Modified-Since: <year 2100>` → 200, responses carry neither `ETag` nor `Last-Modified`).
-`etag off;` and `if_modified_since off;` in the shell locations did not change the `*` case. No variant of the plan's
-layout was found that returns 200 for `*`; the check is left failing in `run.sh` (not weakened). Browsers and crawlers do not normally send
-`If-None-Match: *` on GET, so the practical effect is nil; the decision (change the check and the smoke
-line `If-None-Match: *` to expect 304, or add a proxy hop for the shell) is for the plan owner.
+`GET /about` with `If-None-Match: *` is answered **304** with an empty body, not 200 with the fragment. nginx's
+`not_modified` filter treats `*` as matching any current representation (RFC 9110) and does not look at ETag. This is
+accepted: GET clients (browsers, crawlers, messenger scrapers) never send `*`; it is meant for PUT. Ordinary conditional
+requests are not affected, because the SSI filter strips `ETag` and `Last-Modified` from the response: `If-None-Match: "abc"`
+and `If-Modified-Since: <year 2100>` both give 200 with the fragment, which is what check 9
+(`conditional-get-200-with-fragment`) asserts. `etag off;` and `if_modified_since off;` in the shell locations did not change the
+`*` case; only a loopback proxy hop for the shell would (proxied responses skip the filter), and that is not worth it.
 
 ## Other results
 

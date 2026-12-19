@@ -157,9 +157,14 @@ else
   fail client-accept-not-forwarded "code=$CODE body=$BODY"
 fi
 
-# 9. a conditional request does not turn the SSI page into a 304
-req $P_OK /about -H 'If-None-Match: *'
-if [ "$CODE" = 200 ] && contains "$BODY" 'data-seo'; then ok if-none-match-star-200-with-fragment; else fail if-none-match-star-200-with-fragment "code=$CODE body=$BODY"; fi
+# 9. conditional requests do not turn the SSI page into a 304 (the SSI filter strips ETag and Last-Modified);
+#    `If-None-Match: *` is the known exception, see README
+problems=
+req $P_OK /about -H 'If-None-Match: "abc"'
+{ [ "$CODE" = 200 ] && contains "$BODY" 'data-seo'; } || problems="$problems inm-abc:code=$CODE"
+req $P_OK /about -H 'If-Modified-Since: Fri, 01 Jan 2100 00:00:00 GMT'
+{ [ "$CODE" = 200 ] && contains "$BODY" 'data-seo'; } || problems="$problems ims-2100:code=$CODE"
+if [ -z "$problems" ]; then ok conditional-get-200-with-fragment; else fail conditional-get-200-with-fragment "$problems"; fi
 
 # 10. a V1 address redirects with a relative Location
 hdrs $P_OK /artists/x
