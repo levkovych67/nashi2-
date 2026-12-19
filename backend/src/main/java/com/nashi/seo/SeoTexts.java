@@ -39,11 +39,11 @@ public class SeoTexts {
     }
 
     public String title(String page) {
-        return page(page).title();
+        return text(page, page(page).title(), "title");
     }
 
     public String description(String page) {
-        return page(page).description();
+        return text(page, page(page).description(), "description");
     }
 
     public String imageAlt(String image) {
@@ -52,6 +52,13 @@ public class SeoTexts {
             throw new IllegalArgumentException("Unknown image: " + image);
         }
         return alt;
+    }
+
+    private static String text(String key, String value, String what) {
+        if (value == null) {
+            throw new IllegalArgumentException("Page " + key + " has no " + what);
+        }
+        return value;
     }
 
     private Page page(String key) {

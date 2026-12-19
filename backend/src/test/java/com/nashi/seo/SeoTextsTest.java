@@ -45,8 +45,8 @@ class SeoTextsTest {
     }
 
     @Test
-    void notFoundHasADescription() {
-        assertThat(texts.description("notFound")).isNotBlank();
+    void notFoundHasNoDescriptionOfItsOwn() {
+        assertThatThrownBy(() -> texts.description("notFound")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
