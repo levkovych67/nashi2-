@@ -41,3 +41,7 @@ Task 1.1: concern — `MapDataBudgetIT.startPayloadWithin300KbFor20000Pins` fail
 Task 1.1: fix round 1/5 (implementer invented `notFound.description`; spec says not-found uses the home description — removal requested; base 31363c4)
 Task 1.1: minor (deferred): startup validation of required page keys is shallow; no test for missing/broken resource; no `doFirst` existence check for `contracts/seo` in build.gradle; three alt asserts in one test.
 Task 1.1: complete (commits 31363c4..ee9957a, review clean)
+Ruling R6: dangling high surrogate is dropped right after the 159 cut, BEFORE stripping trailing whitespace/punctuation (`"a"×157 + "," + "🎸" + "b"×10` → `"a"×157 + "…"`); plan Global Constraints reordered and a vector added — the cut must be valid text before cleanup, and Java/TS must agree — if wrong, a stray comma before `…` in rare emoji-at-cut cases.
+Ruling R7: the renderer replaces `\r`/`\n` inside values with a space so each fragment tag stays on one line with `data-seo`; `shorten` itself is unchanged — if wrong, crawlers see a space where the text had a line break (they collapse it anyway).
+Ruling R8: with `ogImage == null` the renderer also drops `twitter:card` (summary_large_image needs an image); 1.3 always supplies an image — if wrong, nothing observable.
+Task 1.2: fix round 1/5 (R6 order + vector, R7 newlines; base f3669b3)
