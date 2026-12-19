@@ -37,3 +37,7 @@ Task 0.1: fix round 1/5 (check 9 per R3; commit 420b696 is the base)
 Task 0.1: review ⚠️ resolved — gzip+SSI and Cyrillic fragment bytes untested by the prototype: added to plan 3.1 smoke (`curl --compressed` on `/about`, `/xyz` with exact Cyrillic titles).
 Task 0.1: minor (deferred): run.sh curl without --max-time; README states the untested loopback-hop idea as if known; check 10 covers only /artists/x (3.1 smoke covers /submit, /artistsx); `*`→304 not asserted; docker exec relies on caller's MSYS_NO_PATHCONV.
 Task 0.1: complete (commits 420b696..e4afd87, review clean)
+Task 1.1: concern — `MapDataBudgetIT.startPayloadWithin300KbFor20000Pins` fails locally: `names-uk.txt` is LF in the index, CRLF in this checkout (`core.autocrlf=true`, no `.gitattributes`), the test splits on `\n`; neither file is touched by this branch — environmental on Windows, CI (Linux) unaffected. Not fixed here (out of scope).
+Task 1.1: fix round 1/5 (implementer invented `notFound.description`; spec says not-found uses the home description — removal requested; base 31363c4)
+Task 1.1: minor (deferred): startup validation of required page keys is shallow; no test for missing/broken resource; no `doFirst` existence check for `contracts/seo` in build.gradle; three alt asserts in one test.
+Task 1.1: complete (commits 31363c4..ee9957a, review clean)
