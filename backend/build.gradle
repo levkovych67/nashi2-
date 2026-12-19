@@ -96,6 +96,7 @@ tasks.named('processResources') {
         }
     }
     from(geoFile) { into 'geo' }
+    from('../contracts/seo') { into 'seo' }
 }
 
 // Shared test vectors (contracts/test-vectors) are also the front end's: tests read them from the classpath.
