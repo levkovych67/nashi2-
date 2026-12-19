@@ -1,0 +1,36 @@
+# Ledger - change: seo-server-meta
+
+Workspace: worktree `F:/Progect/2026/bogdan/nashi2--seo-server-meta`, branch `feat/seo-server-meta` (from `feat/seo-visuals` = `66239bb`).
+Only this copy of `openspec/` is live from here on.
+
+Task 0.0: complete (commit 66239bb on feat/seo-visuals, user consent 2026-12-20 «ок давай провіримо»; worktree + `npm ci` done)
+Task 0.1: step 1 done by controller (commit b552506 `chore(openspec): add the seo-server-meta change`, `.gitignore` line)
+
+## Pre-flight scan
+
+| Pair / task | Shared file or interface | Producer says | Consumer says | Agree? |
+|---|---|---|---|---|
+| 0.0 → 2.1, 3.1 | `web/static/og/*.jpg`, `static/og/*.jpg` target in `vite.config.ts` | committed in 66239bb | 2.1 adds only robots target; smoke fetches og | yes |
+| 0.1 → 3.2 | `prototypes/ssi/default.conf`, README URI variant | location blocks + chosen variant | 3.2 copies blocks verbatim | yes |
+| 1.1 → 1.3 | `SeoTexts.title/description/imageAlt`, keys home/about/suggest/notFound, og-* | 1.1 | 1.3 | yes |
+| 1.1 → 2.3 | `contracts/seo/pages.uk.json` format; `about` holds the full `about.intro` | 1.1 | 2.3 seoCopy compares `seo.*` and `about.intro` with it | yes |
+| 1.2 → 1.3 | `SeoHead` record, `Descriptions.shorten/present` | 1.2 | 1.3 | yes |
+| 1.2 → 2.3 | `contracts/test-vectors/shorten-description.json` incl. `expected: null` for `"\u00A0\u00A0"` | Java returns `null` for blank | 2.3 signature `shortenDescription(text: string): string` | **no** → Ruling R1 |
+| 1.3, 1.2 → 1.4 | `headFor(String)`, `render(SeoHead)`; exceptions → empty body | 1.3 maps NotFoundException itself | 1.4 catches only unexpected | yes |
+| 1.5 → 3.2 | `GET /sitemap.xml` `application/xml` | 1.5 | 3.2 `location = /sitemap.xml` proxy | yes |
+| 2.1 → 2.2 | `web/scripts/check-bundle.mjs` + test | `staticFileErrors` | `shellErrors` added next to it | yes (sequential) |
+| 2.2 → 2.3 | `installSeoHandover(router)` | 2.2 | 2.3 navigation test | yes |
+| 3.1 → 3.2 | smoke + backend-down scripts are 3.2's tests | 3.1 | 3.2 Verify | yes |
+| 0.1 self | Files list copies `openspec/` and edits `.gitignore` | — | already done by controller | Ruling R2 |
+| 1.4 self | `NotFoundException` is a RuntimeException | 1.3 catches it inside the service | controller never sees it | yes |
+| 2.2 self | `<title>` removed from `index.html` before 2.3 adds `PageHead` | pages untitled between 2.2 and 2.3 | transient on the branch only | yes |
+| 3.1 self | seed `mongosh nashi_v2` | DB name `nashi_v2` (`application-*.properties`) | — | yes |
+| rubric | 0.1 is an exploratory prototype in the change dir | plan mandates it | rubric: verify real implementation | fine: 3.2 is verified independently by smoke |
+
+Ruling R1: `shortenDescription(text: string): string | null` (null for empty/whitespace-only input, like Java `Descriptions.shorten`) — the shared vectors contain `expected: null` and both languages must pass them all — if wrong, one extra null check in `PageHead` callers.
+Ruling R2: Task 0.1 implementer skips copying `openspec/` and the `.gitignore` line (done in b552506) and works only on `prototypes/ssi/` — if wrong, nothing: the files are in the branch.
+
+Ruling R3: `If-None-Match: *` on the SSI shell returns 304 in nginx 1.27.5 and stays so; check 9 and the 3.1 smoke use `If-None-Match: "abc"` and `If-Modified-Since` (→ 200 with fragment) instead — RFC 9110 `*` guards writes, GET clients send concrete validators, and SSI strips ETag/Last-Modified so those get 200 — if wrong, a client sending `*` gets an empty 304 for a page it already holds.
+Ruling R4: silent-backend recipe is `nc -lk -p 9002 -e /bin/sleep 86400` (prototype finding; plan 0.1 corrected).
+Ruling R5: no `stub`; `error_page … =200 /__seo/empty` is required (prototype: `stub` leaked the 500 body); plan 3.2 corrected.
+Task 0.1: fix round 1/5 (check 9 per R3; commit 420b696 is the base)

@@ -1,7 +1,7 @@
 # Pre-apply audit: seo-server-meta
 
 Verdict: PASS
-Artifacts-Hash: c4fb33bed8d8ec11
+Artifacts-Hash: 313291b3e15e254f
 
 Audited: 2026-12-19, code at `feat/seo-visuals` = `e6ed0c6` (worktree `F:/Progect/2026/bogdan/nashi2--seo-visuals`, з незакоміченою роботою візуалів); `origin/main` = `18a7b4b` · Auditors: A (claims vs code), B (change vs itself)
 
@@ -52,6 +52,10 @@ Audited: 2026-12-19, code at `feat/seo-visuals` = `e6ed0c6` (worktree `F:/Progec
 - `check-bundle.mjs` — експортовані чисті функції + `main()` над `dist/`, тест `check-bundle.test.mjs` імпортує їх - `web/scripts/check-bundle.mjs:84-150` - підтверджено; CI запускає `check:bundle` після збірки.
 - `Providers` у `web/src/app/providers.tsx:27` - підтверджено. `MusicianPage` вже бере `t('app.name')` для title - `web/src/pages/MusicianPage.tsx:28` - підтверджено.
 - Не перевірено (Docker не запущений): що `docker compose pause` лишає з'єднання прийнятими (нижня межа 0.9 с у скрипті це доведе або завалить); що busybox у `nginx:1.27-alpine` має `nc -k` (у плані запасний цикл); що Spring з явним `Content-Type` у `ResponseEntity` пропускає узгодження за `Accept` (доводить IT з `Accept: text/html` у 1.5).
+
+## Re-audit after prototype 0.1 (2026-12-20)
+
+Прототип на `nginx:1.27-alpine` (1.27.5), коміт `420b696`: `$request_uri` у підзапиті оригінальний (`proxy_set_header X-Seo-Path $request_uri;` у `location = /__seo/head`); `/xyz` 404 з фрагментом; `/index.html` 404; відмова й мовчання бекенда — 200/404 без фрагмента, мовчання ≈ 1.0 с; тіло 500 не потрапляє в сторінку лише з `error_page … =200 /__seo/empty` (`stub` пропускає тіло); HEAD — ті самі коди; `Accept` клієнта не доходить; 301 з відносним `Location`. Розбіжності з планом: `If-None-Match: *` → 304 (план чекав 200) і рецепт мовчазного слухача — план 0.1, 3.1, 3.2 виправлено (ledger R3–R5).
 
 ## Auditor disagreements
 
