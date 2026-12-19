@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import pinsFile from '../../contracts/fixtures/map-pins.json' with { type: 'json' }
 import { ptext, text, withOldForm } from './helpers/map'
@@ -465,7 +466,7 @@ test.describe('the profile form (profileFlow on)', () => {
     await expect(portrait).toContainText(ptext('profile.upload.restored'))
 
     // a photo on its way (the mock holds `[msw:slow]` for seconds): × asks, and «Надіслати» would wait
-    await page.getByLabel(ptext('profile.field.photos.label')).setInputFiles(file('slow[msw:slow].png'))
+    await page.getByLabel(ptext('profile.field.photos.label')).setInputFiles({ name: 'slow[msw:slow].png', mimeType: 'image/png', buffer: readFileSync(file('slow.png')) })
     await expect(page.getByTestId('field-photoUploadIds').getByTestId('upload-row')).toHaveAttribute('data-status', 'uploading')
     await expect(page.getByTestId('field-photoUploadIds').getByRole('progressbar')).toBeVisible()
     await page.getByRole('dialog', { name: text('submit.title') }).getByRole('button', { name: text('common.close') }).click()
