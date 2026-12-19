@@ -1,7 +1,7 @@
 # Pre-apply audit: seo-server-meta
 
 Verdict: PASS
-Artifacts-Hash: 313291b3e15e254f
+Artifacts-Hash: b034aa187bd6bf21
 
 Audited: 2026-12-19, code at `feat/seo-visuals` = `e6ed0c6` (worktree `F:/Progect/2026/bogdan/nashi2--seo-visuals`, з незакоміченою роботою візуалів); `origin/main` = `18a7b4b` · Auditors: A (claims vs code), B (change vs itself)
 
