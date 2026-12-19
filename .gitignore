@@ -22,3 +22,4 @@ dist-lhci/
 /infra/.last-good-tag
 /scraper/.data*/
 /scraper/.env
+openspec/changes/**/.work/
