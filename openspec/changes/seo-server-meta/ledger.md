@@ -45,3 +45,6 @@ Ruling R6: dangling high surrogate is dropped right after the 159 cut, BEFORE st
 Ruling R7: the renderer replaces `\r`/`\n` inside values with a space so each fragment tag stays on one line with `data-seo`; `shorten` itself is unchanged — if wrong, crawlers see a space where the text had a line break (they collapse it anyway).
 Ruling R8: with `ogImage == null` the renderer also drops `twitter:card` (summary_large_image needs an image); 1.3 always supplies an image — if wrong, nothing observable.
 Task 1.2: fix round 1/5 (R6 order + vector, R7 newlines; base f3669b3)
+Task 1.2: review ⚠️ resolved — Cyrillic literals: Java 21 toolchain (JEP 400 default UTF-8), no `options.encoding` needed; null `title`/`description` → NPE in `render`: 1.3 dispatch requires both non-null (an NPE would still yield the empty fragment per 1.4).
+Task 1.2: minor (deferred): `TRAILING` repeats the whitespace set instead of composing from `WHITESPACE`; no vector for a cut that leaves only separators (returns "…"); no vector for a high surrogate just before the space cut; fix-round tests not run red first; `SeoHead` lacks a non-null note for title/description.
+Task 1.2: complete (commits f3669b3..264c52f, review clean)
