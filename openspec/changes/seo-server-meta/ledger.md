@@ -56,3 +56,6 @@ Ruling R10: the user (2026-12-25) chose to push the work straight to `main` (pro
 Task 1.4: review ⚠️ resolved — no security filter touches `/internal/**`; current `infra/nginx/web.conf` proxies only `/api/` to the backend, so `/internal/seo/head` is unreachable from outside until 3.2, and 3.2 must proxy only `location = /__seo/head` (with `Accept "text/html"`, else `produces` gives 406) — carried to 3.2 review.
 Task 1.4: minor (deferred): WARN log not asserted; exception path not covered through real MVC (content type of empty body); no unit call with null path; raw header value logged; FQN `StandardCharsets` in IT.
 Task 1.4: complete (commit f8ae731, review clean)
+Ruling R11: the sitemap lists every `PUBLISHED` slug without re-checking `^[a-z0-9-]{1,200}$` — spec seo-crawl-files says «кожного музиканта зі статусом PUBLISHED», and every write path allocates slugs through `SlugAllocator`/`SlugGenerator` (transliterated `[a-z0-9-]`, ≤ 80) — if wrong, a legacy non-conforming slug appears in the sitemap while its page answers not-found/noindex.
+Task 1.5: minor (deferred): UTC test value not near midnight; `escape` untested; `Cache-Control` not asserted; 304 carries `Content-Type`; XML built eagerly for 304; ETag ignores template shape.
+Task 1.5: complete (commit 94cda3c, review clean)
