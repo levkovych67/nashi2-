@@ -1,9 +1,11 @@
 import { Suspense, type CSSProperties } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useMatch } from 'react-router-dom'
 import { usePublicConfig } from '../api/queries'
 import { useDesign } from '../core/design/config'
+import { useCopy } from '../core/i18n/copy'
 import { isDisciplineBar } from '../core/map/disciplineBar'
 import { isPinMorph } from '../core/map/pinMorph'
+import { PageHead } from '../ui/layout/PageHead'
 import { BottomSheet } from '../ui/layout/BottomSheet'
 import { Toast } from '../ui/layout/Toast'
 import { resolveVariant } from '../ui/variants'
@@ -26,7 +28,10 @@ import { MusicianPreview } from '../ui/musician/MusicianPreview'
 import { useMapController } from '../ui/map/useMapController'
 
 export default function MapPage() {
+  const t = useCopy()
   const map = useMapController()
+  // /suggest is a child of the map, and its window sets the head itself: one <title> at a time
+  const onSuggest = useMatch('/suggest') !== null
   const { handlers, preview, previewPin, stack } = map
   const design = useDesign()
   const Filters = resolveVariant<Parameters<typeof FilterSheet>[0]>('filters.region', design)
@@ -49,6 +54,7 @@ export default function MapPage() {
   }
   return (
     <div className="n-map-screen">
+      {!onSuggest && <PageHead title={t('seo.home.title')} description={t('seo.home.description')} />}
       <div className="n-map-body">
         {Filters && map.regionOptions && <Filters slot="panel" {...filterProps} />}
         {/* data-dots: how many dots the map draws (the filtered pins), for tests; there is no count on screen (D-95).

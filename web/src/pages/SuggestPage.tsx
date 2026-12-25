@@ -1,6 +1,8 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { usePublicConfig } from '../api/queries'
 import type { SuggestState } from '../ui/suggest/suggestClose'
+import { PageHead } from '../ui/layout/PageHead'
+import { useCopy } from '../core/i18n/copy'
 import { SuggestWindow } from '../ui/suggest/SuggestWindow'
 
 const WHO = { self: 'SELF', other: 'OTHER' } as const
@@ -13,6 +15,7 @@ const WHO = { self: 'SELF', other: 'OTHER' } as const
  * (D-158) and is left behind on the way out.
  */
 export default function SuggestPage() {
+  const t = useCopy()
   const navigate = useNavigate()
   const location = useLocation()
   const config = usePublicConfig()
@@ -27,5 +30,10 @@ export default function SuggestPage() {
   }
   // a config that does not load keeps the old form, as the flag's default
   const profileFlow = config.isPending ? null : config.data?.submission.profileFlow === true
-  return <SuggestWindow onClose={leave} profileFlow={profileFlow} who={who} />
+  return (
+    <>
+      <PageHead title={t('seo.suggest.title')} description={t('seo.suggest.description')} noindex />
+      <SuggestWindow onClose={leave} profileFlow={profileFlow} who={who} />
+    </>
+  )
 }

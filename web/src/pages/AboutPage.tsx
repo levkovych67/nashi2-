@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { usePublicConfig } from '../api/queries'
 import { useCopy } from '../core/i18n/copy'
+import { PageHead } from '../ui/layout/PageHead'
+import { shortenDescription } from '../ui/layout/shortenDescription'
 import { ExternalLink } from '../ui/musician/ExternalLink'
 import aboutHero from '../ui/musician/about-hero.webp'
 import '../ui/musician/musician.css'
@@ -23,6 +25,7 @@ export default function AboutPage() {
   const profileFlow = usePublicConfig().data?.submission.profileFlow === true
   return (
     <div className="n-musician" data-testid="about-page">
+      <PageHead title={t('seo.about.title')} description={shortenDescription(t('about.intro')) ?? t('seo.home.description')} />
       <div className="n-musician__page n-musician__page--doc">
         {/* decorative: the night map as an atlas of sources (web/scripts/og-render.mjs), not content */}
         <img className="n-about-hero" src={aboutHero} alt="" width={1200} height={675} decoding="async" />

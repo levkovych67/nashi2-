@@ -4,14 +4,12 @@ import { useMusician } from '../api/queries'
 import { useDesign } from '../core/design/config'
 import { useCopy } from '../core/i18n/copy'
 import { loadErrorKey } from '../core/i18n/loadError'
+import { PageHead } from '../ui/layout/PageHead'
+import { shortenDescription } from '../ui/layout/shortenDescription'
 import type { MusicianPageSkinProps } from '../ui/musician/variants/EditorialPage'
 import { resolveVariant } from '../ui/variants'
 import NotFoundPage from './NotFoundPage'
 import '../ui/musician/musician.css'
-
-const DESCRIPTION_MAX = 160
-
-const shorten = (text: string) => (text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text)
 
 export default function MusicianPage() {
   const t = useCopy()
@@ -20,16 +18,13 @@ export default function MusicianPage() {
   const Page = resolveVariant<MusicianPageSkinProps>('musician.page', useDesign())
 
   if (error instanceof ApiProblem && error.status === 404) return <NotFoundPage />
-  const description = data && (data.summary ?? data.description ?? data.tagline)
+  // the first of summary, description, tagline that has any text; the home description when none has
+  const description = data && ([data.summary, data.description, data.tagline].map((text) => shortenDescription(text ?? '')).find((text) => text !== null) ?? t('seo.home.description'))
   return (
     <div className="n-musician">
-      {data && (
-        <>
-          <title>{`${data.name} — ${t('app.name')}`}</title>
-          {description && <meta name="description" content={shorten(description)} />}
-          {Page && <Page musician={data} />}
-        </>
-      )}
+      {/* while the musician loads, or when the load fails (not a 404): the brand alone, no description */}
+      {data ? <PageHead title={`${data.name} — ${t('app.name')}`} description={description} /> : <PageHead title={t('app.name')} />}
+      {data && Page && <Page musician={data} />}
       {isPending && (
         <p role="status" className="n-musician__page n-musician__status" data-testid="page-loading">
           {t('common.loading')}

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE } from '../api/client'
@@ -120,6 +120,40 @@ describe('MusicianPage', () => {
     await screen.findByTestId('musician-name')
     await waitFor(() => expect(document.title).toContain('Океан Ельзи'))
     expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toContain('український рок-гурт')
+  })
+
+  it('titles the page with the brand alone while the musician loads, and has no description', async () => {
+    server.use(http.get(`${API_BASE}/musicians/${FULL.slug}`, async () => (await delay('infinite'), HttpResponse.json(FULL))))
+    renderPage(FULL.slug)
+    expect(await screen.findByTestId('page-loading')).toBeTruthy()
+    expect(document.title).toBe('Наші')
+    expect(document.head.querySelector('meta[name="description"]')).toBeNull()
+  })
+
+  it('keeps the brand title when the load fails with something other than 404', async () => {
+    server.use(http.get(`${API_BASE}/musicians/${FULL.slug}`, () => HttpResponse.json({ status: 500 }, { status: 500 })))
+    renderPage(FULL.slug)
+    expect(await screen.findByTestId('page-error')).toBeTruthy()
+    expect(document.title).toBe('Наші')
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
+  })
+
+  it('describes the page with the first non-blank of summary, description, tagline, else with the home description', async () => {
+    const description = () => document.head.querySelector('meta[name="description"]')?.getAttribute('content')
+    serve({ ...FULL, summary: '  ', description: 'Опис гурту', tagline: 'Слоган' })
+    renderPage(FULL.slug)
+    await waitFor(() => expect(description()).toBe('Опис гурту'))
+    cleanup()
+
+    serve({ ...FULL, summary: null, description: ' \u00A0 ', tagline: 'Слоган' })
+    renderPage(FULL.slug)
+    await waitFor(() => expect(description()).toBe('Слоган'))
+    cleanup()
+
+    serve({ ...FULL, summary: null, description: null, tagline: '' })
+    renderPage(FULL.slug)
+    await waitFor(() => expect(document.title).toBe('Океан Ельзи — Наші'))
+    expect(description()).toBe('Інтерактивна карта українських митців за місцем походження: музиканти, художники, актори, письменники та інші.')
   })
 
   it('hides the listen button and shows musician.noAudio when hasAudio is false', async () => {
