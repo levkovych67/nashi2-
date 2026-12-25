@@ -48,3 +48,4 @@ Task 1.2: fix round 1/5 (R6 order + vector, R7 newlines; base f3669b3)
 Task 1.2: review ⚠️ resolved — Cyrillic literals: Java 21 toolchain (JEP 400 default UTF-8), no `options.encoding` needed; null `title`/`description` → NPE in `render`: 1.3 dispatch requires both non-null (an NPE would still yield the empty fragment per 1.4).
 Task 1.2: minor (deferred): `TRAILING` repeats the whitespace set instead of composing from `WHITESPACE`; no vector for a cut that leaves only separators (returns "…"); no vector for a high surrogate just before the space cut; fix-round tests not run red first; `SeoHead` lacks a non-null note for title/description.
 Task 1.2: complete (commits f3669b3..264c52f, review clean)
+Ruling R9: JSON-LD omits the place when `origin.placeName` is null (a nameless Place adds nothing); null `siteBaseUrl` fails at startup (every profile sets it) — if wrong, a musician with a pin but no place name loses `foundingLocation`/`birthPlace`.
