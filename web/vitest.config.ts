@@ -8,7 +8,7 @@ export default defineConfig({
     alias: { '@contracts': fileURLToPath(new URL('../contracts', import.meta.url)) },
   },
   test: {
-    environment: 'jsdom',
+    environment: './src/test-environment.ts',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test-setup.ts'],
   },
