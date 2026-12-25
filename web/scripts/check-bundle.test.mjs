@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adminTraces, analyze, fontPreloadErrors, staticFileErrors, testFilesIn } from './check-bundle.mjs'
+import { adminTraces, analyze, fontPreloadErrors, shellErrors, staticFileErrors, testFilesIn } from './check-bundle.mjs'
 
 const KB = 1024
 const sizes = { 'a/index.js': 100 * KB, 'a/vendor.js': 50 * KB, 'a/maplibre-x.js': 300 * KB, 'a/MapPage.js': 10 * KB, 'a/Musician.js': 5 * KB }
@@ -97,4 +97,21 @@ test('the build must carry robots.txt and the three share previews', () => {
   const noAbout = staticFileErrors((p) => p !== 'og/og-about.jpg')
   assert.equal(noAbout.length, 1)
   assert.match(noAbout[0], /og\/og-about\.jpg/)
+})
+
+test('the built index.html keeps exactly one SSI directive for the server head tags and has no <title>', () => {
+  const html = (head) => `<!doctype html><html><head><meta charset="UTF-8" />${head}</head><body><div id="root"></div></body></html>`
+  const directive = '<!--# include virtual="/__seo/head" -->'
+  assert.deepEqual(shellErrors(html(directive)), [])
+  const none = shellErrors(html(''))
+  assert.equal(none.length, 1)
+  assert.match(none[0], /0 SSI directives/)
+  const twice = shellErrors(html(directive + directive))
+  assert.equal(twice.length, 1)
+  assert.match(twice[0], /2 SSI directives/)
+  const titled = shellErrors(html(directive + '<title>Наші</title>'))
+  assert.equal(titled.length, 1)
+  assert.match(titled[0], /<title>/)
+  // the old shell: a title and no directive
+  assert.equal(shellErrors(html('<title>Наші</title>')).length, 2)
 })

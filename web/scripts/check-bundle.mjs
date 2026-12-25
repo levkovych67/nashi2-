@@ -7,6 +7,7 @@
 //  - no test files (the MSW worker, fixture audio and images) in the production build;
 //  - every font preload of index.html names a built file that the CSS uses (else it is a 404 or a second download);
 //  - the static files nginx serves as they are (robots.txt and the three share previews) are in the build;
+//  - the built index.html keeps the one SSI directive where nginx puts the page's head tags, and no <title> of its own;
 //  - no trace of the design admin (its page, route and overrides, D-111) unless the build was made with VITE_DESIGN_ADMIN=1.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -118,6 +119,18 @@ export const STATIC_FILES = ['robots.txt', 'og/og-default.jpg', 'og/og-about.jpg
 /** `exists(path)` takes a path relative to dist. One error per missing file of STATIC_FILES. */
 export const staticFileErrors = (exists) => STATIC_FILES.filter((p) => !exists(p)).map((p) => `${p}: missing from the build`)
 
+/** Where nginx puts the page's head tags (`ssi on`): an HTML comment starting with `#`. */
+export const SEO_HEAD_DIRECTIVE = /<!--#\s*include\s+virtual="\/__seo\/head"\s*-->/g
+
+/** The built index.html: exactly one SSI directive, and no <title>, which the server tags or the pages bring. */
+export function shellErrors(html) {
+  const errors = []
+  const directives = html.match(SEO_HEAD_DIRECTIVE)?.length ?? 0
+  if (directives !== 1) errors.push(`index.html: ${directives} SSI directives include virtual="/__seo/head", need exactly 1`)
+  if (/<title/i.test(html)) errors.push('index.html: has a <title>; the head tags come from the server and the pages')
+  return errors
+}
+
 function main() {
   const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist')
   const manifest = JSON.parse(readFileSync(join(dist, '.vite/manifest.json'), 'utf8'))
@@ -128,7 +141,9 @@ function main() {
   const assets = join(dist, 'assets')
   const css = readdirSync(assets).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(assets, f), 'utf8')).join('\n')
   errors.push(...staticFileErrors((p) => existsSync(join(dist, p))))
-  errors.push(...fontPreloadErrors(readFileSync(join(dist, 'index.html'), 'utf8'), css, (href) => existsSync(join(dist, href))))
+  const shell = readFileSync(join(dist, 'index.html'), 'utf8')
+  errors.push(...shellErrors(shell))
+  errors.push(...fontPreloadErrors(shell, css, (href) => existsSync(join(dist, href))))
   // a demo build may carry the design admin on purpose (VITE_DESIGN_ADMIN=1); a production build never
   if (process.env.VITE_DESIGN_ADMIN !== '1') {
     const files = [
