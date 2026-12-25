@@ -25,6 +25,8 @@ export default defineConfig(({ command, mode }) => {
           // Share previews at fixed, unhashed addresses (og:image is absolute): /og/*.jpg. Not in public/, which only
           // the dev server and mock builds get. Rendered by scripts/og-render.mjs.
           { src: 'static/og/*.jpg', dest: 'og' },
+          // robots.txt in the root of the build; nginx serves it as a file. Not in public/ (a production build has none).
+          { src: 'static/robots.txt', dest: '.' },
         ],
       }),
     ],

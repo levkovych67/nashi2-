@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { adminTraces, analyze, fontPreloadErrors, testFilesIn } from './check-bundle.mjs'
+import { adminTraces, analyze, fontPreloadErrors, staticFileErrors, testFilesIn } from './check-bundle.mjs'
 
 const KB = 1024
 const sizes = { 'a/index.js': 100 * KB, 'a/vendor.js': 50 * KB, 'a/maplibre-x.js': 300 * KB, 'a/MapPage.js': 10 * KB, 'a/Musician.js': 5 * KB }
@@ -87,4 +87,14 @@ test('a child route loads its parent page too: the suggestion window over the ma
   // a page that is not a map route still may not
   const wrong = analyze(m, sizeOf, { routes: { ...routes, '/suggest': ['src/pages/MapPage.tsx', 'src/pages/SuggestPage.tsx'] }, mapRoutes: ['/'] })
   assert.match(wrong.errors.join('\n'), /route \/suggest: loads the maplibre chunk/)
+})
+
+test('the build must carry robots.txt and the three share previews', () => {
+  assert.deepEqual(staticFileErrors(() => true), [])
+  const noRobots = staticFileErrors((p) => p !== 'robots.txt')
+  assert.equal(noRobots.length, 1)
+  assert.match(noRobots[0], /robots\.txt/)
+  const noAbout = staticFileErrors((p) => p !== 'og/og-about.jpg')
+  assert.equal(noAbout.length, 1)
+  assert.match(noAbout[0], /og\/og-about\.jpg/)
 })

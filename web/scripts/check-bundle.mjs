@@ -6,6 +6,7 @@
 //    START_BUDGET_KB too, `/` included (the Ukraine geometry is fetched from /geo at runtime, not bundled);
 //  - no test files (the MSW worker, fixture audio and images) in the production build;
 //  - every font preload of index.html names a built file that the CSS uses (else it is a 404 or a second download);
+//  - the static files nginx serves as they are (robots.txt and the three share previews) are in the build;
 //  - no trace of the design admin (its page, route and overrides, D-111) unless the build was made with VITE_DESIGN_ADMIN=1.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -111,6 +112,12 @@ export function fontPreloadErrors(html, css, exists) {
   return errors
 }
 
+/** Files of the build that crawlers and share previews fetch at fixed addresses (copied by vite.config.ts). */
+export const STATIC_FILES = ['robots.txt', 'og/og-default.jpg', 'og/og-about.jpg', 'og/og-suggest.jpg']
+
+/** `exists(path)` takes a path relative to dist. One error per missing file of STATIC_FILES. */
+export const staticFileErrors = (exists) => STATIC_FILES.filter((p) => !exists(p)).map((p) => `${p}: missing from the build`)
+
 function main() {
   const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist')
   const manifest = JSON.parse(readFileSync(join(dist, '.vite/manifest.json'), 'utf8'))
@@ -120,6 +127,7 @@ function main() {
   if (stray.length) errors.push(`test files in the production build: ${stray.join(', ')}`)
   const assets = join(dist, 'assets')
   const css = readdirSync(assets).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(assets, f), 'utf8')).join('\n')
+  errors.push(...staticFileErrors((p) => existsSync(join(dist, p))))
   errors.push(...fontPreloadErrors(readFileSync(join(dist, 'index.html'), 'utf8'), css, (href) => existsSync(join(dist, href))))
   // a demo build may carry the design admin on purpose (VITE_DESIGN_ADMIN=1); a production build never
   if (process.env.VITE_DESIGN_ADMIN !== '1') {
