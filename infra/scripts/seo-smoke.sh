@@ -179,6 +179,7 @@ check "/about/: canonical has no trailing slash" equals "$(canonical_of about_sl
 # the Cyrillic titles survive the SSI include and gzip
 fetch about_gz /about --compressed
 check "/about gzip: 200" code_is about_gz 200
+check "/about gzip: response is gzip" equals "$(hdr about_gz Content-Encoding)" gzip "Content-Encoding"
 check "/about gzip: data-seo" body_has about_gz 'data-seo'
 check "/about gzip: title" body_has about_gz '<title data-seo>Про проєкт — Наші</title>'
 
@@ -187,6 +188,7 @@ check "/xyz: 404" code_is xyz 404
 check "/xyz: noindex" body_has xyz '<meta data-seo name="robots" content="noindex">'
 fetch xyz_gz /xyz --compressed
 check "/xyz gzip: 404" code_is xyz_gz 404
+check "/xyz gzip: response is gzip" equals "$(hdr xyz_gz Content-Encoding)" gzip "Content-Encoding"
 check "/xyz gzip: data-seo" body_has xyz_gz 'data-seo'
 check "/xyz gzip: title" body_has xyz_gz '<title data-seo>Сторінку не знайдено — Наші</title>'
 
@@ -206,7 +208,7 @@ fetch geo_missing /geo/nope.geojson
 check "/geo/nope.geojson: 404" code_is geo_missing 404
 check "/geo/nope.geojson: not the shell" body_lacks geo_missing 'id="root"'
 
-# the client's Accept never reaches the backend: no JSON error body in the <head>
+# the client's Accept never reaches the backend: the fragment is there and no JSON error body is in the <head>
 fetch about_json /about -H 'Accept: application/json'
 head_has_no_status() {
   local h
@@ -215,6 +217,7 @@ head_has_no_status() {
   case $h in *'"status"'*) echo '<head> contains "status"'; return 1 ;; esac
 }
 check "/about with Accept: application/json: <head> without \"status\"" head_has_no_status
+check "/about with Accept: application/json: data-seo" body_has about_json 'data-seo'
 
 # a conditional request still gets the page with its fragment
 fetch musician_inm "/m/$SLUG" -H 'If-None-Match: "abc"'
