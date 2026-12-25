@@ -20,4 +20,4 @@
 ## 3. Infra
 
 - [x] 3.1 Smoke-перевірка через nginx
-- [ ] 3.2 nginx: SSI, маршрути, 404, 301 і sitemap
+- [x] 3.2 nginx: SSI, маршрути, 404, 301 і sitemap
