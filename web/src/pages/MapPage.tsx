@@ -16,6 +16,7 @@ import { MapControls } from '../ui/map/MapControls'
 import { MapMarkers } from '../ui/map/MapMarkers'
 import { MapStatus } from '../ui/map/MapStatus'
 import { MapOverlays } from '../ui/map/MapOverlays'
+import { MapSearch } from '../ui/map/MapSearch'
 import { MapView } from '../ui/map/MapView'
 import { OriginInfo } from '../ui/map/OriginInfo'
 import { OriginNotice } from '../ui/map/OriginNotice'
@@ -100,6 +101,7 @@ export default function MapPage() {
           <MapControls
             sound={
               <>
+                <MapSearch />
                 <RadioButton open={map.radio.status !== 'closed'} disabled={!map.pinsLoaded} onPlay={handlers.playRadio} />
                 <SoundHint blocked={map.blocked} />
                 {originInfo && <OriginInfo selected={map.selectedDisciplines} suggestSelf={profileFlow} />}

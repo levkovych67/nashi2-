@@ -727,13 +727,14 @@
   align-items: flex-end;
   gap: var(--n-space-2);
   box-sizing: border-box;
-  /* clear of the two round buttons at the right */
+  /* clear of the two round buttons at the right: the search and ▶ */
   max-width: calc(100% - 2 * var(--n-size-touch-min) - 2 * var(--n-space-3) - var(--n-space-2));
   /* under the random music's player while it is open (D-103; the player sets the height) */
   padding: calc(var(--n-map-player-h, 0px) + var(--n-space-3)) var(--n-space-3) var(--n-space-3);
 }
 
-/* the random music (▶/⏭) and the «i» side by side at the top right, the blocked-sound hint and the «i»'s under them */
+/* the search, the random music (▶/⏭) and the «i» side by side at the top right, the blocked-sound hint and the «i»'s
+   under them */
 .n-map-ui__sound {
   position: absolute;
   top: calc(var(--n-map-player-h, 0px) + var(--n-space-3));
@@ -748,6 +749,320 @@
 .n-map-ui__sound .n-sound__hint {
   order: 1;
   flex-basis: 100%;
+}
+
+/* The search by name (D-175): a round magnifier left of ▶, the same 44 px circle as its neighbours. Open, the circle is
+   drawn out to the left into a field and the magnifier turns into the × that closes it; ▶ and the «i» stay where they
+   are. The circle keeps its place in the row (.n-search); what grows is the field over it (.n-search__pill), so nothing
+   in the row moves. The found names open under the field. */
+.n-map-ui__sound {
+  /* the round buttons right of the search: ▶, and the «i» when it is there; the field stops short of them */
+  --n-search-others: 1;
+}
+
+.n-map-ui__sound:has(> .n-origin-info) {
+  --n-search-others: 2;
+}
+
+.n-search {
+  /* the open field: 360 px, on a phone what the row has left of the other buttons */
+  --n-search-w: min(
+    360px,
+    calc(100vw - 2 * var(--n-space-3) - var(--n-search-others) * (var(--n-size-touch-min) + var(--n-space-2)))
+  );
+  position: relative;
+  flex: none;
+  width: var(--n-size-touch-min);
+  height: var(--n-size-touch-min);
+}
+
+.n-search__pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: var(--n-size-touch-min);
+  height: var(--n-size-touch-min);
+  /* the field inside has its full width from the first frame; the growing circle uncovers it from the right */
+  overflow: hidden;
+  border-radius: var(--n-radius-pill);
+  background: var(--n-color-map-control);
+  color: var(--n-color-map-control-ink);
+  /* the neighbours' 1 px edge, drawn inside, so the button fills all 44 px of the circle */
+  box-shadow:
+    inset 0 0 0 1px var(--n-color-map-control-edge),
+    var(--n-shadow-map-control);
+  pointer-events: auto;
+  transition:
+    width var(--n-motion-duration-base) var(--n-motion-easing-emphasized),
+    background-color var(--n-motion-duration-fast) ease-in-out;
+}
+
+.n-search[data-open] .n-search__pill {
+  width: var(--n-search-w);
+}
+
+/* closed, the whole circle is the button: it answers the pointer and the focus like its neighbours */
+@media (hover: hover) {
+  .n-search:not([data-open]) .n-search__pill:hover {
+    background: var(--n-color-map-control-hover);
+  }
+}
+
+.n-search:not([data-open]) .n-search__pill:active {
+  background: var(--n-color-map-control-pressed);
+}
+
+/* The focus ring: round the circle while closed, round the whole field while the cursor is in it, and inside the ×
+   when the × has it (the field clips what is drawn outside its buttons). */
+.n-search:not([data-open]) .n-search__pill:has(.n-search__toggle:focus-visible),
+.n-search__pill:has(.n-search__input:focus-visible) {
+  outline: 3px solid var(--n-color-focus);
+  outline-offset: 2px;
+}
+
+.n-search__toggle {
+  width: var(--n-size-touch-min);
+  height: var(--n-size-touch-min);
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.n-search:not([data-open]) .n-search__toggle:focus-visible {
+  outline: 0;
+}
+
+.n-search[data-open] .n-search__toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .n-search[data-open] .n-search__toggle:hover {
+    background: color-mix(in srgb, var(--n-color-map-control-ink) 10%, transparent);
+  }
+}
+
+.n-search[data-open] .n-search__toggle:active {
+  background: color-mix(in srgb, var(--n-color-map-control-ink) 16%, transparent);
+}
+
+/* the magnifier and the × in one place: one turns away as the other turns in */
+.n-search__toggle > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition:
+    opacity var(--n-motion-duration-fast) ease-in-out,
+    transform var(--n-motion-duration-base) var(--n-motion-easing-emphasized);
+}
+
+.n-search__toggle > svg:last-child,
+.n-search[data-open] .n-search__toggle > svg:first-child {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.6);
+}
+
+.n-search[data-open] .n-search__toggle > svg:first-child {
+  transform: rotate(90deg) scale(0.6);
+}
+
+.n-search[data-open] .n-search__toggle > svg:last-child {
+  opacity: 1;
+  transform: none;
+}
+
+/* 16 px text, so a phone does not zoom the page into the field. Its width is the open field's from the start, not what
+   the growing circle has room for: a field a few pixels wide puts the first letters typed in the wrong order. */
+.n-search__input {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--n-search-w) - var(--n-size-touch-min));
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--n-space-1) 0 var(--n-space-4);
+  border: 0;
+  border-radius: var(--n-radius-pill) 0 0 var(--n-radius-pill);
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: var(--n-font-weight-regular) var(--n-font-size-md) / 1.25 var(--n-font-family-body);
+  appearance: none;
+  animation: n-search-in var(--n-motion-duration-base) ease-out both;
+}
+
+.n-search__input::placeholder {
+  color: color-mix(in srgb, var(--n-color-map-control-ink) 62%, var(--n-color-map-control));
+  font-weight: var(--n-font-weight-light);
+  opacity: 1;
+}
+
+@keyframes n-search-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The found names: a card under the field, as wide as it; no taller than the room the screen (and a phone's keyboard)
+   leaves below the field (--n-search-room, set by the search), the names scroll inside. */
+.n-search__panel {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--n-space-2));
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--n-search-w);
+  max-height: min(var(--n-search-room, 60vh), 440px);
+  overflow: hidden;
+  border: 1px solid var(--n-color-card-edge);
+  border-radius: var(--n-radius-lg);
+  background: var(--n-color-surface);
+  color: var(--n-color-text);
+  box-shadow: var(--n-shadow-lg);
+  pointer-events: auto;
+  transform-origin: top right;
+  animation: n-search-panel var(--n-motion-duration-fast) var(--n-motion-easing-standard) both;
+}
+
+@keyframes n-search-panel {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* on a phone the names take the row's whole width, under ▶ and the «i» too */
+@media (max-width: 639.98px) {
+  .n-search__panel {
+    right: calc(-1 * var(--n-search-others) * (var(--n-size-touch-min) + var(--n-space-2)));
+    width: calc(100vw - 2 * var(--n-space-3));
+  }
+}
+
+.n-search__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--n-space-1) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.n-search__option {
+  display: flex;
+  align-items: center;
+  gap: var(--n-space-3);
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: var(--n-space-2) var(--n-space-4);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .n-search__option:hover {
+    background: var(--n-color-surface-raised);
+  }
+}
+
+.n-search__option:active,
+.n-search__option[aria-selected='true'] {
+  background: var(--n-color-surface-raised);
+}
+
+.n-search__option .n-avatar {
+  flex: none;
+}
+
+.n-search__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* the name in the light weight, the letters the query found in the medium one: the fonts' bold is their medium, so
+   regular against bold would not tell them apart */
+.n-search__name {
+  font: var(--n-font-weight-light) var(--n-font-size-md) / 1.3 var(--n-font-family-body);
+  letter-spacing: var(--n-letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.n-search__name mark {
+  background: none;
+  color: inherit;
+  font-weight: var(--n-font-weight-medium);
+}
+
+.n-search__text {
+  color: var(--n-color-text-muted);
+  font: var(--n-font-weight-light) var(--n-font-size-sm) / 1.35 var(--n-font-family-body);
+}
+
+.n-search__status,
+.n-search__more {
+  margin: 0;
+  padding: var(--n-space-3) var(--n-space-4);
+  font: var(--n-font-weight-regular) var(--n-font-size-sm) / 1.4 var(--n-font-family-body);
+}
+
+.n-search__status:empty {
+  display: none;
+}
+
+/* with the names on screen the status only speaks (their count) */
+.n-search__status[data-quiet] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.n-search__more {
+  border-top: 1px solid var(--n-color-border);
+  color: var(--n-color-text-muted);
+}
+
+.n-search__action {
+  align-self: flex-start;
+  margin: 0 var(--n-space-4) var(--n-space-3);
+}
+
+/* On a phone and a narrow window the open field lies over the filter button and «До всієї України»: they step aside
+   while it is open and come back as it closes. */
+.n-map-ui__row {
+  transition: opacity var(--n-motion-duration-base) ease-in-out;
+}
+
+@media (max-width: 767.98px) {
+  .n-map-ui:has(.n-search[data-open]) .n-map-ui__row {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-search__pill,
+  .n-search__toggle > svg,
+  .n-map-ui__row {
+    transition: none;
+  }
+
+  .n-search__input,
+  .n-search__panel {
+    animation: none;
+  }
 }
 
 /* The «i» (D-157): what a pin marks, which types are on, the legend of the light-blue pins; compact on a phone */
@@ -808,7 +1123,8 @@
   box-shadow: 0 0 0 1px var(--n-color-pin-submitted-ring, #6b4e00);
 }
 
-/* map.origin-notice = INFO_BUTTON (D-152): a third round button in the group, so the left row keeps clear of three */
+/* map.origin-notice = INFO_BUTTON (D-152): a third round button in the group (the search, ▶ and the «i», D-175), so
+   the left row keeps clear of three */
 .n-map-ui:has(.n-map-ui__sound > .n-origin-info) .n-map-ui__row {
   max-width: calc(100% - 3 * var(--n-size-touch-min) - 2 * var(--n-space-3) - 2 * var(--n-space-2));
 }

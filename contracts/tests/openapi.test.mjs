@@ -150,7 +150,8 @@ test('listMusicians parameters follow 2.5', () => {
   assert.equal(ps.discipline.schema.items.$ref, '#/components/schemas/Discipline');
   assert.equal(ps.discipline.explode, true);
   assert.equal(ps.q.schema.minLength, 2);
-  assert.deepEqual(ps.sort.schema.enum, ['NAME', 'LIKES', 'RECENT']);
+  // RELEVANCE: the order of the search by name (D-175)
+  assert.deepEqual(ps.sort.schema.enum, ['NAME', 'LIKES', 'RECENT', 'RELEVANCE']);
   assert.equal(ps.sort.schema.default, 'NAME');
   assert.equal(ps.page.schema.minimum, 0);
   assert.equal(ps.page.schema.default, 0);

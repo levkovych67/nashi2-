@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -60,12 +61,15 @@ afterEach(() => {
 
 function renderPage(override?: DecisionsFile['decisions']) {
   const design = loadDesignConfig(withDecisionOverrides(decisions as DecisionsFile, override))
+  // the search beside ▶ has a query of its own (it asks nothing until something is typed)
   return render(
-    <MemoryRouter>
-      <DesignContext.Provider value={design}>
-        <MapPage />
-      </DesignContext.Provider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <DesignContext.Provider value={design}>
+          <MapPage />
+        </DesignContext.Provider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -82,6 +86,19 @@ describe('MapPage', () => {
     expect(within(sound).getByTestId('origin-hint-selection').textContent).toBe('Показано всіх митців')
     fireEvent.pointerDown(screen.getByTestId('map'))
     expect(screen.queryByTestId('origin-hint')).toBeNull()
+  })
+
+  it('the search is the first of the round buttons at the top right, left of ▶ and the «i» (D-175)', () => {
+    renderPage()
+    const sound = screen.getByTestId('radio-play').parentElement!
+    const order = [...sound.children].map((el) => (el as HTMLElement).dataset.testid)
+    expect(order).toEqual(['map-search', 'radio-play', 'origin-info'])
+    const search = within(sound).getByRole('button', { name: DEFAULT_COPY['search.open'] })
+    fireEvent.click(search)
+    expect(within(sound).getByRole('combobox', { name: DEFAULT_COPY['search.label'] })).toBeTruthy()
+    // a press on the map closes it, as it closes the «i»'s hint
+    fireEvent.pointerDown(screen.getByTestId('map'))
+    expect(within(sound).queryByRole('combobox')).toBeNull()
   })
 
   it('has no sound on/off button beside ▶ (owner, 2026-12-07)', () => {

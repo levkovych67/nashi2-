@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
 import { API_BASE } from '../client'
+import { normalizeName, searchRank, searchWords } from '../../core/search/nameSearch'
 import type { components } from '../types.gen'
 import mapPins from '../../../../contracts/fixtures/map-pins.json'
 import mapDots from '../../../../contracts/fixtures/map-dots.json'
@@ -123,7 +124,8 @@ export const handlers = [
     const sp = new URL(request.url).searchParams
     const regions = sp.getAll('region')
     const disciplines = sp.getAll('discipline')
-    const q = norm(sp.get('q') ?? '')
+    // the search by name (D-175): every word of ?q= in the name, as the backend matches them
+    const words = searchWords(sp.get('q') ?? '')
     const sort = sp.get('sort') ?? 'NAME'
     const page = Math.max(0, Number(sp.get('page') ?? 0))
     const size = Math.min(100, Math.max(1, Number(sp.get('size') ?? 20)))
@@ -143,10 +145,13 @@ export const handlers = [
     }))
     if (regions.length) items = items.filter((m) => m.region && regions.includes(m.region))
     if (disciplines.length) items = items.filter((m) => m.disciplines.some((d) => disciplines.includes(d)))
-    if (q.length >= 2) items = items.filter((m) => norm(m.name).includes(q))
+    if (words.length) items = items.filter((m) => words.every((w) => normalizeName(m.name).includes(w)))
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'uk')
     if (sort === 'LIKES') items.sort((a, b) => b.likesCount - a.likesCount)
+    else if (sort === 'RELEVANCE' && words.length)
+      items.sort((a, b) => searchRank(a.name, words) - searchRank(b.name, words) || b.likesCount - a.likesCount || byName(a, b))
     else if (sort === 'RECENT') items.sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
-    else items.sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+    else items.sort(byName)
     return HttpResponse.json({
       items: items.slice(page * size, (page + 1) * size),
       page,

@@ -12,7 +12,7 @@ export interface MusiciansParams {
   region?: string[]
   discipline?: string[]
   q?: string
-  sort?: 'NAME' | 'LIKES' | 'RECENT'
+  sort?: 'NAME' | 'LIKES' | 'RECENT' | 'RELEVANCE'
   page?: number
   size?: number
 }
@@ -50,17 +50,29 @@ export const useFilters = () =>
 export const usePublicConfig = () =>
   useQuery({ queryKey: ['config'], queryFn: () => apiFetch<S['PublicConfig']>('/config/public'), staleTime: STALE })
 
-export const useMusicians = (params: MusiciansParams) =>
+export const useMusicians = (params: MusiciansParams, enabled = true) =>
   useQuery({
     queryKey: ['musicians', 'list', params],
     queryFn: () => apiFetch<S['MusicianPage']>('/musicians', { query: { ...params } }),
     staleTime: STALE,
+    enabled,
   })
 
 /** The newest musicians on the map for «Останні» (D-79): ten, sort=RECENT. */
 export const RECENT_MUSICIANS: MusiciansParams = { sort: 'RECENT', size: 10 }
 
 export const useRecentMusicians = () => useMusicians(RECENT_MUSICIANS)
+
+/** How many names the search asks for (D-175): the list under the field shows them all, and says when there are more. */
+export const SEARCH_SIZE = 20
+
+/**
+ * The search by name over the map (D-175): the names with every word of `q` (already normalized, core/search), the most
+ * relevant first. Off under two characters, as the API refuses them. A list query, so a found artist's profile window
+ * has its name and photo at once (listedMusician).
+ */
+export const useMusicianSearch = (q: string) =>
+  useMusicians({ q, sort: 'RELEVANCE', size: SEARCH_SIZE }, q.length >= 2)
 
 /** A musician already in a loaded list (e.g. «Останні»): the profile window shows it while the details load. */
 export function listedMusician(client: QueryClient, slug: string): S['MusicianListItem'] | undefined {

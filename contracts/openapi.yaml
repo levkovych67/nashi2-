@@ -297,13 +297,18 @@ paths:
           explode: true
         - name: q
           in: query
-          description: Пошук за ім'ям, без урахування регістру, апострофів і наголосів.
+          description: |
+            Пошук за ім'ям, без урахування регістру, апострофів і наголосів. Запит ділиться на слова за пробілами;
+            митець підходить, якщо кожне слово є в його імені, у будь-якому порядку (`шевченко тарас`, D-175).
           schema: { type: string, minLength: 2 }
         - name: sort
           in: query
+          description: |
+            `RELEVANCE` — порядок пошуку (D-175): спершу імена, що починаються із запиту; далі ті, де кожне слово
+            запиту починає слово імені; далі решта. У межах групи — за вподобаннями, потім за ім'ям. Без `q` це `NAME`.
           schema:
             type: string
-            enum: [NAME, LIKES, RECENT]
+            enum: [NAME, LIKES, RECENT, RELEVANCE]
             default: NAME
         - name: page
           in: query

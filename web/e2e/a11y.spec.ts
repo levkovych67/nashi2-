@@ -25,6 +25,18 @@ test('map, musician page and suggest form have no serious or critical violations
   await expect(page.getByTestId('map-credits')).toBeVisible()
   expect(await violations(page), 'map').toEqual([])
 
+  // the search by name (D-175): open with the found names, then with nobody found
+  await page.getByTestId('search-toggle').click()
+  await page.getByTestId('search-input').fill('ан')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await page.getByTestId('map-search').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+  expect(await violations(page), 'map with the search').toEqual([])
+  await page.getByTestId('search-input').fill('qqqq')
+  await expect(page.getByTestId('search-suggest')).toBeVisible()
+  expect(await violations(page), 'map with nobody found').toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('search-input')).toHaveCount(0)
+
   // the random music's player over the map
   await page.getByTestId('radio-play').click()
   await expect(page.getByTestId('radio-player')).toHaveAttribute('data-status', 'playing')

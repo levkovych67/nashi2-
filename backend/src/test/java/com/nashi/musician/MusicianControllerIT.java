@@ -153,6 +153,69 @@ class MusicianControllerIT extends MongoIT {
     }
 
     @Test
+    void searchMatchesEveryWordOfTheQueryInAnyOrder() {
+        save("taras", "Тарас Шевченко", Region.KYIV_CITY, ArtistStatus.PUBLISHED, true, 0, "2026-01-01T00:00:00Z");
+        save("andrii", "Андрій Шевченко", Region.KYIV_CITY, ArtistStatus.PUBLISHED, true, 0, "2026-01-01T00:00:00Z");
+        get("?q=шевченко тарас").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("taras");
+        get("?q=Шевч Т").expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("taras");
+        // a word that is in no name: nothing, however well the other word matches
+        get("?q=шевченко бенд").expectBody().jsonPath("$.totalItems").isEqualTo(0);
+        // the hyphen stays in the name; both of its halves are found as words
+        get("?q=бенд камянець").expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("kamianets");
+    }
+
+    @Test
+    void relevancePutsNameStartThenWordStartsThenTheRestAndTheMoreLikedFirst() {
+        save("olesia", "Олеся Бондар", Region.LVIV, ArtistStatus.PUBLISHED, true, 100, "2026-01-01T00:00:00Z");
+        save("lesia-u", "Леся Українка", Region.LVIV, ArtistStatus.PUBLISHED, true, 0, "2026-01-01T00:00:00Z");
+        save("lesia-d", "Леся Дичко", Region.LVIV, ArtistStatus.PUBLISHED, true, 0, "2026-01-01T00:00:00Z");
+        save("maria-lesia", "Марія Леся", Region.LVIV, ArtistStatus.PUBLISHED, true, 3, "2026-01-01T00:00:00Z");
+        save("anna-lesia", "Анна-Леся Коваль", Region.LVIV, ArtistStatus.PUBLISHED, true, 7, "2026-01-01T00:00:00Z");
+        get("?q=леся&sort=RELEVANCE").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(5)
+                // the name starts with the query: by name while nobody is liked more
+                .jsonPath("$.items[0].slug").isEqualTo("lesia-d")
+                .jsonPath("$.items[1].slug").isEqualTo("lesia-u")
+                // a word of the name starts with it (after a hyphen, after a space): the more liked first
+                .jsonPath("$.items[2].slug").isEqualTo("anna-lesia")
+                .jsonPath("$.items[3].slug").isEqualTo("maria-lesia")
+                // only inside a word: last, whatever its likes
+                .jsonPath("$.items[4].slug").isEqualTo("olesia");
+        // the same words the other way round: every word starts a word, so both are rank 1; the whole query starts
+        // the first name only
+        get("?q=леся у&sort=RELEVANCE").expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("lesia-u");
+        get("?q=леся&sort=RELEVANCE&size=2&page=1").expectBody()
+                .jsonPath("$.totalPages").isEqualTo(3)
+                .jsonPath("$.items.length()").isEqualTo(2)
+                .jsonPath("$.items[0].slug").isEqualTo("anna-lesia")
+                .jsonPath("$.items[1].slug").isEqualTo("maria-lesia");
+    }
+
+    @Test
+    void relevanceWithoutQueryIsTheNameOrder() {
+        get("?sort=RELEVANCE").expectStatus().isOk().expectBody()
+                .jsonPath("$.items[0].slug").isEqualTo("no-pin")
+                .jsonPath("$.items[3].slug").isEqualTo("kyiv-one");
+    }
+
+    @Test
+    void searchTakesRegexCharactersAsText() {
+        save("dot", "A.B (гурт)", Region.LVIV, ArtistStatus.PUBLISHED, true, 0, "2026-01-01T00:00:00Z");
+        get("?q=a.b (&sort=RELEVANCE").expectStatus().isOk().expectBody()
+                .jsonPath("$.totalItems").isEqualTo(1)
+                .jsonPath("$.items[0].slug").isEqualTo("dot");
+        get("?q=.*&sort=RELEVANCE").expectStatus().isOk().expectBody().jsonPath("$.totalItems").isEqualTo(0);
+    }
+
+    @Test
     void sortsByLikesDesc() {
         get("?sort=LIKES").expectStatus().isOk().expectBody()
                 .jsonPath("$.items[0].slug").isEqualTo("kamianets")

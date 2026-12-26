@@ -10,6 +10,22 @@ export const FilterIcon = () => (
   </Line>
 )
 
+/** The search by name: a magnifier (tabler search). */
+export const SearchIcon = () => (
+  <Line>
+    <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+    <path d="M21 21l-6 -6" />
+  </Line>
+)
+
+/** Close the search: a cross in the same line (tabler x). */
+export const CrossIcon = () => (
+  <Line>
+    <path d="M18 6l-12 12" />
+    <path d="M6 6l12 12" />
+  </Line>
+)
+
 /** Random music: play (tabler player-play). */
 export const PlayLineIcon = () => (
   <Line>
